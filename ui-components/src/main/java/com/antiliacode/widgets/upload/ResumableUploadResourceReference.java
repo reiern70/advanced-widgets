@@ -32,6 +32,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -108,8 +110,9 @@ import org.slf4j.LoggerFactory;
  * <li>a request carries at most {@link #setMaxChunkSize(Bytes)}, which has to be less than a proxy
  * in front of the server lets through;</li>
  * <li>an upload the browser sent nothing to for {@link #setExpiry(Duration)} is deleted, one that
- * belongs to an owner other than its session for {@link #setOwnerExpiry(Duration)}, one that holds
- * no bytes for {@link #setEmptyExpiry(Duration)}, and so are the uploads a session owns when it
+ * belongs to an owner other than its session for {@link #setOwnerExpiry(Duration)}, one that
+ * received no bytes yet for {@link #setEmptyExpiry(Duration)}, one whose file went to the file
+ * manager for {@link #setStoredExpiry(Duration)}, and so are the uploads a session owns when it
  * ends, and all of them when the application stops; the requests look for those at most every
  * {@link #setExpiryCheckInterval(Duration)};</li>
  * <li>the header {@code Upload-Metadata} has at most {@link #setMaxMetadataLength(int)}
@@ -153,7 +156,10 @@ public class ResumableUploadResourceReference extends ResourceReference
 	/** How long an upload is kept without news of the browser, by default. */
 	public static final Duration DEFAULT_EXPIRY = Duration.ofMinutes(30);
 
-	/** How long an upload that holds no bytes is kept without news of the browser, by default. */
+	/**
+	 * How long an upload that received no bytes yet is kept without news of the browser, by
+	 * default.
+	 */
 	public static final Duration DEFAULT_EMPTY_EXPIRY = Duration.ofMinutes(5);
 
 	/** The number of uploads an owner has running at once at most, by default. */
@@ -192,6 +198,12 @@ public class ResumableUploadResourceReference extends ResourceReference
 
 	private final AtomicBoolean listening = new AtomicBoolean();
 
+	/**
+	 * Held, shared, to tell the tracker of an event, and alone to mark it destroyed, once every
+	 * request telling it something is done.
+	 */
+	private final transient ReentrantReadWriteLock tracking = new ReentrantReadWriteLock();
+
 	private volatile boolean destroyed;
 
 	private Bytes maxFileSize = DEFAULT_MAX_FILE_SIZE;
@@ -211,6 +223,8 @@ public class ResumableUploadResourceReference extends ResourceReference
 	private Duration ownerExpiry;
 
 	private Duration emptyExpiry = DEFAULT_EMPTY_EXPIRY;
+
+	private Duration storedExpiry;
 
 	private Duration expiryCheckInterval = DEFAULT_EXPIRY_CHECK_INTERVAL;
 
@@ -554,7 +568,7 @@ public class ResumableUploadResourceReference extends ResourceReference
 	}
 
 	/**
-	 * @return how long an upload that holds no bytes is kept without news of the browser
+	 * @return how long an upload that received no bytes yet is kept without news of the browser
 	 */
 	public Duration getEmptyExpiry()
 	{
@@ -562,11 +576,9 @@ public class ResumableUploadResourceReference extends ResourceReference
 	}
 
 	/**
-	 * Sets how long an upload that holds no bytes is kept without news of the browser, when that is
-	 * shorter than its {@link #setExpiry(Duration) expiry}: one that received none yet, so that
-	 * uploads created and never sent do not count against the limits of their owner for long, and
-	 * one whose file went to the file manager, which is kept only for a browser that lost the answer
-	 * completing it and asks how it ended.
+	 * Sets how long an upload that received no bytes yet is kept without news of the browser, when
+	 * that is shorter than its {@link #setExpiry(Duration) expiry}, so that uploads created and
+	 * never sent do not count against the limits of their owner for long.
 	 *
 	 * @param emptyExpiry
 	 *            the expiry, {@link #DEFAULT_EMPTY_EXPIRY} by default
@@ -578,6 +590,37 @@ public class ResumableUploadResourceReference extends ResourceReference
 		Args.isTrue(!emptyExpiry.isNegative() && !emptyExpiry.isZero(),
 			"emptyExpiry must be positive");
 		this.emptyExpiry = emptyExpiry;
+		return this;
+	}
+
+	/**
+	 * @return how long an upload whose file went to the file manager is kept without news of the
+	 *         browser, {@code null} for as long as an unfinished upload of its owner
+	 */
+	public Duration getStoredExpiry()
+	{
+		return storedExpiry;
+	}
+
+	/**
+	 * Sets how long an upload whose file went to the file manager is kept without news of the
+	 * browser, when that is shorter than its {@link #setExpiry(Duration) expiry}. It is kept only
+	 * for a browser that lost the answer completing it and asks how it ended: one that comes back
+	 * later is told there is no such upload, and sends the whole file again. Such an upload holds no
+	 * bytes and counts against no limit, and an owner keeps at most
+	 * {@link #setMaxUploadsPerOwner(int) as many as it may run at once}, the oldest forgotten first,
+	 * so by default it is kept as long as an unfinished upload of its owner, and a browser back
+	 * after a connection lost for long still learns that its file was stored.
+	 *
+	 * @param storedExpiry
+	 *            the expiry, {@code null} by default for that of an unfinished upload
+	 * @return {@code this}
+	 */
+	public ResumableUploadResourceReference setStoredExpiry(Duration storedExpiry)
+	{
+		Args.isTrue(storedExpiry == null || (!storedExpiry.isNegative() && !storedExpiry.isZero()),
+			"storedExpiry must be positive");
+		this.storedExpiry = storedExpiry;
 		return this;
 	}
 
@@ -690,8 +733,8 @@ public class ResumableUploadResourceReference extends ResourceReference
 	 * @param owner
 	 *            an owner, see {@link #getCurrentOwner()}
 	 * @return the unfinished uploads of the owner in the context the reference holds, the oldest
-	 *         first: it keeps one whose file went to the file manager only briefly, see
-	 *         {@link #setEmptyExpiry(Duration)}, and is no record of the files stored
+	 *         first: it keeps one whose file went to the file manager only for a browser asking how
+	 *         it ended, see {@link #setStoredExpiry(Duration)}, and is no record of the files stored
 	 */
 	public List<TrackedUpload> getUploads(String context, String owner)
 	{
@@ -732,21 +775,28 @@ public class ResumableUploadResourceReference extends ResourceReference
 	}
 
 	/**
-	 * Tells the tracker of an event of an upload, logging what it throws.
+	 * Tells the tracker of an event of an upload, logging what it throws, unless the tracker is
+	 * destroyed or being destroyed.
 	 */
 	void track(ResumableUpload upload, UploadEvent event)
 	{
-		if (destroyed)
-		{
-			return;
-		}
+		Lock telling = tracking.readLock();
+		telling.lock();
 		try
 		{
+			if (destroyed)
+			{
+				return;
+			}
 			event.tell(getUploadsTracker(), upload.getContext(), TrackedUpload.of(upload));
 		}
 		catch (RuntimeException e)
 		{
 			LOG.warn("The tracker of the uploads failed on {}", upload, e);
+		}
+		finally
+		{
+			telling.unlock();
 		}
 	}
 
@@ -933,7 +983,8 @@ public class ResumableUploadResourceReference extends ResourceReference
 	/**
 	 * Creates an upload, unless it breaks a limit.
 	 *
-	 * @return the upload
+	 * @return the upload, whose lock the current thread holds from before other requests and the
+	 *         end of its session could find it: it is to tell the tracker and let go of it
 	 * @throws Refusal
 	 *             when it breaks a limit
 	 */
@@ -970,6 +1021,7 @@ public class ResumableUploadResourceReference extends ResourceReference
 			ResumableUpload upload = new ResumableUpload(id, owner, grant.context(),
 				owner.equals(currentSessionId()), grant.uploadFieldId(), length, metadata, file,
 				now());
+			upload.lock.lock();
 			uploads.put(id, upload);
 			uploadsByOwner.compute(owner, (key, known) -> {
 				Set<ResumableUpload> all = known != null ? known : ConcurrentHashMap.newKeySet();
@@ -1203,10 +1255,11 @@ public class ResumableUploadResourceReference extends ResourceReference
 	Instant expiresAt(ResumableUpload upload)
 	{
 		Duration kept = upload.isEndingWithSession() ? getExpiry() : getOwnerExpiry();
-		Duration empty = getEmptyExpiry();
-		if (upload.holdsNoBytes() && empty.compareTo(kept) < 0)
+		Duration shorter = upload.isStored() ? getStoredExpiry()
+			: upload.receivedNothing() ? getEmptyExpiry() : null;
+		if (shorter != null && shorter.compareTo(kept) < 0)
 		{
-			kept = empty;
+			kept = shorter;
 		}
 		return upload.getTouched().plus(kept);
 	}
@@ -1249,6 +1302,17 @@ public class ResumableUploadResourceReference extends ResourceReference
 				{
 					LOG.debug("Could not delete the folder of resumable uploads {}", folder);
 				}
+				// once the requests telling the tracker something are done, none tells it more
+				Lock destroying = tracking.writeLock();
+				destroying.lock();
+				try
+				{
+					destroyed = true;
+				}
+				finally
+				{
+					destroying.unlock();
+				}
 				try
 				{
 					getUploadsTracker().destroy();
@@ -1257,7 +1321,6 @@ public class ResumableUploadResourceReference extends ResourceReference
 				{
 					LOG.warn("The tracker of the uploads failed as the application stopped", e);
 				}
-				destroyed = true;
 			}
 		});
 	}
