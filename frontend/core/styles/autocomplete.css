@@ -14,7 +14,8 @@
 
 /*
  * The autocomplete drawn by antilia-autocomplete.js: a field like the button of a drop-down, holding
- * the chips of the chosen values and the text field, and the list of suggestions below it.
+ * the chips of the chosen values and the text field, and the list of suggestions below it, or above
+ * it when there is more room there.
  */
 .antilia-autocomplete {
 	position: relative;
@@ -74,19 +75,27 @@
 	display: none;
 }
 
+/*
+ * The open list: fixed to the window and placed by the script under or above the field, at least
+ * as wide as it (in the top layer where the browser has popovers), so no box around the field cuts
+ * it, such as the body of a dialog that scrolls; up to 28em wide, never wider than the window, its
+ * long suggestions wrapped. The tooltip of an action shows beside it, out of it.
+ */
 .antilia-autocomplete-menu {
-	position: absolute;
-	top: calc(100% + 4px);
-	left: 0;
+	position: fixed;
+	inset: auto;
 	z-index: 1100;
-	min-width: 100%;
-	max-width: max(100%, 28em);
+	box-sizing: border-box;
+	max-width: min(28em, calc(100vw - 16px));
+	margin: 0;
+	overflow: visible;
 	padding: 0.3em;
 	border: 1px solid var(--antilia-theme-border, #c9cfdb);
 	border-radius: var(--antilia-look-radius, 0.5em);
 	background: var(--antilia-theme-surface, #ffffff);
 	color: var(--antilia-theme-text, #1c2333);
 	box-shadow: var(--antilia-look-shadow, 0 8px 24px rgba(0, 0, 0, 0.18));
+	color-scheme: var(--antilia-theme-color-scheme, light);
 }
 
 .antilia-autocomplete-menu[hidden] {
@@ -103,10 +112,12 @@
 	scrollbar-color: var(--antilia-theme-border, #c9cfdb) transparent;
 }
 
+/* a long suggestion wraps, even a long word of it, rather than running out of the list */
 .antilia-autocomplete-option {
 	padding: 0.35em 0.6em;
 	border-radius: var(--antilia-look-radius, 0.3em);
 	cursor: pointer;
+	overflow-wrap: anywhere;
 }
 
 .antilia-autocomplete-option.antilia-autocomplete-active {

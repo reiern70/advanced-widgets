@@ -538,6 +538,189 @@ describe('Autocomplete', () => {
 		});
 	});
 
+	describe('the open list in a box that clips it', () => {
+		/** An autocomplete in the body of a dialog, which scrolls and cuts what overflows it. */
+		function inDialog(): HTMLInputElement {
+			document.body.innerHTML = '<div class="modal-dialog-body" id="body" ' +
+				'style="overflow: auto; height: 60px"><label for="f">Fruit</label>' +
+				'<input type="hidden" id="f"></div>';
+			return document.getElementById('f') as HTMLInputElement;
+		}
+
+		function box(element: Element, top: number, left: number, width: number,
+			height: number): void {
+			vi.spyOn(element, 'getBoundingClientRect').mockImplementation(() => ({
+				top, left, width, height, bottom: top + height, right: left + width, x: left, y: top,
+				toJSON: () => ({})
+			}) as DOMRect);
+		}
+
+		function scroll(target: EventTarget): void {
+			target.dispatchEvent(new Event('scroll'));
+		}
+
+		it('opens fixed under its field, at least as wide, so the box does not cut it', async () => {
+			const instance = new Autocomplete(inDialog(), { search });
+			box(instance.field, 100, 50, 200, 30);
+			box(instance.menu, 0, 0, 260, 120);
+
+			await type(instance, 'ap');
+
+			const style = instance.menu.style;
+			expect(style.position).toBe('fixed');
+			expect(style.minWidth).toBe('200px');
+			expect(style.top).toBe('134px');
+			expect(style.left).toBe('50px');
+			expect(instance.wrapper.classList.contains('antilia-autocomplete-up')).toBe(false);
+			// still in the autocomplete, so that a click on a row is not one outside it
+			expect(instance.wrapper.contains(instance.menu)).toBe(true);
+			expect(instance.list.children.length).toBe(2);
+		});
+
+		it('opens upwards when there is more room above, and stays in the window', async () => {
+			const instance = new Autocomplete(inDialog(), { search });
+			box(instance.field, window.innerHeight - 60, window.innerWidth - 100, 90, 30);
+			box(instance.menu, 0, 0, 300, 200);
+
+			await type(instance, 'ap');
+
+			expect(instance.wrapper.classList.contains('antilia-autocomplete-up')).toBe(true);
+			expect(instance.menu.style.top).toBe((window.innerHeight - 60 - 4 - 200) + 'px');
+			expect(instance.menu.style.left).toBe((window.innerWidth - 300 - 8) + 'px');
+
+			key(instance.text, 'Escape');
+			expect(instance.isOpen()).toBe(false);
+			expect(instance.wrapper.classList.contains('antilia-autocomplete-up')).toBe(false);
+		});
+
+		it('shortens its list when there is room for it neither above nor below', async () => {
+			const instance = new Autocomplete(inDialog(), { search });
+			box(instance.field, 40, 0, 100, 20);
+			box(instance.menu, 0, 0, 100, window.innerHeight);
+			box(instance.list, 0, 0, 100, window.innerHeight - 10);
+
+			await type(instance, 'ap');
+
+			const room = window.innerHeight - 60 - 4 - 8;
+			expect(instance.list.style.maxHeight).toBe((window.innerHeight - 10 -
+				(window.innerHeight - room)) + 'px');
+		});
+
+		it('follows its field when the dialog or the page scrolls, not when its list does',
+			async () => {
+				const instance = new Autocomplete(inDialog(), { search });
+				await type(instance, 'ap');
+				const place = vi.spyOn(instance, 'place');
+
+				scroll(instance.list);
+				expect(place).not.toHaveBeenCalled();
+				scroll(document.getElementById('body')!);
+				scroll(document);
+				window.dispatchEvent(new Event('resize'));
+				expect(place).toHaveBeenCalledTimes(3);
+
+				// placed again as it searches and as its rows change
+				await type(instance, 'b');
+				expect(place).toHaveBeenCalledTimes(5);
+
+				key(instance.text, 'Escape');
+				scroll(document.getElementById('body')!);
+				expect(place).toHaveBeenCalledTimes(5);
+
+				instance.destroy();
+				window.dispatchEvent(new Event('resize'));
+				expect(place).toHaveBeenCalledTimes(5);
+			});
+
+		it('scrolls only its list to the row the keys reach, never the dialog', async () => {
+			const scrollIntoView = vi.fn();
+			Object.assign(Element.prototype, { scrollIntoView });
+			try {
+				const instance = new Autocomplete(inDialog(), { search });
+				await type(instance, 'ap');
+				box(instance.list, 100, 0, 200, 30);
+				box(instance.list.children[0], 100, 0, 200, 25);
+				box(instance.list.children[1], 125, 0, 200, 25);
+
+				key(instance.text, 'ArrowDown');
+				expect(instance.list.scrollTop).toBe(20);
+				box(instance.list.children[0], 80, 0, 200, 25);
+				key(instance.text, 'ArrowUp');
+				expect(instance.list.scrollTop).toBe(0);
+				expect(scrollIntoView).not.toHaveBeenCalled();
+
+				key(instance.text, 'Enter');
+				expect(chips(instance)).toEqual(['Apple']);
+			} finally {
+				delete (Element.prototype as Partial<Element>).scrollIntoView;
+			}
+		});
+
+		it('keeps the tooltip of an action beside the list it follows', async () => {
+			const instance = new Autocomplete(inDialog(), { search, actions: [
+				{ name: 'info', template: 'i', tooltip: 'All about {{name}}' }] });
+			await type(instance, 'ap');
+			key(instance.text, 'F1');
+			expect(instance.tooltip.style.top).not.toBe('10px');
+			box(instance.menu, 40, 10, 200, 100);
+			box(instance.list.children[0], 50, 10, 200, 20);
+
+			scroll(document.getElementById('body')!);
+
+			expect(instance.isTooltipShown()).toBe(true);
+			expect(instance.tooltip.style.top).toBe('10px');
+		});
+
+		it('shows its list as a popover, in the top layer, where the browser has them',
+			async () => {
+				const show = vi.fn();
+				const hide = vi.fn();
+				Object.assign(HTMLElement.prototype, { showPopover: show, hidePopover: hide });
+				try {
+					const instance = new Autocomplete(inDialog(), { search });
+					expect(instance.menu.getAttribute('popover')).toBe('manual');
+
+					// once, though the list shows first that it is searching, then the rows
+					await type(instance, 'ap');
+					expect(show).toHaveBeenCalledTimes(1);
+					await type(instance, 'b');
+					expect(show).toHaveBeenCalledTimes(1);
+
+					key(instance.text, 'Enter');
+					expect(chips(instance)).toEqual(['Banana']);
+					expect(instance.isOpen()).toBe(false);
+					expect(hide).toHaveBeenCalledTimes(1);
+					instance.close();
+					expect(hide).toHaveBeenCalledTimes(1);
+
+					// shown again, then hidden by destroy
+					await type(instance, 'ap');
+					expect(show).toHaveBeenCalledTimes(2);
+					instance.destroy();
+					expect(hide).toHaveBeenCalledTimes(2);
+
+					// one the browser hid already closes all the same
+					const hidden = new Autocomplete(inDialog(), { search });
+					await type(hidden, 'ap');
+					hide.mockImplementationOnce(() => {
+						throw new DOMException('Not showing', 'InvalidStateError');
+					});
+					key(hidden.text, 'Escape');
+					expect(hidden.isOpen()).toBe(false);
+					expect(show).toHaveBeenCalledTimes(3);
+
+					// the list of one taken out of the page while it searched is not shown
+					const removed = new Autocomplete(inDialog(), { search });
+					removed.wrapper.remove();
+					removed.show(FRUITS);
+					expect(show).toHaveBeenCalledTimes(3);
+				} finally {
+					delete (HTMLElement.prototype as Partial<HTMLElement>).showPopover;
+					delete (HTMLElement.prototype as Partial<HTMLElement>).hidePopover;
+				}
+			});
+	});
+
 	it('escapes the values of the suggestions, in rows, tooltips, labels and chips', async () => {
 		const evil = '<img src=x onerror="alert(1)">';
 		const element = input();
