@@ -72,7 +72,13 @@ import com.github.openjson.JSONObject;
  * changes by the Ajax behaviors of its fields tells the browser with
  * {@link #setModified(Tab, Boolean, AjaxRequestTarget)}. Closing the tab anyway puts its fields
  * back as they were rendered. The browser then tells the server via Ajax: the tabs take the tab
- * away and call {@link #onClosed(AjaxRequestTarget, Tab)}.
+ * away and call {@link #onClosed(AjaxRequestTarget, Tab)}. A tab may
+ * {@link Tab#setConfirmClose(IModel) ask a question of its own} before it closes, changes or not,
+ * in the same dialog. One {@link Tab#setCloseOnServer(boolean) closed on the server} leaves the
+ * decision to the server instead: closing it calls
+ * {@link #onClosing(AjaxRequestTarget, Tab, boolean)} via Ajax, which closes it, or keeps it for the
+ * page to ask in a dialog of its own, or to refuse while the panel is busy, and to close it later
+ * with {@link #closeTab(Tab, AjaxRequestTarget)}.
  * <p>
  * A tab may have {@link TabAction actions}, buttons after its title before the one closing it, each
  * calling back via Ajax: one telling about what the panel holds, for example.
@@ -107,6 +113,8 @@ public class TabbedPanel extends Panel
 	private static final String EVENT_PARAMETER = "event";
 
 	private static final String TAB_PARAMETER = "tab";
+
+	private static final String MODIFIED_PARAMETER = "modified";
 
 	/** The id of the panel of a tab in its item. */
 	private static final String PANEL_ID = "panel";
@@ -214,7 +222,8 @@ public class TabbedPanel extends Panel
 			{
 				IRequestParameters parameters = getRequest().getRequestParameters();
 				onBrowserEvent(target, parameters.getParameterValue(EVENT_PARAMETER).toOptionalString(),
-					parameters.getParameterValue(TAB_PARAMETER).toOptionalString());
+					parameters.getParameterValue(TAB_PARAMETER).toOptionalString(),
+					parameters.getParameterValue(MODIFIED_PARAMETER).toBoolean(false));
 			}
 		};
 		// on the element of the tabs, which has an id even when the panel's tag is not rendered
@@ -407,6 +416,33 @@ public class TabbedPanel extends Panel
 		{
 			target.appendJavaScript(script("select(" + ScriptJson.quote(selected.getName()) + ")"));
 		}
+		return this;
+	}
+
+	/**
+	 * Closes a tab via Ajax as the user closing it in the browser does, asking nothing: the browser
+	 * selects the next tab when it was selected, or the previous one, the tabs take it away, out of
+	 * the page in the browser, and call {@link #onClosed(AjaxRequestTarget, Tab)}. What a page that
+	 * kept a tab {@link Tab#setCloseOnServer(boolean) closed on the server} in
+	 * {@link #onClosing(AjaxRequestTarget, Tab, boolean)} calls once it decides to close it, from
+	 * a dialog of its own for example.
+	 *
+	 * @param tab
+	 *            the tab
+	 * @param target
+	 *            the Ajax request target
+	 * @return {@code this}
+	 */
+	public TabbedPanel closeTab(Tab tab, AjaxRequestTarget target)
+	{
+		if (!tabs.contains(tab))
+		{
+			return this;
+		}
+		// the browser selects the tab after it, as when the user closes it
+		target.appendJavaScript(script("close(" + ScriptJson.quote(tab.getName()) + ")"));
+		removeTabAndElements(tab, target);
+		onClosed(target, tab);
 		return this;
 	}
 
@@ -626,9 +662,11 @@ public class TabbedPanel extends Panel
 	}
 
 	/**
-	 * Takes what the browser sent: the tab the user selected or closed.
+	 * Takes what the browser sent: the tab the user selected or closed, or one closing whose panel
+	 * has changes or not.
 	 */
-	private void onBrowserEvent(AjaxRequestTarget target, String event, String name)
+	private void onBrowserEvent(AjaxRequestTarget target, String event, String name,
+		boolean modified)
 	{
 		Tab tab = getTab(name);
 		if (tab == null)
@@ -654,6 +692,11 @@ public class TabbedPanel extends Panel
 			// out of the page too: what is in its panel sends nothing more to components gone
 			removeTabAndElements(tab, target);
 			onClosed(target, tab);
+		}
+		else if ("closing".equals(event) && tab.isClosable() && tab.isCloseOnServer() &&
+			onClosing(target, tab, modified))
+		{
+			closeTab(tab, target);
 		}
 	}
 
@@ -686,6 +729,32 @@ public class TabbedPanel extends Panel
 	 */
 	protected void onSelected(AjaxRequestTarget target, Tab tab)
 	{
+	}
+
+	/**
+	 * Called when the user closes a tab {@link Tab#setCloseOnServer(boolean) closed on the server},
+	 * with its close button, Delete or a click with the middle button, once they confirmed
+	 * {@link Tab#setConfirmClose(IModel) its question} if it has one, before it closes: the browser
+	 * has not closed it, nor asked about changes. Returning {@code true}, as by default, closes it as
+	 * {@link #closeTab(Tab, AjaxRequestTarget)} does, calling
+	 * {@link #onClosed(AjaxRequestTarget, Tab)}; {@code false} keeps it. The page may then ask in a
+	 * dialog of its own, a {@link Modal} offering to save, to lose the changes or to keep the tab
+	 * for example, whose buttons close it with {@link #closeTab(Tab, AjaxRequestTarget)}; or refuse
+	 * while the panel is busy.
+	 *
+	 * @param target
+	 *            the Ajax request target
+	 * @param tab
+	 *            the tab the user closes
+	 * @param modified
+	 *            whether its panel has changes not saved, as the browser sees them: a field in it
+	 *            holds another value than the one it was rendered with, or as
+	 *            {@link Tab#setModified(Boolean)} says
+	 * @return whether the tab closes
+	 */
+	protected boolean onClosing(AjaxRequestTarget target, Tab tab, boolean modified)
+	{
+		return true;
 	}
 
 	/**
@@ -841,9 +910,18 @@ public class TabbedPanel extends Panel
 		{
 			script.append(", ").append(isToldSelection() ? callbackFor("select") : "null")
 				.append(", ").append(callbackFor("close"));
-			if (hasLazyTabs())
+			// for the tabs closed on the server, those added via Ajax too
+			boolean closing = tabs.stream().anyMatch(Tab::isClosable);
+			if (hasLazyTabs() || closing)
 			{
-				script.append(", ").append(callbackFor("load"));
+				script.append(", ").append(hasLazyTabs() ? callbackFor("load") : "null");
+			}
+			if (closing)
+			{
+				script.append(", ").append(callback.getCallbackFunction(
+					CallbackParameter.resolved(EVENT_PARAMETER, ScriptJson.quote("closing")),
+					CallbackParameter.explicit(TAB_PARAMETER),
+					CallbackParameter.explicit(MODIFIED_PARAMETER)));
 			}
 		}
 		response.render(OnDomReadyHeaderItem.forScript(script.append(");").toString()));
@@ -906,6 +984,16 @@ public class TabbedPanel extends Panel
 				if (tab.isClosable())
 				{
 					tag.put("data-closable", "true");
+					if (tab.isCloseOnServer())
+					{
+						tag.put("data-close-on-request", "true");
+					}
+					String question = tab.getConfirmClose() != null ?
+						assigned(tab.getConfirmClose(), this).getObject() : null;
+					if (!Strings.isEmpty(question))
+					{
+						tag.put("data-confirm-close", question);
+					}
 				}
 				if (tab == getSelectedTab())
 				{

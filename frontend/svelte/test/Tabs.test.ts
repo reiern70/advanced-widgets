@@ -122,6 +122,27 @@ describe('Tabs', () => {
 		expect(confirmClose).toHaveBeenCalledWith('two', 'Two');
 	});
 
+	it('asks the question of a tab, and leaves one closed on request to the page', async () => {
+		const onclose = vi.fn();
+		const oncloserequest = vi.fn();
+		const { container } = render(BoundTabs, { onclose, oncloserequest, items: [
+			{ id: 'one', title: 'One', closable: true, confirmClose: 'Stop {0}?' },
+			{ id: 'two', title: 'Two', closable: true, closeOnRequest: true, modified: true }
+		] });
+
+		await fireEvent.click(tab(container, 'one').querySelector('.antilia-tab-close')!);
+		expect(document.querySelector('.antilia-tabs-confirm .modal-dialog-body')?.textContent)
+			.toBe('Stop One?');
+		await fireEvent.click(document.querySelector('[data-confirm="discard"]')!);
+		await waitFor(() => expect(onclose).toHaveBeenCalledWith('one'));
+
+		await fireEvent.click(tab(container, 'two').querySelector('.antilia-tab-close')!);
+		expect(oncloserequest).toHaveBeenCalledWith('two', true);
+		expect(document.querySelector('.antilia-tabs-confirm')).toBeNull();
+		expect(tab(container, 'two').hidden).toBe(false);
+		expect(onclose).toHaveBeenCalledTimes(1);
+	});
+
 	it('renders its parts in the look of its context', () => {
 		const { container } = render(BoundTabs, { props: { design: 'pills' },
 			context: new Map([[LOOK_CONTEXT, BOOTSTRAP_LOOK]]) });
