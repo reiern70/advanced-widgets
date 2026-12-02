@@ -11,6 +11,17 @@ change when it moves to that release candidate from the one before: what was ren
 gone and what the browser now sends under other names, which fails at run time rather than at
 compile time. The pages of the demo and its deployment are left out.
 
+## 11.0.0-RC11 (not released yet)
+
+What 11.0.0-RC10 has, and:
+
+- The look `TabsStyleBehavior` gives a Wicket `TabbedPanel` reaches its own row of tabs and its own
+  panel only (#171), the children of its element: a Wicket tabbed panel in one of its panels, or in
+  a panel of Antilia's `TabbedPanel`, keeps a look of its own, or none, rather than taking the
+  padding, borders and backgrounds of the tabs around it, and so does any element of the page with
+  the class `tab-panel` there. A styled tabbed panel nested in another, the pills inside the tabs
+  of the theme editor's preview for one, no longer takes the borders of the outer look either.
+
 ## 11.0.0-RC10 (2026-12-01)
 
 What 11.0.0-RC9 has, and:
