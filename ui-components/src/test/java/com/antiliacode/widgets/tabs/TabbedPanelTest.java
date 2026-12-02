@@ -34,6 +34,7 @@ import org.apache.wicket.markup.IMarkupResourceStreamProvider;
 import org.apache.wicket.markup.html.WebPage;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.model.Model;
+import org.apache.wicket.model.ResourceModel;
 import org.apache.wicket.util.resource.IResourceStream;
 import org.apache.wicket.util.resource.StringResourceStream;
 import org.apache.wicket.util.tester.TagTester;
@@ -251,6 +252,83 @@ class TabbedPanelTest extends WicketTestCase
 		send(tabs, "close", "three");
 		assertEquals("two", tabs.getModelObject(), "the previous one, when the last one closes");
 		assertEquals(List.of("one", "three"), tabs.closed);
+	}
+
+	@Test
+	void rendersWhatAClosableTabAsksBeforeItClosesAndWhetherTheServerDecides()
+	{
+		TestTabbedPanel tabs = new TestTabbedPanel();
+		tabs.addTab(tab("one", "one").setClosable(true)
+			.setConfirmClose(Model.of("Stop \"{0}\" <now>?")))
+			.addTab(tab("two", "two").setClosable(true).setCloseOnServer(true)
+				.setConfirmClose(new ResourceModel("TabbedPanel.close")))
+			.addTab(tab("three", "three").setClosable(true).setConfirmClose(Model.of("")))
+			.addTab(tab("four", "four").setCloseOnServer(true).setConfirmClose(Model.of("Sure?")));
+		tester.startPage(new TestPage(tabs));
+		String html = tester.getLastResponseAsString();
+
+		TagTester one = tagOf(html, "data-tab", "one");
+		assertTrue(html.contains("data-confirm-close=\"Stop &quot;{0}&quot; &lt;now&gt;?\""), html);
+		assertNull(one.getAttribute("data-close-on-request"));
+		TagTester two = tagOf(html, "data-tab", "two");
+		assertEquals("Close", two.getAttribute("data-confirm-close"), "a resource model");
+		assertEquals("true", two.getAttribute("data-close-on-request"));
+		assertNull(tagOf(html, "data-tab", "three").getAttribute("data-confirm-close"),
+			"an empty question asks nothing");
+		TagTester four = tagOf(html, "data-tab", "four");
+		assertNull(four.getAttribute("data-confirm-close"), "not closable");
+		assertNull(four.getAttribute("data-close-on-request"));
+		// the callback of the tabs closing, after none for loading
+		tester.assertContains("(?s)Wicket.Tabs.attach\\(\"" + tabs.getTabsMarkupId() +
+			"\", \\{[^\\n]*\\}, null, function.*\"close\".*\\}\\s*, null, function \\(tab,modified\\)" +
+			".*\"closing\"");
+	}
+
+	@Test
+	void letsTheServerDecideWhetherATabClosedOnTheServerCloses()
+	{
+		TestTabbedPanel tabs = new TestTabbedPanel();
+		Tab one = tab("one", "one").setClosable(true).setCloseOnServer(true);
+		tabs.addTab(one).addTab(tab("two", "two").setClosable(true))
+			.addTab(tab("three", "three").setClosable(true).setCloseOnServer(true));
+		assertTrue(one.isCloseOnServer());
+		assertNull(one.getConfirmClose());
+		tester.startPage(new TestPage(tabs));
+		String header = tabs.getHeaders().get("one").getMarkupId();
+
+		// kept: the page asks in a dialog of its own, for example
+		tabs.closes = false;
+		send(tabs, "closing", "one", true);
+		assertEquals(List.of("one true"), tabs.closing);
+		assertEquals(List.of("one", "two", "three"), names(tabs));
+		assertTrue(tabs.closed.isEmpty());
+		assertFalse(tester.getLastResponseAsString().contains("Wicket.DOM.remove"));
+
+		// a tab the browser closes is not asked about
+		send(tabs, "closing", "two", false);
+		assertEquals(List.of("one true"), tabs.closing);
+		assertEquals(3, tabs.getTabs().size());
+
+		// closed: as the user closing it in the browser does
+		tabs.closes = true;
+		send(tabs, "closing", "one", false);
+		assertEquals(List.of("one true", "one false"), tabs.closing);
+		assertEquals(List.of("two", "three"), names(tabs));
+		assertEquals(List.of("one"), tabs.closed);
+		String response = tester.getLastResponseAsString();
+		assertTrue(response.contains("t.close(\"one\");"), response);
+		assertTrue(response.contains("r(\"" + header + "\")"), "out of the page");
+		assertTrue(response.indexOf("t.close(\"one\")") < response.indexOf("r(\"" + header + "\")"),
+			"the browser selects the next tab first");
+
+		// later, by the page
+		tabs.closes = false;
+		send(tabs, "closing", "three", true);
+		runAjax(tabs, t -> tabs.closeTab(tabs.getTab("three"), t));
+		assertEquals(List.of("two"), names(tabs));
+		assertEquals(List.of("one", "three"), tabs.closed);
+		runAjax(tabs, t -> tabs.closeTab(one, t));
+		assertEquals(List.of("one", "three"), tabs.closed, "not one of the tabs any more");
 	}
 
 	@Test
@@ -605,6 +683,12 @@ class TabbedPanelTest extends WicketTestCase
 		tester.assertContains("\"closeModifiedTitle\":\"¿Cerrar \\{0\\}\\?\"");
 	}
 
+	private void send(TestTabbedPanel tabs, String event, String name, boolean modified)
+	{
+		tester.getRequest().setParameter("modified", String.valueOf(modified));
+		send(tabs, event, name);
+	}
+
 	private void send(TestTabbedPanel tabs, String event, String name)
 	{
 		tester.getRequest().setParameter("event", event);
@@ -644,6 +728,12 @@ class TabbedPanelTest extends WicketTestCase
 
 		final List<String> closed = new ArrayList<>();
 
+		/** The tabs closing on the server, with whether they had changes. */
+		final List<String> closing = new ArrayList<>();
+
+		/** Whether a tab closing on the server closes. */
+		boolean closes = true;
+
 		transient Consumer<AjaxRequestTarget> work;
 
 		TestTabbedPanel()
@@ -677,6 +767,13 @@ class TabbedPanelTest extends WicketTestCase
 		protected void onClosed(AjaxRequestTarget target, Tab tab)
 		{
 			closed.add(tab.getName());
+		}
+
+		@Override
+		protected boolean onClosing(AjaxRequestTarget target, Tab tab, boolean modified)
+		{
+			closing.add(tab.getName() + " " + modified);
+			return closes;
 		}
 	}
 

@@ -75,6 +75,12 @@
 		 * page to take it away from tabs.
 		 */
 		onclose?: (tab: string) => void;
+		/**
+		 * Called with the name of a tab marked closeOnRequest the user closes, and whether its panel
+		 * has changes not saved, instead of closing it: the page closes it, takes it away from tabs,
+		 * or keeps it.
+		 */
+		oncloserequest?: (tab: string, modified: boolean) => void;
 	};
 
 	let {
@@ -92,7 +98,8 @@
 		id,
 		class: className = '',
 		onselect,
-		onclose
+		onclose,
+		oncloserequest
 	}: Props = $props();
 
 	let element = $state<HTMLDivElement>();
@@ -118,7 +125,8 @@
 		const core: Tabs = new Tabs(element, untrack(() => ({
 			orientation, design, look, label, texts, selected,
 			confirmClose: (tab: string, title: string): Promise<boolean> | boolean => confirmClose ?
-				confirmClose(tab, title) : core.askToClose(title),
+				confirmClose(tab, title) : core.askToClose(title, tab),
+			onCloseRequest: (tab: string, modified: boolean) => oncloserequest?.(tab, modified),
 			onSelect: (tab: string) => {
 				selected = tab;
 				onselect?.(tab);
@@ -159,7 +167,8 @@
 	// the tabs as the page has them now, and the one it selects
 	$effect(() => {
 		const next = selected;
-		void tabs.map((tab) => [tab.id, tab.title, tab.closable, tab.modified, tab.class, tab.lazy]);
+		void tabs.map((tab) => [tab.id, tab.title, tab.closable, tab.confirmClose, tab.closeOnRequest,
+			tab.modified, tab.class, tab.lazy]);
 		void classes;
 		void Object.keys(loaded);
 		untrack(() => {
@@ -192,8 +201,8 @@
 	}
 
 	/**
-	 * Closes a tab as its close button does, asking first when it has changes not saved; resolves
-	 * to whether it closed.
+	 * Closes a tab as its close button does, asking first when it has changes not saved, or
+	 * calling oncloserequest for a tab marked closeOnRequest; resolves to whether it closed.
 	 */
 	export function requestClose(tab: string): Promise<boolean> {
 		return instance?.requestClose(tab) ?? Promise.resolve(false);
@@ -214,7 +223,9 @@
 	<div class={listClasses}>
 		{#each tabs as tab (tab.id)}
 			<div class={[partClasses(look, 'tab'), tab.class].filter(Boolean).join(' ')} data-tab={tab.id}
-				data-closable={tab.closable ? 'true' : undefined}>
+				data-closable={tab.closable ? 'true' : undefined}
+				data-confirm-close={tab.confirmClose || undefined}
+				data-close-on-request={tab.closeOnRequest && oncloserequest ? 'true' : undefined}>
 				<button type="button" class={partClasses(look, 'tab-button')}>
 					{#if icon}<span class={partClasses(look, 'tab-icon')}>{@render icon(tab)}</span>{/if}
 					<span class={partClasses(look, 'tab-title')}>{tab.title}</span>

@@ -56,6 +56,17 @@ export interface TabItem {
 	/** Whether the tab has a button closing it, false when left out. */
 	closable?: boolean;
 	/**
+	 * A question asked before the tab closes, changes or not, in the dialog asking about changes
+	 * not saved; {0} is the title. None when left out.
+	 */
+	confirmClose?: string;
+	/**
+	 * Whether the tabs leave closing the tab to the page: its close button, Delete and the middle
+	 * click call oncloserequest of the tabs instead, without asking about changes, and the page
+	 * closes it or keeps it. Only with oncloserequest; false when left out.
+	 */
+	closeOnRequest?: boolean;
+	/**
 	 * Whether the panel has changes not saved, which the user is asked about before the tab
 	 * closes; when left out, whether a field in it holds another value than the one it was
 	 * rendered with.

@@ -42,8 +42,8 @@ import com.antiliacode.widgets.demo.frameworks.FrameworkAppsTestCase;
  * Drives {@link TabbedPanelPage} in Chrome and in Firefox, in Wicket, React and Svelte, Wicket in
  * deployment mode so through the minified script built from frontend/core: selecting tabs with the
  * mouse and the keyboard, the mark of changes, closing tabs with and without asking, the action of
- * a document, new documents, the second tabs switched by the form, the panels of lazy tabs and the
- * menu of all tabs. Runs with {@code -Pselenium}, see {@link SeleniumBrowser}.
+ * a document, new documents, the second tabs switched by the form, the panels of lazy tabs, the
+ * tabs whose closing the server decides and the menu of all tabs. Runs with {@code -Pselenium}, see {@link SeleniumBrowser}.
  */
 @EnabledIfSystemProperty(named = "wicket.selenium", matches = "true")
 class TabbedPanelBrowserTest extends FrameworkAppsTestCase
@@ -303,6 +303,68 @@ class TabbedPanelBrowserTest extends FrameworkAppsTestCase
 
 	@ParameterizedTest
 	@MethodSource("com.antiliacode.widgets.demo.frameworks.FrameworkAppsTestCase#wicketAndFrameworks")
+	void letsTheServerDecideWhetherATabCloses(SeleniumBrowser browser, String framework)
+	{
+		// under the documents
+		openTabs(browser, framework);
+		assertEquals(List.of("Letter", "Export", "Notes"), titles(drafts()));
+		assertEquals("Letter and Export ask the server before they close; Notes asks you first.",
+			closing());
+
+		// the export refuses to close while it runs
+		button(drafts(), "Export").click();
+		WebElement export = panel(drafts(), "Export");
+		wait.until(d -> export.isDisplayed());
+		export.findElement(By.cssSelector(".tabs-demo__toggle")).click();
+		wait.until(d -> export.getText().contains("Exporting the reports…"));
+		close(drafts(), "Export");
+		wait.until(d -> closing().equals("The export is running: stop it before you close Export."));
+		assertEquals(List.of("Letter", "Export", "Notes"), titles(drafts()));
+		assertTrue(driver.findElements(By.cssSelector(".antilia-tabs-confirm")).isEmpty());
+		export.findElement(By.cssSelector(".tabs-demo__toggle")).click();
+		wait.until(d -> export.getText().contains("Nothing is being exported."));
+		// with Delete, while its tab has the focus
+		button(drafts(), "Export").sendKeys(Keys.DELETE);
+		wait.until(d -> titles(drafts()).equals(List.of("Letter", "Notes")));
+		wait.until(d -> closing().equals("The server forgot Export, closed."));
+		assertEquals("Notes", selected(drafts()), "the next one is selected");
+
+		// the letter with changes: the server asks in a dialog of its own, not the browser
+		button(drafts(), "Letter").click();
+		WebElement editor = panel(drafts(), "Letter").findElement(By.tagName("textarea"));
+		editor.sendKeys(Keys.END, " Bring the figures.");
+		wait.until(d -> marked(drafts(), "Letter"));
+		close(drafts(), "Letter");
+		WebElement dialog = wait.until(d -> dialogTitled("Close Letter?"));
+		assertTrue(dialog.getText().contains("Letter has changes not saved."));
+		assertTrue(driver.findElements(By.cssSelector(".antilia-tabs-confirm")).isEmpty());
+		screenshot("closing");
+		buttonLabelled(dialog, "Keep it open").click();
+		wait.until(d -> dialogTitled("Close Letter?") == null);
+		assertEquals(List.of("Letter", "Notes"), titles(drafts()));
+		assertTrue(editor.getDomProperty("value").endsWith("Bring the figures."));
+
+		close(drafts(), "Letter");
+		buttonLabelled(wait.until(d -> dialogTitled("Close Letter?")), "Close and lose them").click();
+		wait.until(d -> titles(drafts()).equals(List.of("Notes")));
+		wait.until(d -> closing().equals("The server forgot Letter, closed."));
+
+		// the notes ask a question of their own in the browser, with nothing to lose
+		close(drafts(), "Notes");
+		WebElement confirm = wait.until(d -> d.findElement(By.cssSelector(
+			".antilia-tabs-confirm .modal-dialog")));
+		assertEquals("Close Notes? They are not kept.", confirm.findElement(By.cssSelector(
+			".modal-dialog-body")).getText());
+		WebElement discard = confirm.findElement(By.cssSelector("[data-confirm='discard']"));
+		assertEquals("Close", discard.getText());
+		discard.click();
+		wait.until(d -> titles(drafts()).isEmpty());
+		wait.until(d -> closing().equals("The server forgot Notes, closed."));
+		assertNoErrors();
+	}
+
+	@ParameterizedTest
+	@MethodSource("com.antiliacode.widgets.demo.frameworks.FrameworkAppsTestCase#wicketAndFrameworks")
 	void choosesATabThatDoesNotFitInTheMenuOfAllTabs(SeleniumBrowser browser, String framework)
 	{
 		openTabs(browser, framework);
@@ -522,6 +584,34 @@ class TabbedPanelBrowserTest extends FrameworkAppsTestCase
 	{
 		return app().findElement(By.cssSelector(".tabs-demo__reports.antilia-tabs, " +
 			".tabs-demo__reports > .antilia-tabs"));
+	}
+
+	private WebElement drafts()
+	{
+		return app().findElement(By.cssSelector(".tabs-demo__drafts.antilia-tabs, " +
+			".tabs-demo__drafts > .antilia-tabs"));
+	}
+
+	private String closing()
+	{
+		return app().findElement(By.cssSelector(".tabs-demo__closing")).getText();
+	}
+
+	/**
+	 * @return the dialog shown with the title, {@code null} when there is none
+	 */
+	private WebElement dialogTitled(String title)
+	{
+		return driver.findElements(By.cssSelector(".modal-dialog")).stream()
+			.filter(WebElement::isDisplayed).filter(dialog -> dialog.findElements(By.cssSelector(
+				".modal-dialog-title")).stream().anyMatch(each -> each.getText().equals(title)))
+			.findFirst().orElse(null);
+	}
+
+	private static WebElement buttonLabelled(WebElement dialog, String label)
+	{
+		return dialog.findElements(By.cssSelector("button, a")).stream()
+			.filter(button -> button.getText().trim().equals(label)).findFirst().orElseThrow();
 	}
 
 	private String created()

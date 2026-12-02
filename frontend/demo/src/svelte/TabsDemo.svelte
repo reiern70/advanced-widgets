@@ -18,12 +18,13 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { Button, Dropdown, Popover, Tabs, type TabItem, type TabsDesign } from '@antilia/svelte';
+	import { Button, Dropdown, Modal, Popover, Tabs, type TabItem,
+		type TabsDesign } from '@antilia/svelte';
 
 	import { dropdownTexts, format } from '../data.js';
-	import { afterSelecting, ALERTS, documentsOf, LIVE, newDocument, popoverOf, REPORT,
-		sectionTitle, withAddedSection, type CreatedPanels, type Document, type GalleryConfig,
-		type TabsConfig } from '../tabs.js';
+	import { afterSelecting, ALERTS, documentsOf, DRAFTS, EXPORT, LETTER, LIVE, newDocument, NOTES,
+		popoverOf, REPORT, sectionTitle, withAddedSection, type CreatedPanels, type Document,
+		type GalleryConfig, type TabsConfig } from '../tabs.js';
 
 	let { config }: { config: TabsConfig } = $props();
 
@@ -42,6 +43,13 @@
 	let alerts = $state(0);
 	let report = $state<string | null>('summary');
 	let created = $state<CreatedPanels>({ panels: 0, report: 0, live: 0 });
+	// the tabs the page closes or keeps
+	let drafts = $state<ReturnType<typeof Tabs>>();
+	let openDrafts = $state<string[]>(DRAFTS);
+	let letter = $state(initial.texts['letter.text']);
+	let exporting = $state(false);
+	let asking = $state<string | null>(null);
+	let closingMessage = $state(initial.texts.closingStart);
 
 	const tabs = $derived<TabItem[]>([{ id: 'welcome', title: texts.welcome },
 		...documents.map((document) => ({ id: document.id, title: document.name, closable: true,
@@ -56,6 +64,14 @@
 	// the panel of the report is created when first selected, the live one each time
 	const reports = $derived<TabItem[]>([{ id: 'summary', title: texts.summary },
 		{ id: REPORT, title: texts.report, lazy: true }, { id: LIVE, title: texts.live }]);
+
+	// the letter asks the page when it has changes, the export while it runs; the notes ask first
+	const draftTabs = $derived<TabItem[]>([
+		{ id: LETTER, title: texts.letter, closable: true, closeOnRequest: true,
+			modified: letter !== texts['letter.text'] },
+		{ id: EXPORT, title: texts.export, closable: true, closeOnRequest: true },
+		{ id: NOTES, title: texts.notes, closable: true, confirmClose: texts.notesQuestion }
+	].filter((tab) => openDrafts.includes(tab.id)));
 
 	// more tabs than fit, with the menu of all tabs
 	const months = $derived<TabItem[]>(config.months.map((month, index) => ({ id: 'month-' + index,
@@ -81,6 +97,31 @@
 		documents = documents.filter((document) => document.id !== id);
 		if (closed) {
 			message = format(texts.closed, closed.name);
+		}
+	}
+
+	function closeDraft(id: string) {
+		// the next tab selected, as when the user closes it
+		drafts?.close(id);
+		openDrafts = openDrafts.filter((each) => each !== id);
+		closingMessage = format(texts.closed, texts[id]);
+	}
+
+	function requestClose(id: string, modified: boolean) {
+		if (id === EXPORT && exporting) {
+			closingMessage = format(texts.exportRunning, texts[id]);
+		} else if (modified) {
+			asking = id;
+		} else {
+			closeDraft(id);
+		}
+	}
+
+	function discard() {
+		const id = asking;
+		asking = null;
+		if (id) {
+			closeDraft(id);
 		}
 	}
 
@@ -138,6 +179,36 @@
 						{/snippet}
 					</Tabs>
 					<p class="tabs-demo__status" role="status">{message}</p>
+					<h4 class="tabs-demo__group">{texts.closingTitle}</h4>
+					<Tabs bind:this={drafts} class="tabs-demo__drafts" label={texts.drafts} texts={config.tabs}
+						tabs={draftTabs} onclose={closeDraft} oncloserequest={requestClose}>
+						{#snippet panel(tab)}
+							{#if tab.id === LETTER}
+								<form class="tabs-demo__document">
+									<textarea class="tabs-demo__editor" rows="4" aria-label={texts.letter}
+										bind:value={letter}></textarea>
+								</form>
+							{:else if tab.id === EXPORT}
+								<p class="tabs-demo__text">
+									<span class="tabs-demo__export">{exporting ? texts.exportBusy :
+										texts.exportIdle}</span>
+									<Button label={exporting ? texts.stopExport : texts.startExport} size="small"
+										class="tabs-demo__toggle" onclick={() => exporting = !exporting} />
+								</p>
+							{:else}
+								{texts['notes.text']}
+							{/if}
+						{/snippet}
+					</Tabs>
+					<p class="tabs-demo__closing" role="status">{closingMessage}</p>
+					<Modal open={asking !== null} onclose={() => asking = null}
+						title={format(config.tabs.closeModifiedTitle, texts[asking ?? ''])}>
+						{#snippet footer()}
+							<Button size="small" label={config.tabs.keep} data-modal-close />
+							<Button size="small" variant="primary" label={config.tabs.discard} onclick={discard} />
+						{/snippet}
+						{format(texts.letterChanges, texts[asking ?? ''])}
+					</Modal>
 				</section>
 			{:else if tab.id === 'lazyTitle'}
 				<section>
