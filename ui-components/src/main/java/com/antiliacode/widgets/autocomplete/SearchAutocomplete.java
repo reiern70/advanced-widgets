@@ -18,6 +18,8 @@ import java.util.List;
 
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.util.string.Strings;
+import org.apache.wicket.validation.Validatable;
+import org.apache.wicket.validation.validator.StringValidator;
 
 /**
  * An autocomplete as a search box: its value is the text typed, a {@code String}, which the form
@@ -115,12 +117,21 @@ public class SearchAutocomplete<T> extends AbstractAutocomplete<T, String>
 	}
 
 	/**
-	 * Takes the text the browser sent, trimmed; none if it is empty.
+	 * Takes the text the browser sent, trimmed; none if it is empty. A text longer than the
+	 * {@link #setMaxLength(int) most characters} is refused with the error of
+	 * {@link StringValidator#maximumLength(int)}.
 	 */
 	@Override
 	public void convertInput()
 	{
 		String text = getInput();
+		if (isTooLong(text))
+		{
+			Validatable<String> validatable = new Validatable<>(text);
+			StringValidator.maximumLength(getMaxLength()).validate(validatable);
+			validatable.getErrors().forEach(this::error);
+			return;
+		}
 		setConvertedInput(Strings.isEmpty(text) ? null : text);
 	}
 }

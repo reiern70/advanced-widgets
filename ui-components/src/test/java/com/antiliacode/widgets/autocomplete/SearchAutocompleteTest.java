@@ -93,6 +93,28 @@ class SearchAutocompleteTest extends WicketTestCase
 	}
 
 	@Test
+	void refusesATextLongerThanTheMostCharactersAsAStringValidatorDoes()
+	{
+		TestPage page = new TestPage();
+		page.search.setModelObject("kiwi");
+		page.search.setMaxLength(6);
+		tester.startPage(page);
+
+		FormTester form = tester.newFormTester("form");
+		form.setValue("search", " banana ");
+		form.submit();
+		assertEquals("banana", page.search.getModelObject());
+
+		form = tester.newFormTester("form");
+		form.setValue("search", "bananas");
+		form.submit();
+
+		assertEquals("banana", page.search.getModelObject());
+		// the message of a TextField with StringValidator.maximumLength(6)
+		tester.assertErrorMessages("The value of 'search' is longer than the maximum of 6 characters.");
+	}
+
+	@Test
 	void suggestsTheValuesMatchingTheText()
 	{
 		TestPage page = new TestPage();
