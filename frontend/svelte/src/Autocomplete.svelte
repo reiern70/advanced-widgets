@@ -73,6 +73,8 @@
 		/** Called when an action without a tooltip is clicked, with the suggestion of its row. */
 		onaction?: (action: string, suggestion: AutocompleteSuggestion) => void;
 		minLength?: number;
+		/** The most characters the text field takes, its maxlength. */
+		maxLength?: number;
 		disabled?: boolean;
 		placeholder?: string;
 		noMatch?: string;
@@ -106,6 +108,7 @@
 		actions,
 		onaction,
 		minLength,
+		maxLength,
 		disabled,
 		placeholder,
 		noMatch,
@@ -123,8 +126,8 @@
 		url,
 		search: search || !url ? (term: string) => (search ?? (() => Promise.resolve([])))(term) :
 			undefined,
-		template, highlightMatch, engine, actions: $state.snapshot(actions), minLength, disabled,
-		placeholder, noMatch, searching, remove,
+		template, highlightMatch, engine, actions: $state.snapshot(actions), minLength, maxLength,
+		disabled, placeholder, noMatch, searching, remove,
 		onAction: (action: string, suggestion: AutocompleteSuggestion) => onaction?.(action,
 			suggestion),
 		onChoose: (suggestion: AutocompleteSuggestion) => onchoose?.(suggestion)

@@ -148,7 +148,7 @@ export function AutocompleteDemo({ config }: { config: AutocompleteConfig }) {
 						{texts.search}{' '}
 						<Autocomplete name="search" freeText search={users} text={query}
 							onTextChange={setQuery} template={config.searchTemplate} highlightMatch
-							minLength={1} actions={infoAction}
+							minLength={1} maxLength={config.searchMaxLength} actions={infoAction}
 							onChoose={() => submitForm(searchForm.current!)}
 							placeholder={texts['search.placeholder']} {...common} />
 					</label>
