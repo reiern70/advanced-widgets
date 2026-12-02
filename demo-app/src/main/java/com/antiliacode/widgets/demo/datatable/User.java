@@ -61,6 +61,24 @@ public class User implements IClusterable, IIdentifiable<Long>
 	}
 
 	/**
+	 * @param original
+	 *            the user this one is a copy of, its id too
+	 */
+	User(User original)
+	{
+		id = original.id;
+		firstName = original.firstName;
+		lastName = original.lastName;
+		homePhone = original.homePhone;
+		cellPhone = original.cellPhone;
+		bornDate = original.bornDate;
+		address = original.address;
+		city = original.city;
+		country = original.country;
+		progress = original.progress;
+	}
+
+	/**
 	 * @param firstName
 	 *            the first name
 	 * @param lastName

@@ -85,4 +85,38 @@ class RequestLimitFilterTest
 
 		assertEquals(3, filter.size());
 	}
+
+	@Test
+	void anAddressLookingForWhatDoesNotExistIsBlocked()
+	{
+		for (int i = 0; i < RequestLimitFilter.MAXIMUM_NOT_FOUND; i++)
+		{
+			assertEquals(Duration.ZERO, filter.blocked("203.0.113.7"), "answer " + i);
+			filter.notFound("203.0.113.7");
+		}
+
+		assertEquals(RequestLimitFilter.BLOCKED, filter.blocked("203.0.113.7"));
+		// another address is not
+		assertEquals(Duration.ZERO, filter.blocked("198.51.100.1"));
+
+		clock.advance(RequestLimitFilter.BLOCKED);
+		assertEquals(Duration.ZERO, filter.blocked("203.0.113.7"));
+	}
+
+	@Test
+	void aPageNotFoundNowAndThenBlocksNobody()
+	{
+		for (int i = 0; i < 3 * RequestLimitFilter.MAXIMUM_NOT_FOUND; i++)
+		{
+			filter.notFound("203.0.113.7");
+			clock.advance(Duration.ofSeconds(30));
+		}
+		assertEquals(Duration.ZERO, filter.blocked("203.0.113.7"));
+
+		for (int i = 0; i < 2 * RequestLimitFilter.MAXIMUM_NOT_FOUND; i++)
+		{
+			filter.notFound("127.0.0.1");
+		}
+		assertEquals(Duration.ZERO, filter.blocked("127.0.0.1"));
+	}
 }

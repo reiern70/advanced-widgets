@@ -50,7 +50,7 @@ class CrossSiteRequestsTest
 			}
 		});
 		tester.startPage(HomePage.class);
-		DemoSession.get().signIn(Accounts.USER, Role.USER);
+		DemoSession.get().signIn(Accounts.ADMIN, Role.ADMIN);
 		tester.startPage(DropdownPage.class);
 	}
 

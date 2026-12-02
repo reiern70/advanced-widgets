@@ -30,12 +30,12 @@ import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import com.antiliacode.widgets.demo.SeleniumBrowser;
+import com.antiliacode.widgets.demo.TestAccounts;
 import com.antiliacode.widgets.demo.frameworks.FrameworkAppsTestCase;
 
 /**
- * Signing in, in Chrome and in Firefox: the page shows the account everybody shares, asks the
- * letters of an image every time and keeps no session until the visitor signed in, wrong letters
- * included. Runs with {@code -Pselenium}, see {@link SeleniumBrowser}.
+ * Signing in as the administrator, in Chrome and in Firefox: the page asks the letters of an image
+ * every time and keeps no session until the password and the letters are right. Runs with {@code -Pselenium}, see {@link SeleniumBrowser}.
  */
 @EnabledIfSystemProperty(named = "wicket.selenium", matches = "true")
 class SignInCaptchaBrowserTest extends FrameworkAppsTestCase
@@ -71,16 +71,13 @@ class SignInCaptchaBrowserTest extends FrameworkAppsTestCase
 	}
 
 	/**
-	 * Types the account and the password the page shows, and letters.
+	 * Types the administrator's name and password, and letters.
 	 */
 	private void fillIn(String letters)
 	{
-		String user = driver.findElement(By.cssSelector(".register__shared code")).getText();
-		String password = driver.findElements(By.cssSelector(".register__shared code")).get(1)
-			.getText();
 		field("p::name").clear();
-		field("p::name").sendKeys(user);
-		field("password").sendKeys(password);
+		field("p::name").sendKeys(Accounts.ADMIN);
+		field("password").sendKeys(TestAccounts.ADMIN_PASSWORD);
 		field("captcha:answer").sendKeys(letters);
 		driver.findElement(By.cssSelector(".register__submit")).click();
 	}
@@ -106,7 +103,7 @@ class SignInCaptchaBrowserTest extends FrameworkAppsTestCase
 
 		fillIn(letters());
 		wait.until(d -> !d.findElements(By.cssSelector(".topbar__account")).isEmpty());
-		assertEquals("user", driver.findElement(By.cssSelector(".topbar__account")).getText());
+		assertEquals(Accounts.ADMIN, driver.findElement(By.cssSelector(".topbar__account")).getText());
 		assertNotNull(driver.manage().getCookieNamed("JSESSIONID"));
 		assertNoErrors();
 	}

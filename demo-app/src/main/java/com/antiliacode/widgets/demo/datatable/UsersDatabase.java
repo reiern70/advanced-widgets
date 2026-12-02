@@ -20,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.apache.wicket.extensions.markup.html.repeater.util.SortParam;
+import org.apache.wicket.util.io.IClusterable;
 import org.apache.wicket.util.lang.Args;
 
 /**
@@ -28,8 +29,10 @@ import org.apache.wicket.util.lang.Args;
  * {@value #MAX_USERS} of them; the users in each order are kept until one changes, so that the
  * pages of a list cost no sorting.
  */
-public class UsersDatabase
+public class UsersDatabase implements IClusterable
 {
+	private static final long serialVersionUID = 1L;
+
 	/** The most users the database keeps. */
 	public static final int MAX_USERS = 2000;
 
@@ -57,6 +60,19 @@ public class UsersDatabase
 		for (int i = 0; i < count; i++)
 		{
 			save(UserGenerator.getInstance().generate());
+		}
+	}
+
+	/**
+	 * @param original
+	 *            the database whose users this one starts with, copies of them
+	 */
+	UsersDatabase(UsersDatabase original)
+	{
+		synchronized (original)
+		{
+			original.users.forEach((id, user) -> users.put(id, new User(user)));
+			lastId.set(original.lastId.get());
 		}
 	}
 

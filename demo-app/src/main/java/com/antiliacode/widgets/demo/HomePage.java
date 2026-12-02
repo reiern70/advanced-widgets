@@ -29,7 +29,6 @@ import org.apache.wicket.markup.head.CssHeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.head.JavaScriptHeaderItem;
 import org.apache.wicket.model.ResourceModel;
-import org.apache.wicket.model.StringResourceModel;
 import org.apache.wicket.request.cycle.RequestCycle;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 import org.apache.wicket.request.resource.CssResourceReference;
@@ -37,18 +36,13 @@ import org.apache.wicket.request.resource.JavaScriptResourceReference;
 import org.apache.wicket.request.resource.ResourceReference;
 
 import com.antiliacode.widgets.demo.Demos.Demo;
-import com.antiliacode.widgets.demo.account.Accounts;
-import com.antiliacode.widgets.demo.account.DemosAuthorization;
-import com.antiliacode.widgets.demo.account.SignInPage;
-import com.antiliacode.widgets.demo.account.SignedInUsers;
 import com.antiliacode.widgets.theme.Theme;
 
 /**
  * The public part of the application: the name of the components and what sets them apart, then
  * an index of all the demos by category, which previews the screenshot of the demo and what it
  * shows as the pointer or the focus goes over it. A button of each demo in the index opens what it
- * is about in {@link DemoDetails}, and another one what runs where. The demos themselves are for
- * the visitors who signed in, see {@link DemosAuthorization}.
+ * is about in {@link DemoDetails}, and another one what runs where.
  */
 public class HomePage extends BasePage {
 	private static final long serialVersionUID = 1L;
@@ -76,8 +70,6 @@ public class HomePage extends BasePage {
 			}
 		}.add(AttributeModifier.replace("data-live", new ResourceModel("live")))
 			.add(new LiveStatusBehavior()));
-
-		add(newSignInHint("signInHint"));
 
 		add(new Label("demoCount", Demos.all().size()));
 		add(new Label("themeCount", Theme.values().length));
@@ -142,30 +134,6 @@ public class HomePage extends BasePage {
 		link.add(new Label("name", new ResourceModel(demo.nameKey())));
 		link.add(new WebMarkupContainer("frameworks").setVisible(demo.frameworkApps()));
 		return link;
-	}
-
-	/**
-	 * @return the invitation to sign in to try the demos, with the account and the password of
-	 *         {@value Accounts#USER}, how many sessions are in use and that nothing is recorded
-	 *         about the visitors, shown to visitors who have not signed in while the demos are
-	 *         private
-	 */
-	private static Component newSignInHint(String id) {
-		WebMarkupContainer hint = new WebMarkupContainer(id) {
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			protected void onConfigure() {
-				super.onConfigure();
-				setVisible(!DemoSession.get().isSignedIn() && !DemosAuthorization.isOpen());
-			}
-		};
-		hint.add(new BookmarkablePageLink<>("signIn", SignInPage.class));
-		hint.add(new Label("account", new StringResourceModel("hint.account", hint)
-			.setParameters(Accounts.USER, Accounts.USER_PASSWORD)));
-		hint.add(new Label("inUse", () -> new StringResourceModel("inUse", hint)
-			.setParameters(SignedInUsers.get().count(), SignedInUsers.MAXIMUM).getString()));
-		return hint;
 	}
 
 	@Override

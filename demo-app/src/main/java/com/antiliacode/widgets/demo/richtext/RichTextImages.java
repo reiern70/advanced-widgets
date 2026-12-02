@@ -52,9 +52,9 @@ import com.antiliacode.widgets.richtext.RichTextStoredImage;
 /**
  * Keeps the images users upload into the rich text editors of the demo in a folder, served by
  * the library's resource of the uploads, {@link RichTextFiles}, which the application mounts at
- * {@value #PATH} and which takes the uploads of the article and of the apps too: for a day, and at most {@value #MAX_IMAGES} of
- * them, the oldest going first, so that the public demo cannot fill the disk. The articles live in
- * the sessions, so an image is not needed for longer. Each user, by the account signed in with or
+ * {@value #PATH} and which takes the uploads of the article and of the apps too: for a day, and at
+ * most {@value #MAX_IMAGES} of them, the oldest going first, so that the public demo cannot fill the
+ * disk. The articles live in the sessions, so an image is not needed for longer. Each user, by the account signed in with or
  * else by the session, keeps at most {@value #MAX_IMAGES_PER_USER}, its own oldest going first:
  * one user uploading many does not push out the images of the others.
  * <p>
@@ -72,8 +72,8 @@ import com.antiliacode.widgets.richtext.RichTextStoredImage;
  * {@value #MAX_PERMANENT_PER_USER} images of a user, its oldest going first.
  * <p>
  * It opens the images for the resource to serve by the names it gave, each as the type of image
- * its bytes said, which its extension keeps: those of every user, to anyone who may see the demos,
- * as the texts holding them are shown to anyone in the demo too. Any other name is not found.
+ * its bytes said, which its extension keeps: those of the user of the request only, so that the
+ * demos, open to everybody, host no images for others. Any other name is not found.
  */
 public final class RichTextImages implements IRichTextImageStore
 {
@@ -107,13 +107,13 @@ public final class RichTextImages implements IRichTextImageStore
 	public static final String PERMANENT = "permanent";
 
 	/** How long an image kept permanently stays in the demo. */
-	public static final Duration PERMANENT_MAX_AGE = Duration.ofDays(30);
+	public static final Duration PERMANENT_MAX_AGE = Duration.ofDays(1);
 
 	/** How many images of one user stay permanently at most. */
 	public static final int MAX_PERMANENT_PER_USER = 20;
 
 	/** How many images stay permanently at most. */
-	public static final int MAX_PERMANENT = 500;
+	public static final int MAX_PERMANENT = 100;
 
 	/** The extension of the file beside an image kept permanently, holding its name. */
 	private static final String NAME_EXTENSION = ".name";
@@ -375,8 +375,7 @@ public final class RichTextImages implements IRichTextImageStore
 	}
 
 	/**
-	 * @return who uploads an image: the administrator, else the session, as everybody else shares one
-	 *         account
+	 * @return who uploads an image: the administrator, else the session
 	 */
 	private static String user()
 	{
@@ -417,7 +416,8 @@ public final class RichTextImages implements IRichTextImageStore
 	@Override
 	public RichTextServedFile open(String name) throws IOException
 	{
-		Path file = find(name);
+		// only those of the user: the demos are open to everybody, and no place to host images
+		Path file = name != null && name.startsWith(markOf(user())) ? find(name) : null;
 		RichTextImageType type = file == null ? null : typeOf(file);
 		if (type == null)
 		{

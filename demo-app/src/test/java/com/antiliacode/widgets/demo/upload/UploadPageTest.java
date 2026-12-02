@@ -422,7 +422,7 @@ class UploadPageTest
 	@Test
 	void signingOutUndoesTheSlowingDown()
 	{
-		DemoSession.get().signIn(Accounts.USER, Role.USER);
+		DemoSession.get().signIn(Accounts.ADMIN, Role.ADMIN);
 		Throttle.setAjaxDelay(tester.getRequest(), AjaxDelay.FIVE_SECONDS);
 		Throttle.setUploadSpeed(tester.getRequest(), UploadSpeed.SLOW);
 

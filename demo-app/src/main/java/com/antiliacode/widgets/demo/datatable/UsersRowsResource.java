@@ -24,8 +24,6 @@ import org.apache.wicket.request.resource.IResource;
 import org.apache.wicket.request.resource.ResourceReference;
 import org.apache.wicket.util.string.StringValue;
 
-import com.antiliacode.widgets.demo.DemoSession;
-import com.antiliacode.widgets.demo.account.DemosAuthorization;
 import com.antiliacode.widgets.dynamicdatatable.IDynamicDataProvider;
 import com.antiliacode.widgets.dynamicdatatable.JsonRowsResource;
 import com.github.openjson.JSONException;
@@ -38,11 +36,9 @@ import jakarta.servlet.http.HttpServletResponse;
  * parameter {@value #FILTER} as the grid's filter does. It creates, changes and deletes users
  * too, as the React and Svelte grids do: a user sent is {@code {firstName, lastName, country,
  * city, address}}, every field required, the country an ISO 3166 code, the same fields the edit
- * form of the Wicket grid has. The users are shared by every visitor, at most
+ * form of the Wicket grid has. A visitor changes a copy of them of its own, at most
  * {@value UsersDatabase#MAX_USERS}: a user more is refused with 400, as is a sort by another
- * property than the first name, the last name or the date of birth. Like the demos, the users are
- * for visitors who signed in, unless the demos are open: the others are answered 403, here as
- * by {@link DemosAuthorization}.
+ * property than the first name, the last name or the date of birth.
  */
 public class UsersRowsResource extends JsonRowsResource<User, Long>
 {
@@ -78,7 +74,7 @@ public class UsersRowsResource extends JsonRowsResource<User, Long>
 	@Override
 	protected boolean isAllowed(Attributes attributes, String method)
 	{
-		return DemoSession.get().isSignedIn() || DemosAuthorization.isOpen();
+		return true;
 	}
 
 	@Override
@@ -103,7 +99,7 @@ public class UsersRowsResource extends JsonRowsResource<User, Long>
 		User user = fill(new User(), json);
 		try
 		{
-			DatabaseLocator.getLargeDatabase().save(user);
+			DatabaseLocator.getOwnDatabase().save(user);
 		}
 		catch (IllegalStateException full)
 		{
@@ -114,23 +110,24 @@ public class UsersRowsResource extends JsonRowsResource<User, Long>
 	}
 
 	@Override
-	protected User updateRow(User user, String json)
+	protected User updateRow(User row, String json)
 	{
 		// validated in full before any field changes, so a bad request leaves the user as it was
 		User changed = fill(new User(), json);
+		User user = DatabaseLocator.getOwnDatabase().get(row.getId());
 		user.setFirstName(changed.getFirstName());
 		user.setLastName(changed.getLastName());
 		user.setCountry(changed.getCountry());
 		user.setCity(changed.getCity());
 		user.setAddress(changed.getAddress());
-		DatabaseLocator.getLargeDatabase().update(user);
+		DatabaseLocator.getOwnDatabase().update(user);
 		return user;
 	}
 
 	@Override
 	protected void deleteRow(User user)
 	{
-		DatabaseLocator.getLargeDatabase().delete(user);
+		DatabaseLocator.getOwnDatabase().delete(user);
 	}
 
 	/**

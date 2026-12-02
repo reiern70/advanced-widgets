@@ -1112,14 +1112,16 @@ class RichTextEditorBrowserTest extends FrameworkAppsTestCase
 
 	/**
 	 * @return the status the server answers an address with, asked from here: a 404 in the
-	 *         browser would be an error of its console
+	 *         browser would be an error of its console. Asked in the browser's session, which alone
+	 *         is given its uploads
 	 */
-	private static Long served(String url)
+	private Long served(String url)
 	{
 		try
 		{
 			return (long)java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest
-				.newBuilder(java.net.URI.create(url)).GET().build(),
+				.newBuilder(java.net.URI.create(url)).header("Cookie", "JSESSIONID=" +
+					driver.manage().getCookieNamed("JSESSIONID").getValue()).GET().build(),
 				java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode();
 		}
 		catch (IOException e)

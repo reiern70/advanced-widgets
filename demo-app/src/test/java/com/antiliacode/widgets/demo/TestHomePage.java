@@ -28,8 +28,6 @@ import org.apache.wicket.util.tester.WicketTester;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.antiliacode.widgets.demo.account.Accounts;
-import com.antiliacode.widgets.demo.account.Role;
 import com.antiliacode.widgets.theme.Theme;
 
 /**
@@ -112,7 +110,7 @@ public class TestHomePage
 	{
 		tester.startPage(HomePage.class);
 		// the websocket of the status, for a session there is
-		DemoSession.get().signIn(Accounts.USER, Role.USER);
+		DemoSession.get().bind();
 		tester.startPage(HomePage.class);
 
 		tester.assertContains("res/js/wicket-ajax-ver-");
@@ -202,7 +200,7 @@ public class TestHomePage
 	public void forASessionThereIsTheStatusOfTheWebsocketGoesToTheSharedResource()
 	{
 		tester.startPage(HomePage.class);
-		DemoSession.get().signIn(Accounts.USER, Role.USER);
+		DemoSession.get().bind();
 		tester.startPage(HomePage.class);
 
 		assertTrue(tester.getLastRenderedPage().isPageStateless());

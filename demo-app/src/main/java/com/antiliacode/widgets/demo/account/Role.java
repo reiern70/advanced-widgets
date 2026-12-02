@@ -14,13 +14,16 @@
 package com.antiliacode.widgets.demo.account;
 
 /**
- * What an account may do, see {@link Accounts}: open the demos, or see the sessions signed in too.
+ * What an account may do, see {@link Accounts}.
  */
 public enum Role
 {
-	/** Opens the demos. */
+	/**
+	 * Nobody's any more: the account everybody shared while the demos were private (#174), whose
+	 * sign-ins the visits of then still count.
+	 */
 	USER,
 
-	/** Opens the demos, sees the sessions signed in and takes no place among them. */
+	/** Sees the administration. */
 	ADMIN
 }

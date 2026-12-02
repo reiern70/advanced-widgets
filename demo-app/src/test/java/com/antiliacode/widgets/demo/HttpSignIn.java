@@ -45,7 +45,7 @@ final class HttpSignIn
 	}
 
 	/**
-	 * @return the cookie of a session signed in as user, {@code JSESSIONID=...}
+	 * @return the cookie of a session signed in as the administrator, {@code JSESSIONID=...}
 	 */
 	static String cookie(int localPort) throws Exception
 	{
@@ -56,7 +56,7 @@ final class HttpSignIn
 	}
 
 	/**
-	 * Signs in as user, as a browser sends the form of the sign-in page, the letters of the
+	 * Signs in as the administrator, as a browser sends the form of the sign-in page, the letters of the
 	 * captcha read from its token: the test runs in the server's JVM, which alone has the key.
 	 */
 	static HttpResponse<String> signIn(int localPort) throws Exception
@@ -81,11 +81,11 @@ final class HttpSignIn
 			}
 			if ("username".equals(attribute(tag, "autocomplete")))
 			{
-				fields.put(name, Accounts.USER);
+				fields.put(name, Accounts.ADMIN);
 			}
 			else if ("password".equals(attribute(tag, "type")))
 			{
-				fields.put(name, Accounts.USER_PASSWORD);
+				fields.put(name, TestAccounts.ADMIN_PASSWORD);
 			}
 			else if (name.endsWith("token"))
 			{

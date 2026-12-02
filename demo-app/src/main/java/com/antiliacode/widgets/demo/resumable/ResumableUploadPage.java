@@ -280,4 +280,10 @@ public class ResumableUploadPage extends DemoPage
 		response.render(CssHeaderItem.forReference(new CssResourceReference(
 			ResumableUploadPage.class, "ResumableUploadPage.css")));
 	}
+
+	@Override
+	protected boolean isTakingFiles()
+	{
+		return true;
+	}
 }

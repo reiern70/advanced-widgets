@@ -21,7 +21,7 @@ import org.eclipse.jetty.server.ServerConnector;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 
-import com.antiliacode.widgets.demo.account.DemosAuthorization;
+import com.antiliacode.widgets.demo.account.UploadGate;
 
 /**
  * Runs the demo application in Jetty on a free port for each test, at the root context and with
@@ -48,8 +48,8 @@ public abstract class JettyTestCase
 		WebAppContext web = new WebAppContext();
 		web.setServer(server);
 		web.setContextPath("/");
-		// the browser tests open the demos without signing in, as production runs otherwise
-		web.setInitParameter(DemosAuthorization.OPEN_PARAMETER, "true");
+		// the browser tests send files without the captcha, as production runs otherwise
+		web.setInitParameter(UploadGate.OPEN_PARAMETER, "true");
 		String basedir = System.getProperty("basedir");
 		web.setWar((basedir != null ? basedir + "/" : "") + "src/main/webapp");
 		JakartaWebSocketServletContainerInitializer.configure(web,

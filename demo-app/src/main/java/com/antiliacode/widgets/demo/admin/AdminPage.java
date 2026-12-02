@@ -28,10 +28,8 @@ import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.model.StringResourceModel;
 
 import com.antiliacode.widgets.demo.BasePage;
-import com.antiliacode.widgets.demo.account.Accounts;
-import com.antiliacode.widgets.demo.account.DemosAuthorization;
-import com.antiliacode.widgets.demo.account.SignedInUsers;
-import com.antiliacode.widgets.demo.account.SignedInUsers.Place;
+import com.antiliacode.widgets.demo.VisitorSessions;
+import com.antiliacode.widgets.demo.account.AdminAuthorization;
 import com.antiliacode.widgets.demo.stats.StatsResource;
 import com.antiliacode.widgets.demo.stats.Visits;
 import com.antiliacode.widgets.demo.stats.Visits.DayCount;
@@ -40,12 +38,11 @@ import com.antiliacode.widgets.demo.stats.Visits.Report;
 import com.antiliacode.widgets.demo.stats.Visits.VisitorCount;
 
 /**
- * The administration: how many of the {@value SignedInUsers#MAXIMUM} sessions of
- * {@value Accounts#USER} are signed in, and since when each one, when it made its last request and
- * until when it is sure of its place; nothing tells who is behind a session. Then the
- * {@link Visits} of the last {@value StatsResource#DEFAULT_DAYS} days: how many people came and
- * signed in, the pages they opened and the days, which {@link StatsResource} gives as JSON too.
- * Only for administrators, see {@link DemosAuthorization}.
+ * The administration: how many of the {@value VisitorSessions#MAXIMUM} sessions there are at most,
+ * and in how many a browser runs the scripts; nothing tells who is behind a session. Then the
+ * {@link Visits} of the last {@value StatsResource#DEFAULT_DAYS} days: how many people came, the
+ * pages they opened and the days, which {@link StatsResource} gives as JSON too, and the sign-ins
+ * of the time the demos were private. Only for the administrator, see {@link AdminAuthorization}.
  */
 public class AdminPage extends BasePage
 {
@@ -65,34 +62,9 @@ public class AdminPage extends BasePage
 	public AdminPage()
 	{
 		add(new Label("lead", () -> new StringResourceModel("lead", this)
-			.setParameters(SignedInUsers.get().count(), SignedInUsers.MAXIMUM, Accounts.USER)
+			.setParameters(VisitorSessions.get().count(), VisitorSessions.MAXIMUM,
+				VisitorSessions.get().countOfScripts())
 			.getString()));
-		WebMarkupContainer table = new WebMarkupContainer("table")
-		{
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			protected void onConfigure()
-			{
-				super.onConfigure();
-				setVisible(SignedInUsers.get().count() > 0);
-			}
-		};
-		add(table);
-		table.add(new ListView<Place>("places", () -> SignedInUsers.get().places())
-		{
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			protected void populateItem(ListItem<Place> item)
-			{
-				Place place = item.getModelObject();
-				item.add(new Label("number", item.getIndex() + 1));
-				item.add(new Label("since", format(place.since())));
-				item.add(new Label("seen", format(place.seen())));
-				item.add(new Label("sureUntil", format(place.since().plus(SignedInUsers.PLACE_TIME))));
-			}
-		});
 		addVisits();
 	}
 
@@ -231,7 +203,7 @@ public class AdminPage extends BasePage
 		// without telling where to go
 		if (!isActionAuthorized(RENDER))
 		{
-			DemosAuthorization.turnAway();
+			AdminAuthorization.turnAway();
 		}
 	}
 

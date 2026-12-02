@@ -726,4 +726,10 @@ public class UploadPage extends DemoPage
 					((UploadToResourceField)component).getTriggerUploadScript() + " }"));
 		}
 	}
+
+	@Override
+	protected boolean isTakingFiles()
+	{
+		return true;
+	}
 }

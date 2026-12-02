@@ -86,7 +86,7 @@ class StatsResourceTest
 		tester.executeUrl(StatsResource.PATH);
 		assertEquals(403, tester.getLastResponse().getStatus());
 
-		DemoSession.get().signIn(Accounts.USER, Role.USER);
+		DemoSession.get().bind();
 		tester.executeUrl(StatsResource.PATH);
 		assertEquals(403, tester.getLastResponse().getStatus());
 	}

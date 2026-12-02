@@ -25,7 +25,7 @@ import org.apache.wicket.util.tester.WicketTester;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import com.antiliacode.widgets.demo.account.DemosAuthorization;
+import com.antiliacode.widgets.demo.account.UploadGate;
 
 /**
  * The system properties of a development machine count in development only, and the application
@@ -63,13 +63,13 @@ class DevelopmentSwitchesTest
 	void inDeploymentNobodyIsLetInByThem()
 	{
 		System.setProperty(WicketApplication.SIGN_IN_AS_PROPERTY, "admin");
-		System.setProperty(DemosAuthorization.OPEN_PARAMETER, "true");
+		System.setProperty(UploadGate.OPEN_PARAMETER, "true");
 		WicketApplication application = start(RuntimeConfigurationType.DEPLOYMENT);
 
 		tester.startPage(HomePage.class);
-		tester.assertVisible("signIn");
+		tester.assertInvisible("signOut");
 		assertFalse(DemoSession.get().isSignedIn());
-		assertFalse(DemosAuthorization.isOpen());
+		assertFalse(UploadGate.isOpen());
 		assertEquals(2, DevelopmentSwitches.warnOfIgnored(application));
 	}
 

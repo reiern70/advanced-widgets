@@ -18,11 +18,8 @@ import org.apache.wicket.protocol.http.WebSession;
 import org.apache.wicket.request.Request;
 import org.apache.wicket.request.cycle.RequestCycle;
 import org.apache.wicket.util.lang.Args;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import com.antiliacode.widgets.demo.account.Role;
-import com.antiliacode.widgets.demo.account.SignedInUsers;
 import com.antiliacode.widgets.demo.modal.TeamStore;
 import com.antiliacode.widgets.theme.Theme;
 import com.antiliacode.widgets.throttle.Throttle;
@@ -31,8 +28,8 @@ import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * The session of the demo application: remembers the {@link Theme} and the {@link AjaxEngine} the
- * user chose for every page, the team of the modal demo and the account the user signed in with.
- * It records nothing about the visitor.
+ * user chose for every page, the team of the modal demo, whether the visitor showed there is a
+ * person, and the account of the administrator. It records nothing about the visitor.
  * <p>
  * The public pages are stateless, so a session is only kept once there is something to keep: a
  * choice or an account; the setters bind it. A visitor who only looks gets none.
@@ -41,7 +38,6 @@ public class DemoSession extends WebSession
 {
 	private static final long serialVersionUID = 1L;
 
-	private static final Logger LOG = LoggerFactory.getLogger(DemoSession.class);
 
 	private Theme theme = Theme.DEFAULT;
 
@@ -53,11 +49,8 @@ public class DemoSession extends WebSession
 
 	private Role role;
 
-	/** Whether the session holds one of the places of {@link SignedInUsers}. */
-	private boolean placeHeld;
-
-	/** Whether the session was signed out because another one took its place, not told yet. */
-	private boolean placeLost;
+	/** Whether the visitor showed there is a person, see UploadGate. */
+	private boolean person;
 
 	/**
 	 * Constructor.
@@ -152,35 +145,40 @@ public class DemoSession extends WebSession
 	}
 
 	/**
-	 * Signs the user in, under a new session id so that the old one is of no use, unless
-	 * {@value SignedInUsers#MAXIMUM} other sessions are signed in already, none of them for
-	 * longer than {@link SignedInUsers#PLACE_TIME} (see {@link SignedInUsers}); the administrator
-	 * always signs in.
+	 * Signs the administrator in, under a new session id so that the old one is of no use.
 	 *
 	 * @param account
 	 *            the name of the account
 	 * @param role
 	 *            what the account may do
-	 * @return whether the user signed in; {@code false} when too many users are
 	 */
-	public boolean signIn(String account, Role role)
+	public void signIn(String account, Role role)
 	{
 		Args.notEmpty(account, "account");
 		Args.notNull(role, "role");
-		boolean signedIn = SignedInUsers.get().signIn(role, () -> {
-			bind();
-			changeSessionId();
-			this.account = account;
-			this.role = role;
-			placeLost = false;
-			dirty();
-			return getId();
-		});
-		if (signedIn)
-		{
-			placeHeld = SignedInUsers.get().holdsPlace(getId());
-		}
-		return signedIn;
+		bind();
+		changeSessionId();
+		this.account = account;
+		this.role = role;
+		dirty();
+	}
+
+	/**
+	 * @return whether the visitor showed there is a person, see
+	 *         {@link com.antiliacode.widgets.demo.account.UploadGate}
+	 */
+	public boolean isPerson()
+	{
+		return person;
+	}
+
+	/**
+	 * Notes that the visitor showed there is a person, for as long as the session lasts.
+	 */
+	public void showedAPerson()
+	{
+		person = true;
+		keep();
 	}
 
 	/**
@@ -200,30 +198,12 @@ public class DemoSession extends WebSession
 	}
 
 	/**
-	 * Signs the session out if another session took its place.
-	 */
-	public void checkPlace()
-	{
-		if (account != null && placeHeld && !SignedInUsers.get().holdsPlace(getId()))
-		{
-			LOG.info("Another session took the place of session {}: it is signed out", getId());
-			signOut();
-			placeLost = true;
-		}
-	}
-
-	/**
-	 * Signs the user out, giving the place back.
+	 * Signs the administrator out.
 	 */
 	public void signOut()
 	{
-		if (getId() != null)
-		{
-			SignedInUsers.get().signedOut(getId());
-		}
 		account = null;
 		role = null;
-		placeHeld = false;
 		dirty();
 		RequestCycle cycle = RequestCycle.get();
 		if (cycle != null &&
@@ -231,21 +211,6 @@ public class DemoSession extends WebSession
 		{
 			Throttle.reset(request);
 		}
-	}
-
-	/**
-	 * @return whether the session was signed out because another one took its place, once: the
-	 *         sign-in page tells it, then it is forgotten
-	 */
-	public boolean tellPlaceLost()
-	{
-		if (!placeLost)
-		{
-			return false;
-		}
-		placeLost = false;
-		dirty();
-		return true;
 	}
 
 	/**

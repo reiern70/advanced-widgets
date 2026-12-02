@@ -163,4 +163,10 @@ public class WizardPage extends DemoPage
 		response.render(CssHeaderItem.forReference(new CssResourceReference(WizardPage.class,
 			"WizardPage.css")));
 	}
+
+	@Override
+	protected boolean isTakingFiles()
+	{
+		return true;
+	}
 }

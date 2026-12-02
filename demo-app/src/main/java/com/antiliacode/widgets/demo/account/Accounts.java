@@ -26,27 +26,15 @@ import org.apache.wicket.util.string.Strings;
 import com.antiliacode.widgets.demo.WicketApplication;
 
 /**
- * The two accounts that open the demos, kept in memory: nothing about them, nor about anybody
- * signing in with them, is stored.
- * <ul>
- * <li>{@value #USER}, shared by everybody who wants to try the demos: its password is in the
- * source, {@link #USER_PASSWORD}, and the sign-in page shows both;</li>
- * <li>{@value #ADMIN}, the administrator, whose password the server is given in the system
- * property {@value #ADMIN_PASSWORD_PROPERTY} or the environment variable
+ * The administrator's account, kept in memory: nothing about it, nor about anybody signing in with
+ * it, is stored. Everybody else tries the demos without an account. The server is given the password
+ * in the system property {@value #ADMIN_PASSWORD_PROPERTY} or the environment variable
  * {@value #ADMIN_PASSWORD_ENVIRONMENT_VARIABLE}, never in the source; without it there is no
- * administrator.</li>
- * </ul>
- * The passwords are compared by their SHA-256, in a time that does not tell how much of a password
- * was right.
+ * administrator. The passwords are compared by their SHA-256, in a time that does not tell how much
+ * of a password was right.
  */
 public class Accounts
 {
-	/** The account everybody shares. */
-	public static final String USER = "user";
-
-	/** The password of {@value #USER}, which the sign-in page shows. */
-	public static final String USER_PASSWORD = "$Amigo_Mellon_Friend_4_3_2_1";
-
 	/** The administrator's account. */
 	public static final String ADMIN = "admin";
 
@@ -55,8 +43,6 @@ public class Accounts
 
 	/** The environment variable holding the administrator's password, like the property. */
 	public static final String ADMIN_PASSWORD_ENVIRONMENT_VARIABLE = "ANTILIA_WIDGETS_ADMIN_PASSWORD";
-
-	private final byte[] userPassword = sha256(USER_PASSWORD);
 
 	/** The SHA-256 of the administrator's password, {@code null} without an administrator. */
 	private final byte[] adminPassword;
@@ -100,15 +86,9 @@ public class Accounts
 		{
 			return Optional.empty();
 		}
-		byte[] typed = sha256(password);
-		return switch (name.strip().toLowerCase(Locale.ROOT))
-		{
-			case USER -> MessageDigest.isEqual(typed, userPassword) ? Optional.of(Role.USER)
+		return ADMIN.equals(name.strip().toLowerCase(Locale.ROOT)) && adminPassword != null &&
+			MessageDigest.isEqual(sha256(password), adminPassword) ? Optional.of(Role.ADMIN)
 				: Optional.empty();
-			case ADMIN -> adminPassword != null && MessageDigest.isEqual(typed, adminPassword)
-				? Optional.of(Role.ADMIN) : Optional.empty();
-			default -> Optional.empty();
-		};
 	}
 
 	/**
@@ -119,10 +99,6 @@ public class Accounts
 	 */
 	public Optional<Role> find(String name)
 	{
-		if (USER.equals(name))
-		{
-			return Optional.of(Role.USER);
-		}
 		return ADMIN.equals(name) && adminPassword != null ? Optional.of(Role.ADMIN)
 			: Optional.empty();
 	}

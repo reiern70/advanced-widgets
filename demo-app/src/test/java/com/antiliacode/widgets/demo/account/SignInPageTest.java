@@ -38,9 +38,8 @@ import com.antiliacode.widgets.demo.dropdown.DropdownPage;
 import com.antiliacode.widgets.demo.stats.Visits;
 
 /**
- * Signs in on the stateless {@link SignInPage}: as {@value Accounts#USER}, whose password the page
- * shows, or as the administrator, always with the captcha; an address failing 10 times is blocked
- * for 30 minutes, and at most 10 sessions are signed in as {@value Accounts#USER}.
+ * Signs the administrator in on the stateless {@link SignInPage}, with the captcha at every attempt;
+ * 10 failures block the address for 30 minutes.
  */
 class SignInPageTest
 {
@@ -107,9 +106,9 @@ class SignInPageTest
 		form.submit();
 	}
 
-	private void signInAsUser()
+	private void signIn()
 	{
-		send("user", Accounts.USER_PASSWORD, letters());
+		send("admin", TestAccounts.ADMIN_PASSWORD, letters());
 	}
 
 	@Test
@@ -120,32 +119,14 @@ class SignInPageTest
 	}
 
 	@Test
-	void thePageShowsTheAccountTheSessionsInUseAndWhatIsCounted()
+	void thePageAsksTheCaptchaAndSaysWhatIsCounted()
 	{
-		tester.assertLabel("user", "user");
-		tester.assertLabel("userPassword", "$Amigo_Mellon_Friend_4_3_2_1");
-		tester.assertLabel("inUse", "0 of 10 sessions in use.");
 		tester.assertContains("We count visits without knowing who makes them");
+		tester.assertContains("everybody tries the demos without signing in");
 		// the captcha always, an image drawn from the token in its address
 		tester.assertVisible("form:captcha");
 		tester.assertContains(Pattern.quote("captcha?t="));
 		assertFalse(tester.getLastResponseAsString().contains(letters()));
-	}
-
-	@Test
-	void everybodySignsInAsUserWithTheCaptcha()
-	{
-		signInAsUser();
-
-		tester.assertRenderedPage(HomePage.class);
-		assertEquals("user", DemoSession.get().getAccount());
-		assertFalse(DemoSession.get().isAdmin());
-		assertEquals(1, SignedInUsers.get().count());
-		// counted, by the cookie the sign-in page gave
-		Visits.Report visits = Visits.get().report(1);
-		assertEquals(1, visits.signIns());
-		assertEquals(1, visits.signedInPeople());
-		assertEquals(1, visits.people());
 	}
 
 	@Test
@@ -155,7 +136,6 @@ class SignInPageTest
 
 		tester.assertRenderedPage(HomePage.class);
 		assertTrue(DemoSession.get().isAdmin());
-		assertEquals(0, SignedInUsers.get().count());
 		// the administrator's browser is left out, the sign-in page it saw before too
 		Visits.Report visits = Visits.get().report(1);
 		assertEquals(0, visits.signIns());
@@ -166,7 +146,7 @@ class SignInPageTest
 	void aWrongCaptchaIsTurnedAwayWithoutCheckingThePassword()
 	{
 		String before = token();
-		send("user", Accounts.USER_PASSWORD, "WRONG");
+		send("admin", TestAccounts.ADMIN_PASSWORD, "WRONG");
 
 		tester.assertRenderedPage(SignInPage.class);
 		tester.assertErrorMessages("The letters are not those of the image. Try the new ones.");
@@ -177,7 +157,7 @@ class SignInPageTest
 	@Test
 	void theLettersAreTakenInLowerCaseToo()
 	{
-		send("user", Accounts.USER_PASSWORD, " " + letters().toLowerCase(Locale.ROOT) + " ");
+		send("admin", TestAccounts.ADMIN_PASSWORD, " " + letters().toLowerCase(Locale.ROOT) + " ");
 
 		tester.assertRenderedPage(HomePage.class);
 	}
@@ -187,15 +167,15 @@ class SignInPageTest
 	{
 		String token = token();
 		String letters = letters();
-		send("user", "wrong-password", letters);
+		send("admin", "wrong-password", letters);
 		tester.assertErrorMessages("The account or the password is wrong.");
 
 		// the same token and letters again, as a robot would send them
 		tester.cleanupFeedbackMessages();
 		FormTester form = tester.newFormTester("form");
 		form.setValue("captcha:token", token);
-		form.setValue("name", "user");
-		form.setValue("password", Accounts.USER_PASSWORD);
+		form.setValue("name", "admin");
+		form.setValue("password", TestAccounts.ADMIN_PASSWORD);
 		form.setValue("captcha:answer", letters);
 		form.submit();
 
@@ -206,7 +186,7 @@ class SignInPageTest
 	@Test
 	void aWrongPasswordIsTurnedAway()
 	{
-		send("user", "not-the-password", letters());
+		send("admin", "not-the-password", letters());
 
 		tester.assertRenderedPage(SignInPage.class);
 		tester.assertErrorMessages("The account or the password is wrong.");
@@ -219,47 +199,25 @@ class SignInPageTest
 	{
 		for (int i = 0; i < SignInAttempts.MAXIMUM_FAILURES; i++)
 		{
-			send("user", "wrong-" + i, i % 2 == 0 ? letters() : "WRONG");
+			send("admin", "wrong-" + i, i % 2 == 0 ? letters() : "WRONG");
 		}
 
 		// the right password and letters are not even checked
-		signInAsUser();
+		signIn();
 		tester.assertRenderedPage(SignInPage.class);
 		tester.assertErrorMessages("Too many failed attempts: please try again in 30 minutes.");
 		assertFalse(DemoSession.get().isSignedIn());
 
 		clock.advance(SignInAttempts.BLOCKED);
-		signInAsUser();
+		signIn();
 		tester.assertRenderedPage(HomePage.class);
-	}
-
-	@Test
-	void anEleventhSessionWaitsButTheAdministratorSignsIn()
-	{
-		for (int i = 1; i <= SignedInUsers.MAXIMUM; i++)
-		{
-			String id = "session-" + i;
-			assertTrue(SignedInUsers.get().signIn(Role.USER, () -> id));
-		}
-		tester.startPage(SignInPage.class);
-		tester.assertLabel("inUse", "10 of 10 sessions in use.");
-
-		signInAsUser();
-		tester.assertRenderedPage(SignInPage.class);
-		tester.assertErrorMessages("All 10 sessions are in use right now. Please try again in 30 " +
-			"minutes.");
-		assertFalse(DemoSession.get().isSignedIn());
-
-		send("admin", TestAccounts.ADMIN_PASSWORD, letters());
-		tester.assertRenderedPage(HomePage.class);
-		assertTrue(DemoSession.get().isAdmin());
 	}
 
 	@Test
 	void afterSigningInTheVisitorGoesOnToThePageAskedFor()
 	{
 		tester.startPage(SignInPage.class, new PageParameters().add(SignInPage.TO, "dropdown"));
-		signInAsUser();
+		signIn();
 
 		tester.assertRenderedPage(DropdownPage.class);
 	}
@@ -271,7 +229,7 @@ class SignInPageTest
 			"/\\evil.example.com", "../admin" })
 		{
 			tester.startPage(SignInPage.class, new PageParameters().add(SignInPage.TO, to));
-			signInAsUser();
+			signIn();
 
 			tester.assertRenderedPage(HomePage.class);
 			DemoSession.get().signOut();

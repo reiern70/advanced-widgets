@@ -110,7 +110,6 @@ class PageViewsTest
 		tester.startPage(HomePage.class);
 		// not given again, nor made to last longer
 		assertEquals(null, visitorCookie());
-		DemoSession.get().signIn(Accounts.USER, Role.USER);
 		tester.startPage(DropdownPage.class);
 
 		Visits.Report report = Visits.get().report(1);
