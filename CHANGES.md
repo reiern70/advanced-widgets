@@ -34,6 +34,15 @@ What 11.0.0-RC10 has, and:
   padding, borders and backgrounds of the tabs around it, and so does any element of the page with
   the class `tab-panel` there. A styled tabbed panel nested in another, the pills inside the tabs
   of the theme editor's preview for one, no longer takes the borders of the outer look either.
+- An autocomplete takes at most the characters `setMaxLength(int)` says (#172). The script puts
+  `maxlength` on the text field it draws, the provider is not asked for the suggestions of a
+  longer text, and a `SearchAutocomplete`, whose value is the text, refuses a longer one with the
+  error of `StringValidator.maximumLength`, as a `TextField` with it does. The text field takes the
+  attributes of a text field the hidden input has, `spellcheck`, `autocapitalize`, `autocorrect`,
+  `inputmode`, `enterkeyhint`, `title`, `aria-describedby`, `aria-errormessage`, `aria-invalid`
+  and `aria-required`, and its `maxlength`, so that an `AttributeModifier` of the autocomplete
+  sets them. The core's autocomplete takes `maxLength`, and so does the `Autocomplete` of React
+  and Svelte.
 
 ## 11.0.0-RC10 (2026-12-01)
 

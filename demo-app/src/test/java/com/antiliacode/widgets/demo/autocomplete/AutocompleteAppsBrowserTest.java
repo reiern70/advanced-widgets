@@ -267,6 +267,26 @@ class AutocompleteAppsBrowserTest extends FrameworkAppsTestCase
 		assertNoErrors();
 	}
 
+	@ParameterizedTest
+	@MethodSource("com.antiliacode.widgets.demo.frameworks.FrameworkAppsTestCase#wicketAndFrameworks")
+	void takesNoMoreCharactersThanTheSearchBoxsMaxLength(SeleniumBrowser browser, String framework)
+	{
+		open(browser, framework, "autocomplete");
+
+		text("search").sendKeys("x".repeat(AutocompletePage.SEARCH_MAX_LENGTH + 5));
+
+		assertEquals("x".repeat(AutocompletePage.SEARCH_MAX_LENGTH),
+			text("search").getDomProperty("value"));
+		assertEquals(String.valueOf(AutocompletePage.SEARCH_MAX_LENGTH),
+			text("search").getDomAttribute("maxlength"));
+		if ("wicket".equals(framework))
+		{
+			// the attribute set on the hidden input
+			assertEquals("false", text("search").getDomAttribute("spellcheck"));
+		}
+		assertNoErrors();
+	}
+
 	/**
 	 * @return whether the suggestions of an autocomplete show
 	 */

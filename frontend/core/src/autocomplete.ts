@@ -50,6 +50,10 @@
  * Every choice fires an 'antilia-autocomplete-choose' event on the input, after 'change', whose
  * detail is {id, label}, and calls options.onChoose: what follows a choice is the page's own, for
  * example sending the form, which submitForm() does as Enter does, or telling the server.
+ *
+ * The text field takes at most options.maxLength characters, or else the maxlength of the input,
+ * and the attributes of a text field the input has (TEXT_ATTRIBUTES), such as spellcheck or
+ * aria-describedby.
  */
 
 import { Chips } from './chips.js';
@@ -141,6 +145,11 @@ export interface AutocompleteOptions {
 	onAction?: (action: string, suggestion: AutocompleteSuggestion) => void;
 	/** The number of characters typed from which on suggestions are asked for. */
 	minLength?: number;
+	/**
+	 * The most characters the text field takes, its maxlength; that of the input when left out.
+	 * A longer text, one a script put there, is not searched for.
+	 */
+	maxLength?: number;
 	disabled?: boolean;
 	/** The values chosen to begin with. */
 	chosen?: AutocompleteValue[];
@@ -152,6 +161,14 @@ export interface AutocompleteOptions {
 }
 
 const WRAPPER_CLASS = 'antilia-autocomplete';
+
+/**
+ * The attributes of the input that the text field takes, when the input has them: those of a text
+ * field the page sets on the input it attaches the autocomplete to, the only element it renders.
+ */
+export const TEXT_ATTRIBUTES = ['spellcheck', 'autocapitalize', 'autocorrect', 'inputmode',
+	'enterkeyhint', 'title', 'aria-describedby', 'aria-errormessage', 'aria-invalid',
+	'aria-required'];
 
 /** The class of the <mark> around a part of a label matching what was typed. */
 export const MATCH_CLASS = 'antilia-autocomplete-match';
@@ -451,6 +468,12 @@ export class Autocomplete {
 		if (label) {
 			this.text.setAttribute('aria-label', label);
 		}
+		TEXT_ATTRIBUTES.forEach((name) => {
+			const value = input.getAttribute(name);
+			if (value !== null) {
+				this.text.setAttribute(name, value);
+			}
+		});
 		this.field.appendChild(this.text);
 		if (this.freeText) {
 			this.text.value = this.typed = this.told = input.value;
@@ -505,8 +528,24 @@ export class Autocomplete {
 		}));
 		this.wrapper.classList.toggle('antilia-autocomplete-disabled', !!this.options.disabled);
 		this.text.disabled = !!this.options.disabled;
+		const maxLength = this.maxLength();
+		if (maxLength > 0) {
+			this.text.maxLength = maxLength;
+		} else {
+			this.text.removeAttribute('maxlength');
+		}
 		this.close();
 		this.renderChosen();
+	}
+
+	/**
+	 * @returns the most characters the text field takes: options.maxLength, or else the maxlength
+	 *          of the input; 0 for no limit
+	 */
+	private maxLength(): number {
+		const maxLength = this.options.maxLength ??
+			parseInt(this.input.getAttribute('maxlength') ?? '', 10);
+		return maxLength > 0 ? maxLength : 0;
 	}
 
 	/**
@@ -711,7 +750,9 @@ export class Autocomplete {
 	private schedule(): void {
 		window.clearTimeout(this.timer);
 		const term = this.text.value.trim();
-		if (term.length < (this.options.minLength || 0)) {
+		const maxLength = this.maxLength();
+		if (term.length < (this.options.minLength || 0) ||
+			(maxLength > 0 && term.length > maxLength)) {
 			this.close();
 			return;
 		}

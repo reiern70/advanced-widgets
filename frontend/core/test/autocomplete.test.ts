@@ -413,6 +413,45 @@ describe('Autocomplete', () => {
 		vi.unstubAllGlobals();
 	});
 
+	it('takes at most maxLength characters, and searches for no longer text', async () => {
+		const spy = vi.fn(search);
+		const instance = new Autocomplete(input(), { search: spy, maxLength: 3 });
+		expect(instance.text.maxLength).toBe(3);
+
+		await type(instance, 'apr');
+		expect(spy).toHaveBeenCalledWith('apr');
+		// a longer text, one a script put there
+		await type(instance, 'apri');
+		expect(spy).toHaveBeenCalledTimes(1);
+
+		instance.configure({ search: spy });
+		expect(instance.text.hasAttribute('maxlength')).toBe(false);
+		await type(instance, 'apric');
+		expect(spy).toHaveBeenLastCalledWith('apric');
+	});
+
+	it('gives the text field the maxlength and the attributes of a text field of the input', () => {
+		const element = input();
+		element.setAttribute('maxlength', '20');
+		element.setAttribute('spellcheck', 'false');
+		element.setAttribute('autocapitalize', 'off');
+		element.setAttribute('aria-describedby', 'hint');
+		element.setAttribute('required', 'required');
+		const instance = new Autocomplete(element, { search });
+
+		expect(instance.text.maxLength).toBe(20);
+		expect(instance.text.getAttribute('spellcheck')).toBe('false');
+		expect(instance.text.getAttribute('autocapitalize')).toBe('off');
+		expect(instance.text.getAttribute('aria-describedby')).toBe('hint');
+		// an empty text field of a multiple one with chips would stop the form
+		expect(instance.text.hasAttribute('required')).toBe(false);
+		expect(instance.text.hasAttribute('inputmode')).toBe(false);
+
+		// the option wins
+		instance.configure({ search, maxLength: 5 });
+		expect(instance.text.maxLength).toBe(5);
+	});
+
 	it('shows other chosen values without firing change, and is taken away by destroy', () => {
 		const element = input();
 		const instance = new Autocomplete(element, { multiple: true });

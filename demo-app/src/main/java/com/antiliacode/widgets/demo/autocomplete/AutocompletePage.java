@@ -84,6 +84,9 @@ public class AutocompletePage extends DemoPage
 	static final String USER_TEMPLATE = "<span class=\"ac-user\"><b>{{firstName}} {{lastName}}</b>" +
 		"<small>{{city}}, {{countryName}}</small></span>";
 
+	/** The most characters the search box takes. */
+	static final int SEARCH_MAX_LENGTH = 40;
+
 	/** The (i) at the end of the row of a user. */
 	static final String INFO_TEMPLATE = "<i class=\"fa-solid fa-circle-info\" aria-hidden=\"true\"></i>";
 
@@ -287,9 +290,12 @@ public class AutocompletePage extends DemoPage
 			new PropertyModel<>(this, "query"), new UsersAutocompleteProvider());
 		search.setTemplate(SEARCH_TEMPLATE)
 			.setHighlightMatch(true)
+			.setMaxLength(SEARCH_MAX_LENGTH)
 			.setPlaceholder(new ResourceModel("search.placeholder"))
 			.addAction(new AutocompleteAction("info", INFO_TEMPLATE).setTooltip(USER_TOOLTIP)
 				.setLabel(new ResourceModel("info")));
+		// the text field the script draws takes the attributes of a text field of the input
+		search.add(AttributeModifier.replace("spellcheck", "false"));
 		// choosing a suggestion sends the form, as Enter does
 		search.add(new SubmitOnChooseBehavior());
 		searchForm.add(search);
@@ -437,6 +443,7 @@ public class AutocompletePage extends DemoPage
 			.put("callTemplate", CALL_TEMPLATE)
 			.put("countryTemplate", COUNTRY_TEMPLATE)
 			.put("searchTemplate", SEARCH_TEMPLATE)
+			.put("searchMaxLength", SEARCH_MAX_LENGTH)
 			.put("values", values)
 			.put("usersUrl", FrameworkTabs.urlOf(this, UsersRowsResource.REFERENCE))
 			.put("choicesUrl", FrameworkTabs.urlOf(this, ChoicesResource.REFERENCE));
