@@ -477,9 +477,13 @@
 	border-radius: var(--bs-dropdown-item-border-radius, 0);
 }
 
-/* a drop-down's long options and group labels wrap, as without a look, rather than being cut */
+/*
+ * a drop-down's long options and group labels, and an autocomplete's long suggestions, wrap, as
+ * without a look, rather than being cut
+ */
 .antilia-look-bootstrap .antilia-dropdown-option.dropdown-item,
-.antilia-look-bootstrap .antilia-dropdown-group-label.dropdown-header {
+.antilia-look-bootstrap .antilia-dropdown-group-label.dropdown-header,
+.antilia-look-bootstrap .antilia-autocomplete-option.dropdown-item {
 	white-space: normal;
 }
 

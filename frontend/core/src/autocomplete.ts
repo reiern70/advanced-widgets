@@ -54,6 +54,11 @@
  * The text field takes at most options.maxLength characters, or else the maxlength of the input,
  * and the attributes of a text field the input has (TEXT_ATTRIBUTES), such as spellcheck or
  * aria-describedby.
+ *
+ * The open list is drawn above every box that could cut it, such as the body of a dialog that
+ * scrolls: in the top layer where the browser has popovers, fixed to the place of the field
+ * otherwise. It follows the field as the page scrolls, and opens upwards when there is more room
+ * above; the keys scroll the list only, never the dialog or the page.
  */
 
 import { Chips } from './chips.js';
@@ -257,6 +262,18 @@ export function markMatches(label: string, term: string): string {
 /** How long typing pauses before the suggestions are asked for, in milliseconds. */
 const DELAY = 200;
 
+/** The space between the field and the open list, and between the list and the window's edge. */
+const GAP = 4;
+const MARGIN = 8;
+
+/** The lowest height a list is shortened to when there is little room above and below. */
+const MIN_LIST_HEIGHT = 64;
+
+/** Whether the browser draws popovers in the top layer, above everything else. */
+function hasPopovers(element: HTMLElement): boolean {
+	return typeof element.showPopover === 'function' && typeof element.hidePopover === 'function';
+}
+
 /** The autocompletes by their wrapper. */
 const instances = new WeakMap<Element, Autocomplete>();
 
@@ -376,11 +393,14 @@ export class Autocomplete {
 	/** The look of the autocomplete, whose classes the elements it makes get. */
 	private look!: Look;
 
-	private listeners: Array<[EventTarget, string, EventListener]> = [];
+	private listeners: Array<[EventTarget, string, EventListener, boolean]> = [];
 
 	private stopWatchingRemoval: Unsubscribe | null = null;
 
 	private scrollbar: ScrollbarHandle | undefined = undefined;
+
+	/** Whether the open list is shown as a popover, in the top layer. */
+	private inTopLayer = false;
 
 	/** Gives the list its scroll bars; Wicket gives those of Wicket.Scrollbar, if any. */
 	static attachScrollbar: (list: HTMLElement, look?: Look) => ScrollbarHandle | undefined =
@@ -482,6 +502,9 @@ export class Autocomplete {
 
 		this.menu = create('div', this.css('autocomplete-menu'));
 		this.menu.hidden = true;
+		if (hasPopovers(this.menu)) {
+			this.menu.setAttribute('popover', 'manual');
+		}
 		this.list = create('ul', this.css('autocomplete-list'));
 		this.list.id = this.id + '-list';
 		this.list.setAttribute('role', 'listbox');
@@ -581,11 +604,12 @@ export class Autocomplete {
 	 */
 	destroy(): void {
 		this.detach();
+		this.close();
 		this.field.remove();
 		this.menu.remove();
 		this.wrapper.classList.remove('antilia-autocomplete-multiple', 'antilia-autocomplete-pick',
 			'antilia-autocomplete-free-text', 'antilia-autocomplete-disabled',
-			'antilia-autocomplete-open');
+			'antilia-autocomplete-open', 'antilia-autocomplete-up');
 		if (instances.get(this.wrapper) === this) {
 			instances.delete(this.wrapper);
 		}
@@ -640,12 +664,20 @@ export class Autocomplete {
 		const ids = this.pick ? (this.picked ? [this.picked.id] : []) :
 			this.chosen.map((value) => value.id);
 		this.input.value = ids.length ? JSON.stringify(ids) : '';
+		// the chips taken away or passed down may have made the field lower
+		if (this.isOpen()) {
+			this.place();
+		}
 	}
 
 	private listen<E extends Event>(target: EventTarget, type: string,
-		listener: (event: E) => void): void {
-		target.addEventListener(type, listener as EventListener);
-		this.listeners.push([target, type, listener as EventListener]);
+		listener: (event: E) => void, capture = false): void {
+		if (capture) {
+			target.addEventListener(type, listener as EventListener, true);
+		} else {
+			target.addEventListener(type, listener as EventListener);
+		}
+		this.listeners.push([target, type, listener as EventListener, capture]);
 	}
 
 	private bind(): void {
@@ -727,14 +759,30 @@ export class Autocomplete {
 		};
 		this.listen(document, 'mousedown', outside);
 		this.listen(document, 'focusin', outside);
+		// the open list follows the field when the page or a box around it scrolls, but not when
+		// the list itself scrolls
+		this.listen(window, 'scroll', (event) => {
+			if (this.isOpen() && !this.menu.contains(event.target as Node)) {
+				this.place();
+			}
+		}, true);
+		this.listen(window, 'resize', () => {
+			if (this.isOpen()) {
+				this.place();
+			}
+		});
 	}
 
 	/**
 	 * Stops listening, leaving the elements in place.
 	 */
 	private detach(): void {
-		this.listeners.forEach(([target, type, listener]) => {
-			target.removeEventListener(type, listener);
+		this.listeners.forEach(([target, type, listener, capture]) => {
+			if (capture) {
+				target.removeEventListener(type, listener, true);
+			} else {
+				target.removeEventListener(type, listener);
+			}
 		});
 		this.listeners = [];
 		window.clearTimeout(this.timer);
@@ -968,21 +1016,84 @@ export class Autocomplete {
 		return !this.menu.hidden;
 	}
 
+	/**
+	 * Shows the list, or places it again when it shows already: its rows or its status changed.
+	 */
 	private open(): void {
 		this.menu.hidden = false;
+		if (!this.inTopLayer && this.menu.isConnected && hasPopovers(this.menu)) {
+			this.menu.showPopover();
+			this.inTopLayer = true;
+		}
 		this.wrapper.classList.add('antilia-autocomplete-open');
 		this.text.setAttribute('aria-expanded', 'true');
+		this.place();
 	}
 
 	close(): void {
 		window.clearTimeout(this.timer);
 		this.request++;
+		if (this.inTopLayer) {
+			this.inTopLayer = false;
+			try {
+				this.menu.hidePopover();
+			} catch {
+				// the browser hid it already, as it does when the list is taken out of the page
+			}
+		}
 		this.menu.hidden = true;
-		this.wrapper.classList.remove('antilia-autocomplete-open');
+		this.wrapper.classList.remove('antilia-autocomplete-open', 'antilia-autocomplete-up');
 		this.text.setAttribute('aria-expanded', 'false');
 		this.text.removeAttribute('aria-activedescendant');
 		this.hideTooltip();
 		this.active = null;
+	}
+
+	/**
+	 * Places the open list under the field, at least as wide as it, or above it when there is more
+	 * room there; a list taller than the room on either side is shortened to fit. The list is fixed
+	 * to the window, so no box around the field cuts it, such as the body of a dialog that scrolls.
+	 */
+	place(): void {
+		const menu = this.menu;
+		const field = this.field.getBoundingClientRect();
+		menu.style.position = 'fixed';
+		menu.style.minWidth = field.width + 'px';
+		menu.style.top = (field.bottom + GAP) + 'px';
+		// measured at the window's left edge, so that a field near its right edge does not narrow it
+		menu.style.left = '0px';
+		this.list.style.maxHeight = '';
+		let box = menu.getBoundingClientRect();
+		const below = window.innerHeight - field.bottom - GAP - MARGIN;
+		const above = field.top - GAP - MARGIN;
+		const up = box.height > below && above > below;
+		const room = up ? above : below;
+		if (box.height > room) {
+			const list = this.list.getBoundingClientRect().height;
+			this.list.style.maxHeight = Math.max(MIN_LIST_HEIGHT, list - (box.height - room)) + 'px';
+			box = menu.getBoundingClientRect();
+		}
+		menu.style.top = (up ? field.top - GAP - box.height : field.bottom + GAP) + 'px';
+		menu.style.left = Math.max(MARGIN, Math.min(field.left,
+			window.innerWidth - box.width - MARGIN)) + 'px';
+		this.wrapper.classList.toggle('antilia-autocomplete-up', up);
+		if (this.tipped) {
+			this.placeTooltip(this.tipped.item);
+		}
+	}
+
+	/**
+	 * Scrolls the list so that a row shows whole: the list only, never the dialog or the page it
+	 * is in.
+	 */
+	private reveal(item: HTMLElement): void {
+		const list = this.list.getBoundingClientRect();
+		const row = item.getBoundingClientRect();
+		if (row.top < list.top) {
+			this.list.scrollTop -= list.top - row.top;
+		} else if (row.bottom > list.bottom) {
+			this.list.scrollTop += row.bottom - list.bottom;
+		}
 	}
 
 	private activate(item: HTMLElement | null, scroll: boolean): void {
@@ -998,7 +1109,7 @@ export class Autocomplete {
 		toggleParts(item, this.look, true, 'autocomplete-option-active');
 		this.text.setAttribute('aria-activedescendant', item.id);
 		if (scroll) {
-			item.scrollIntoView?.({ block: 'nearest' });
+			this.reveal(item);
 		}
 		// the tooltip F1 showed follows the active row
 		if (this.tipped && this.tipped.item !== item) {
