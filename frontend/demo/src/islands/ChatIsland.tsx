@@ -12,53 +12,79 @@
  * limitations under the License.
  */
 
-import { useEffect, useRef, useState, version, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, version, type FormEvent,
+	type KeyboardEvent } from 'react';
 
-import { Button, Scrollable, type ScrollableHandle } from '@antilia/react';
+import { Button, LookProvider, lookOf, Scrollable, type ScrollableHandle } from '@antilia/react';
+import { useIsland } from 'wicket-islands-react';
 
-import { ask, authorOf, failure, format, newClientId, timeOf, waiting, type ChatProps,
-	type PendingQuestion } from './chat.js';
-import type { IslandProps } from './runtime.js';
+import { ask, authorOf, failure, format, keepFocus, lookElement, newClientId, timeOf, waiting,
+	type ChatProps, type PendingQuestion } from './chat.js';
 
 /**
- * The chat island in React: the conversation Wicket keeps, as its props have it, a question asked
- * by a promise, and what the island alone knows: the draft, the questions on their way, the last
- * error and how long the last answer took.
+ * The chat in React, the peer of a Wicket island: the conversation Wicket keeps, as its props have
+ * it, a question asked by a promise, and what the island alone knows: the draft, the questions on
+ * their way, the last error and how long the last answer took.
  */
-export function ChatIsland({ props, context, life }: IslandProps<ChatProps>) {
-	const { texts, messages, suggestions, maxLength } = props;
+export default function ChatIsland(props: ChatProps) {
+	const [look] = useState(() => lookOf(lookElement()));
+	return <LookProvider look={look}><Chat {...props} /></LookProvider>;
+}
+
+function Chat({ texts, messages, suggestions, maxLength, names }: ChatProps) {
+	const { call, signal } = useIsland<ChatProps>();
 	const [draft, setDraft] = useState('');
 	const [pending, setPending] = useState<PendingQuestion[]>([]);
 	const [error, setError] = useState<string | null>(null);
 	const [status, setStatus] = useState<string | null>(null);
 	const [answer, setAnswer] = useState<number | null>(null);
+	const [mountedAt] = useState(() => Date.now());
+	const [updates, setUpdates] = useState(0);
+	const [shown, setShown] = useState(messages);
+	const section = useRef<HTMLElement>(null);
 	const scroller = useRef<ScrollableHandle>(null);
+	const scrolled = useRef(0);
 	const asking = waiting(pending, messages);
 
-	// a new message, or a question on its way, shows at the bottom; a render that brings none
-	// leaves the list where the user scrolled it
+	// every update of the server brings the conversation anew
+	if (shown !== messages) {
+		setShown(messages);
+		setUpdates(updates + 1);
+	}
+
+	// the island moved into its new host: the list is where the user scrolled it, as before
+	useLayoutEffect(() => {
+		const list = scroller.current?.element;
+		if (list) {
+			list.scrollTop = scrolled.current;
+		}
+	}, [messages]);
+
+	// a new message, or a question on its way, shows at the bottom
 	useEffect(() => {
 		scroller.current?.scrollToBottom();
 	}, [messages.length, asking.length]);
 
 	const send = async (text: string) => {
 		const question = { clientId: newClientId('react'), text: text.trim() };
+		const focusAgain = keepFocus(section.current);
 		setPending((questions) => [...questions, question]);
 		setError(null);
 		const started = performance.now();
 		try {
-			const result = await ask(context, question);
+			const result = await ask(call, question);
 			setStatus(format(texts.answered, Math.round(performance.now() - started),
 				result.updated));
 			setAnswer(result.answer);
 		} catch (e) {
-			if (!context.signal.aborted) {
+			if (!signal.aborted) {
 				setError(failure(e, texts));
 				setStatus(null);
 				setDraft((current) => current || question.text);
 			}
 		} finally {
 			setPending((questions) => questions.filter((q) => q !== question));
+			focusAgain();
 		}
 	};
 
@@ -77,20 +103,22 @@ export function ChatIsland({ props, context, life }: IslandProps<ChatProps>) {
 	};
 
 	return (
-		<section className="chat chat--react" aria-label={format(texts.label, 'React')}>
+		<section ref={section} className="chat chat--react" aria-label={format(texts.label, 'React')}>
 			<header className="chat__header">
 				<span className="chat__badge">React {version}</span>
-				<span className="chat__life">{format(texts.life, timeOf(life.mountedAt),
-					life.updates)}</span>
+				<span className="chat__life">{format(texts.life, timeOf(mountedAt), updates)}</span>
 			</header>
-			<Scrollable ref={scroller} className="chat__messages" role="log" aria-live="polite">
+			<Scrollable ref={scroller} className="chat__messages" role="log" aria-live="polite"
+				onScroll={(event) => {
+					scrolled.current = event.currentTarget.scrollTop;
+				}}>
 				{messages.length === 0 && asking.length === 0
 					&& <p className="chat__empty">{texts.empty}</p>}
 				{messages.map((message) => (
 					<article key={message.id} data-message={message.id}
 						className={`chat__message chat__message--${message.author}` +
 							(message.id === answer ? ' chat__message--answer' : '')}>
-						<span className="chat__author">{authorOf(message, props)}</span>
+						<span className="chat__author">{authorOf(message, { texts, names })}</span>
 						<p className="chat__text">{message.text}</p>
 						{message.code && <pre className="chat__code"><code>{message.code}</code></pre>}
 						{message.link && (

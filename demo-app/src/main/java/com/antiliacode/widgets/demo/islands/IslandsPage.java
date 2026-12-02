@@ -19,6 +19,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -29,9 +30,12 @@ import org.apache.wicket.AttributeModifier;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.ajax.markup.html.AjaxLink;
 import org.apache.wicket.ajax.markup.html.form.AjaxButton;
+import org.apache.wicket.authorization.AuthorizationException;
+import org.apache.wicket.islands.Island;
+import org.apache.wicket.islands.IslandCall;
+import org.apache.wicket.islands.IslandCallRejectedException;
 import org.apache.wicket.markup.head.CssHeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
-import org.apache.wicket.markup.head.JavaScriptHeaderItem;
 import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.form.Form;
@@ -41,8 +45,6 @@ import org.apache.wicket.markup.html.list.ListView;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.Model;
 import org.apache.wicket.request.resource.CssResourceReference;
-import org.apache.wicket.request.resource.JavaScriptPackageResource;
-import org.apache.wicket.request.resource.JavaScriptResourceReference;
 import org.apache.wicket.request.resource.ResourceReference;
 import org.apache.wicket.util.string.Strings;
 
@@ -51,25 +53,25 @@ import com.antiliacode.widgets.demo.BasePage;
 import com.antiliacode.widgets.demo.DemoPage;
 import com.antiliacode.widgets.demo.Demos;
 import com.antiliacode.widgets.demo.Demos.Demo;
+import com.antiliacode.widgets.demo.islands.ChatProps.Answered;
+import com.antiliacode.widgets.demo.islands.ChatProps.Ask;
 import com.antiliacode.widgets.demo.islands.Conversation.Link;
 import com.antiliacode.widgets.demo.islands.Conversation.Message;
 import com.antiliacode.widgets.demo.islands.Conversation.Via;
 import com.antiliacode.widgets.demo.islands.HelpDesk.Topic;
 import com.antiliacode.widgets.demo.theme.ThemeEditorPage;
 import com.antiliacode.widgets.scrollbar.ScrollbarBehavior;
-import com.github.openjson.JSONArray;
-import com.github.openjson.JSONObject;
 
 /**
- * A help desk chat in React and one in Svelte, {@link Island}s inside a Wicket page, both answered
- * by Wicket: the page keeps the conversation and its {@link HelpDesk} finds what a question is
- * about. It tries out the three ideas of Wicket Islands that issue #176 proposes for the widgets:
+ * A help desk chat in React and one in Svelte, each the peer of an {@link Island} of Wicket Islands
+ * (apache/wicket#1834) inside a Wicket page, both answered by Wicket: the page keeps the
+ * conversation and its {@link HelpDesk} finds what a question is about.
  * <ul>
- * <li>a question is a call whose promise settles once Wicket replaced, in the same Ajax response,
- * both islands, which get the conversation as their props, and the panel of the server;</li>
- * <li>re-rendering the container of the islands keeps them living, with what the user typed, while
- * replacing them by new components, which have new keys, mounts them anew;</li>
- * <li>their props are JSON data in the markup.</li>
+ * <li>A question is a call whose promise settles once Wicket replaced, in the same Ajax response,
+ * both islands, which get the conversation as their props, and the panel of the server.</li>
+ * <li>Re-rendering the container of the islands keeps them living, with what the user typed, while
+ * replacing them by new components, which have new keys, mounts them anew.</li>
+ * <li>Their props, {@link ChatProps}, are JSON data in the markup.</li>
  * </ul>
  * The form of the page asks too, from Wicket: the islands get the answer as new props.
  */
@@ -83,10 +85,10 @@ public class IslandsPage extends DemoPage
 	/** What the user types to see a call fail. */
 	public static final String FAIL = "/error";
 
-	/** The type of the React chat, as islands-react.js registers it. */
+	/** The type of the React chat, as build.mjs of frontend/demo names its module. */
 	public static final String REACT_CHAT = "chat-react";
 
-	/** The type of the Svelte chat, as islands-svelte.js registers it. */
+	/** The type of the Svelte chat, as build.mjs of frontend/demo names its module. */
 	public static final String SVELTE_CHAT = "chat-svelte";
 
 	/**
@@ -111,9 +113,8 @@ public class IslandsPage extends DemoPage
 	/** The most events the panel of the server lists. */
 	private static final int EVENTS = 6;
 
-	private static final ResourceReference REACT_ISLANDS = new Bundle("islands-react.js");
-
-	private static final ResourceReference SVELTE_ISLANDS = new Bundle("islands-svelte.js");
+	/** The longest id an island may give a question. */
+	private static final int CLIENT_ID = 64;
 
 	private static final ResourceReference CSS = new CssResourceReference(IslandsPage.class,
 		"IslandsPage.css");
@@ -135,6 +136,33 @@ public class IslandsPage extends DemoPage
 	record Event(LocalTime time, String who, String what, String outcome, boolean question)
 		implements Serializable
 	{
+	}
+
+	/**
+	 * Refuses a question after a secret: Wicket Islands rejects the call as forbidden.
+	 */
+	static final class SecretException extends AuthorizationException
+	{
+		private static final long serialVersionUID = 1L;
+
+		SecretException()
+		{
+			super("A question after a secret");
+		}
+	}
+
+	/**
+	 * Fails at {@link #FAIL}: Wicket Islands rejects the call as an error and logs it, without a
+	 * stack trace, as anybody may type it.
+	 */
+	static final class FailedOnPurposeException extends RuntimeException
+	{
+		private static final long serialVersionUID = 1L;
+
+		FailedOnPurposeException()
+		{
+			super("On purpose, as the user typed " + FAIL, null, false, false);
+		}
 	}
 
 	private final Conversation conversation = new Conversation();
@@ -239,10 +267,10 @@ public class IslandsPage extends DemoPage
 	/**
 	 * @return a chat island, asking in the name of where it is
 	 */
-	private Island newChat(String id, String type, Via via)
+	private Island<ChatProps> newChat(String id, String type, Via via)
 	{
-		return new Island(id, type, () -> props(via))
-			.onCall("ask", (payload, target) -> ask(via, payload, target));
+		return new Island<>(id, type, this::props)
+			.onCall("ask", Ask.class, Answered.class, (ask, call) -> ask(via, ask, call));
 	}
 
 	/**
@@ -278,11 +306,20 @@ public class IslandsPage extends DemoPage
 					answer(Via.WICKET, text, null);
 					question.setObject(null);
 				}
-				catch (IslandCallException e)
+				catch (IslandCallRejectedException e)
 				{
 					formMessage = String.join(" ", e.getMessages());
-					log(who(Via.WICKET), text, format(getString("refused"), e.getKind().id()),
-						true);
+					refused(Via.WICKET, text, "invalid");
+				}
+				catch (SecretException e)
+				{
+					formMessage = getString("chat.error.forbidden");
+					refused(Via.WICKET, text, "forbidden");
+				}
+				catch (FailedOnPurposeException e)
+				{
+					formMessage = getString("chat.error.error");
+					refused(Via.WICKET, text, "error");
 				}
 				target.add(islands.get("react"), islands.get("svelte"), server);
 			}
@@ -296,23 +333,32 @@ public class IslandsPage extends DemoPage
 	 *
 	 * @return the id of the answer, and how many components the response replaces
 	 */
-	private Object ask(Via via, JSONObject payload, AjaxRequestTarget target)
+	private Answered ask(Via via, Ask ask, IslandCall call)
 	{
-		String text = payload.optString("question", "");
-		String clientId = payload.optString("clientId", null);
+		AjaxRequestTarget target = call.getTarget();
+		String text = Strings.defaultIfEmpty(ask.question(), "");
+		String clientId = ask.clientId();
+		target.add(server);
 		try
 		{
-			Message answer = answer(via, text, clientId != null && clientId.length() <= 64
-				? clientId : null);
-			target.add(islands.get("react"), islands.get("svelte"), server);
-			return new JSONObject()
-				.put("answer", answer.id())
-				.put("updated", target.getComponents().size());
+			Message answer = answer(via, text,
+				clientId != null && clientId.length() <= CLIENT_ID ? clientId : null);
+			target.add(islands.get("react"), islands.get("svelte"));
+			return new Answered(answer.id(), target.getComponents().size());
 		}
-		catch (IslandCallException e)
+		catch (IslandCallRejectedException e)
 		{
-			log(who(via), text, format(getString("refused"), e.getKind().id()), true);
-			target.add(server);
+			refused(via, text, "invalid");
+			throw e;
+		}
+		catch (SecretException e)
+		{
+			refused(via, text, "forbidden");
+			throw e;
+		}
+		catch (FailedOnPurposeException e)
+		{
+			refused(via, text, "error");
 			throw e;
 		}
 	}
@@ -321,30 +367,31 @@ public class IslandsPage extends DemoPage
 	 * Takes a question into the conversation and answers it.
 	 *
 	 * @return the answer
-	 * @throws IslandCallException
-	 *             for a question refused: empty, too long, after a secret, or {@link #FAIL}
+	 * @throws IslandCallRejectedException
+	 *             for an empty question, or one too long
+	 * @throws SecretException
+	 *             for a question after a secret
+	 * @throws FailedOnPurposeException
+	 *             for {@link #FAIL}
 	 */
 	Message answer(Via via, String text, String clientId)
 	{
 		String question = text.strip();
 		if (question.isEmpty())
 		{
-			throw new IslandCallException(IslandCallException.Kind.INVALID, getString("blank"));
+			throw new IslandCallRejectedException(getString("blank"));
 		}
 		if (question.length() > MAXIMUM_LENGTH)
 		{
-			throw new IslandCallException(IslandCallException.Kind.INVALID,
-				format(getString("tooLong"), MAXIMUM_LENGTH));
+			throw new IslandCallRejectedException(format(getString("tooLong"), MAXIMUM_LENGTH));
 		}
 		if (FAIL.equals(question))
 		{
-			throw new IslandCallException(IslandCallException.Kind.ERROR,
-				getString("failedOnPurpose"));
+			throw new FailedOnPurposeException();
 		}
 		if (HelpDesk.mentions(question, keywordsOf("forbidden.keywords")))
 		{
-			throw new IslandCallException(IslandCallException.Kind.FORBIDDEN,
-				getString("forbidden"));
+			throw new SecretException();
 		}
 		Message asked = conversation.ask(via, question, clientId, now());
 		Reply reply = reply(question);
@@ -475,34 +522,30 @@ public class IslandsPage extends DemoPage
 	}
 
 	/**
-	 * @return the props of a chat island: its texts, the conversation and the suggestions
+	 * @return the props of the chat islands: the texts, the conversation and the suggestions
 	 */
-	private JSONObject props(Via via)
+	private ChatProps props()
 	{
-		JSONObject texts = new JSONObject();
-		for (String key : List.of("label", "life", "empty", "you", "wicket", "thinking",
-			"question", "placeholder", "ask", "suggestions", "answered"))
-		{
-			texts.put(key, getString("chat." + key));
-		}
-		JSONObject errors = new JSONObject();
+		Map<String, String> errors = new LinkedHashMap<>();
 		for (String kind : List.of("invalid", "forbidden", "expired", "error", "network"))
 		{
 			errors.put(kind, getString("chat.error." + kind));
 		}
-		texts.put("errors", errors);
-		JSONArray suggestions = new JSONArray();
-		SUGGESTIONS.forEach(key -> suggestions.put(getString(key)));
-		return new JSONObject()
-			.put("framework", via.id())
-			.put("texts", texts)
-			.put("messages", conversation.toJson(getLocale()))
-			.put("suggestions", suggestions)
-			.put("maxLength", MAXIMUM_LENGTH)
-			.put("names", new JSONObject()
-				.put(Via.REACT.id(), who(Via.REACT))
-				.put(Via.SVELTE.id(), who(Via.SVELTE))
-				.put(Via.WICKET.id(), who(Via.WICKET)));
+		ChatProps.Texts texts = new ChatProps.Texts(getString("chat.label"),
+			getString("chat.life"), getString("chat.empty"), getString("chat.you"),
+			getString("chat.wicket"), getString("chat.thinking"), getString("chat.question"),
+			getString("chat.placeholder"), getString("chat.ask"), getString("chat.suggestions"),
+			getString("chat.answered"), errors);
+		Map<String, String> names = new LinkedHashMap<>();
+		for (Via via : Via.values())
+		{
+			names.put(via.id(), who(via));
+		}
+		return new ChatProps(texts,
+			conversation.getMessages().stream()
+				.map(message -> ChatProps.Message.of(message, getLocale()))
+				.toList(),
+			SUGGESTIONS.stream().map(this::getString).toList(), MAXIMUM_LENGTH, names);
 	}
 
 	private String who(Via via)
@@ -513,6 +556,11 @@ public class IslandsPage extends DemoPage
 			case SVELTE -> "Svelte";
 			case WICKET -> getString("via.wicket");
 		};
+	}
+
+	private void refused(Via via, String question, String kind)
+	{
+		log(who(via), question, format(getString("refused"), kind), true);
 	}
 
 	private void log(String who, String what, String outcome, boolean question)
@@ -566,29 +614,5 @@ public class IslandsPage extends DemoPage
 		response.render(CssHeaderItem.forReference(ButtonBehavior.CSS));
 		response.render(CssHeaderItem.forReference(ScrollbarBehavior.CSS));
 		response.render(CssHeaderItem.forReference(CSS));
-		response.render(JavaScriptHeaderItem.forReference(REACT_ISLANDS).setDefer(true));
-		response.render(JavaScriptHeaderItem.forReference(SVELTE_ISLANDS).setDefer(true));
-	}
-
-	/**
-	 * A bundle of islands, built from {@code frontend/demo} and minified already: Wicket's own
-	 * compressor would take the // in a template literal for a comment.
-	 */
-	private static final class Bundle extends JavaScriptResourceReference
-	{
-		private static final long serialVersionUID = 1L;
-
-		Bundle(String name)
-		{
-			super(IslandsPage.class, name);
-		}
-
-		@Override
-		public JavaScriptPackageResource getResource()
-		{
-			JavaScriptPackageResource resource = super.getResource();
-			resource.setCompress(false);
-			return resource;
-		}
 	}
 }

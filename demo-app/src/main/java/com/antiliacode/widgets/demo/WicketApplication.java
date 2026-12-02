@@ -21,6 +21,7 @@ import org.apache.wicket.csp.CSPDirective;
 import org.apache.wicket.csp.CSPDirectiveSrcValue;
 import org.apache.wicket.csp.FixedCSPValue;
 import org.apache.wicket.Session;
+import org.apache.wicket.islands.IslandSettings;
 import org.apache.wicket.markup.html.WebPage;
 import org.apache.wicket.markup.html.form.upload.resource.FileUploadResourceReference;
 import org.apache.wicket.pageStore.IPageStore;
@@ -284,6 +285,9 @@ public class WicketApplication extends WebApplication
 		// CKEditor as the demo brings it, the browser build of ckeditor5 under the GPL, with the
 		// license key of the application: the components hold no code of CKEditor
 		CKEditorLibrary.set(this, CKEditorAssets.library());
+
+		// Wicket Islands, for the Islands demo: it serves the modules build.mjs of frontend/demo builds
+		IslandSettings.install(this);
 
 		mountPage("address-book", ContactsPage.class);
 		mountPage("islands", IslandsPage.class);

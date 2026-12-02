@@ -16,9 +16,9 @@
  * Builds react-demo.js and svelte-demo.js, each a script with its framework inside, into the
  * package of the demo application's FrameworkTabs: dist is a resource directory of demo-app.
  *
- * It builds islands-react.js and islands-svelte.js too, into the package of the Islands demo: the
- * chat islands only, each with its framework and the islands runtime, which the first one to run
- * on a page lends the other.
+ * It builds the chats of the Islands demo with the Vite plugin of Wicket Islands, as modules with a
+ * manifest, into META-INF/wicket-islands, where Wicket looks for them: a module for each type of
+ * island, sharing the islands runtime.
  *
  * It copies CKEditor 5's browser build there too, with its style sheets, its German and Spanish
  * translations and its license, for the demo of the CKEditor component: the library holds no code
@@ -33,13 +33,12 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
+import wicketIslands from 'vite-plugin-wicket-islands';
+import { reactIslands } from 'wicket-islands-react/vite';
+import { svelteIslands } from 'wicket-islands-svelte/vite';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'dist', 'com', 'antiliacode', 'widgets', 'demo', 'frameworks');
-const islandsOut = join(root, 'dist', 'com', 'antiliacode', 'widgets', 'demo', 'islands');
-const require = createRequire(import.meta.url);
-const svelteVersion = JSON.parse(await readFile(require.resolve('svelte/package.json'), 'utf8'))
-	.version;
 
 const BANNER = [
 	'/*',
@@ -59,22 +58,9 @@ const BANNER = [
 	' */'
 ].join('\n');
 
-/**
- * The islands take only the components they use: the modules of @antilia/react, compiled by tsc,
- * call forwardRef as they load, which Rollup cannot tell free of side effects, so it would keep
- * every component of the package, CodeMirror and Tiptap among them.
- */
-const ISLANDS_TREESHAKE = {
-	moduleSideEffects: (id) => !/[\\/]react[\\/]dist[\\/]/.test(id)
-};
-
 const DEMOS = [
-	{ entry: 'src/react.tsx', name: 'react-demo', plugins: [react()], out },
-	{ entry: 'src/svelte.ts', name: 'svelte-demo', plugins: [svelte()], out },
-	{ entry: 'src/islands-react.tsx', name: 'islands-react', plugins: [react()], out: islandsOut,
-		treeshake: ISLANDS_TREESHAKE },
-	{ entry: 'src/islands-svelte.ts', name: 'islands-svelte', plugins: [svelte()], out: islandsOut,
-		treeshake: ISLANDS_TREESHAKE }
+	{ entry: 'src/react.tsx', name: 'react-demo', plugins: [react()] },
+	{ entry: 'src/svelte.ts', name: 'svelte-demo', plugins: [svelte()] }
 ];
 
 await rm(join(root, 'dist'), { recursive: true, force: true });
@@ -85,12 +71,9 @@ for (const demo of DEMOS) {
 		configFile: false,
 		logLevel: 'warn',
 		plugins: demo.plugins,
-		define: {
-			'process.env.NODE_ENV': '"production"',
-			__SVELTE_VERSION__: JSON.stringify(svelteVersion)
-		},
+		define: { 'process.env.NODE_ENV': '"production"' },
 		build: {
-			outDir: demo.out,
+			outDir: out,
 			emptyOutDir: false,
 			target: 'es2020',
 			sourcemap: false,
@@ -101,12 +84,53 @@ for (const demo of DEMOS) {
 				fileName: () => `${demo.name}.js`
 			},
 			rollupOptions: {
-				output: { banner: BANNER },
-				...(demo.treeshake ? { treeshake: demo.treeshake } : {})
+				output: { banner: BANNER }
 			}
 		}
 	});
 }
+
+const islandsOut = join(root, 'dist', 'META-INF', 'wicket-islands');
+const { version: svelteVersion } = JSON.parse(await readFile(createRequire(import.meta.url)
+	.resolve('svelte/package.json'), 'utf8'));
+
+await build({
+	root,
+	configFile: false,
+	logLevel: 'warn',
+	plugins: [
+		react(),
+		svelte(),
+		wicketIslands({
+			islands: {
+				'chat-react': 'src/islands/ChatIsland.tsx',
+				'chat-svelte': { module: 'src/islands/ChatIsland.svelte', ...svelteIslands }
+			},
+			...reactIslands
+		})
+	],
+	define: {
+		'process.env.NODE_ENV': '"production"',
+		__SVELTE_VERSION__: JSON.stringify(svelteVersion)
+	},
+	// the packages of the islands are linked from vendor: their imports resolve here
+	resolve: { dedupe: ['react', 'react-dom', 'svelte', 'wicket-islands', '@tanstack/react-query'] },
+	build: {
+		outDir: islandsOut,
+		emptyOutDir: false,
+		target: 'es2022',
+		sourcemap: false,
+		// the npm packages bundled, with their licenses
+		license: { fileName: 'THIRD-PARTY-LICENSES.md' },
+		rollupOptions: {
+			output: { banner: BANNER },
+			// The islands take only the components they use: the modules of @antilia/react, compiled
+			// by tsc, call forwardRef as they load, which Rollup cannot tell free of side effects, so
+			// it would keep every component of the package, CodeMirror and Tiptap among them.
+			treeshake: { moduleSideEffects: (id) => !/[\\/]react[\\/]dist[\\/]/.test(id) }
+		}
+	}
+});
 
 /** CKEditor's files the demo serves: their path in the package and in the demo's. */
 const CKEDITOR_FILES = [
@@ -119,7 +143,7 @@ const CKEDITOR_FILES = [
 	['COPYING.GPL', 'COPYING.GPL']
 ];
 
-const ckeditor = dirname(require.resolve('ckeditor5/package.json'));
+const ckeditor = dirname(createRequire(import.meta.url).resolve('ckeditor5/package.json'));
 const ckeditorOut = join(root, 'dist', 'com', 'antiliacode', 'widgets', 'demo', 'ckeditor',
 	'ckeditor5');
 for (const [from, to] of CKEDITOR_FILES) {
@@ -131,6 +155,5 @@ await writeFile(join(ckeditorOut, 'ckeditor5.properties'),
 	'# Built from frontend/demo, do not edit.\nname=CKEditor 5\nversion=' + version +
 	'\nurl=https://ckeditor.com/ckeditor-5/\n');
 
-console.log(`Built ${DEMOS.map((demo) => demo.name + '.js').join(', ')} into ${out} and ` +
-	`${islandsOut}, and ` +
-	`copied CKEditor ${version} into ${ckeditorOut}`);
+console.log(`Built ${DEMOS.map((demo) => demo.name + '.js').join(' and ')} into ${out}, the islands ` +
+	`into ${islandsOut}, and copied CKEditor ${version} into ${ckeditorOut}`);

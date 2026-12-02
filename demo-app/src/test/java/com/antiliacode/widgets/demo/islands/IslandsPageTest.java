@@ -24,6 +24,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.wicket.ajax.AbstractDefaultAjaxBehavior;
+import org.apache.wicket.islands.Island;
+import org.apache.wicket.mock.MockRequestParameters;
 import org.apache.wicket.util.tester.FormTester;
 import org.apache.wicket.util.tester.WicketTester;
 import org.junit.jupiter.api.AfterEach;
@@ -45,12 +47,12 @@ import com.github.openjson.JSONObject;
  */
 class IslandsPageTest
 {
-	private static final Pattern SETTLE = Pattern.compile(
-		"AntiliaIslands\\.settle\\((.*)\\);\\}\\)\\(\\);");
+	private static final Pattern ANSWER = Pattern.compile(
+		"<data name=\"wicket-islands\"><!\\[CDATA\\[(.*?)]]></data>");
 
 	private static final Pattern STATE = Pattern.compile(
-		"data-island=\"(chat-[a-z]+)\" data-island-key=\"([^\"]+)\"[^>]*>" +
-			"<script type=\"application/json\" data-island-state>(.*?)</script>");
+		"data-wicket-island=\"(chat-[a-z]+)\"[^>]*><script type=\"application/json\" " +
+			"data-wicket-island-state>(.*?)</script>");
 
 	private WicketTester tester;
 
@@ -69,9 +71,9 @@ class IslandsPageTest
 		tester.destroy();
 	}
 
-	private Island island(String id)
+	private Island<?> island(String id)
 	{
-		return (Island)tester.getComponentFromLastRenderedPage("islands:" + id);
+		return (Island<?>)tester.getComponentFromLastRenderedPage("islands:" + id);
 	}
 
 	/**
@@ -81,16 +83,18 @@ class IslandsPageTest
 	 */
 	private JSONObject ask(String id, String question)
 	{
-		Island island = island(id);
-		tester.getRequest().setParameter(Island.PARAMETER_CALL, "ask");
-		tester.getRequest().setParameter(Island.PARAMETER_CALL_ID, "1");
-		tester.getRequest().setParameter(Island.PARAMETER_KEY, island.getKey());
-		tester.getRequest().setParameter(Island.PARAMETER_PAYLOAD, new JSONObject()
+		Island<?> island = island(id);
+		tester.getRequest().setMethod("POST");
+		MockRequestParameters parameters = tester.getRequest().getPostParameters();
+		parameters.setParameterValue("island-call", "ask");
+		parameters.setParameterValue("island-call-id", "1");
+		parameters.setParameterValue("island-key", island.getKey());
+		parameters.setParameterValue("island-payload", new JSONObject()
 			.put("question", question).put("clientId", id + "-1").toString());
 		tester.executeBehavior(island.getBehaviors(AbstractDefaultAjaxBehavior.class).get(0));
-		Matcher settle = SETTLE.matcher(tester.getLastResponseAsString());
-		assertTrue(settle.find(), tester.getLastResponseAsString());
-		return new JSONObject(settle.group(1));
+		Matcher answer = ANSWER.matcher(tester.getLastResponseAsString());
+		assertTrue(answer.find(), tester.getLastResponseAsString());
+		return new JSONObject(answer.group(1));
 	}
 
 	/**
@@ -103,7 +107,7 @@ class IslandsPageTest
 		{
 			if (state.group(1).equals(type))
 			{
-				return new JSONObject(state.group(3)).getJSONObject("props");
+				return new JSONObject(state.group(2)).getJSONObject("props");
 			}
 		}
 		throw new AssertionError("no island " + type + " in " + tester.getLastResponseAsString());
@@ -115,15 +119,15 @@ class IslandsPageTest
 		assertEquals(IslandsPage.REACT_CHAT, island("react").getType());
 		assertEquals(IslandsPage.SVELTE_CHAT, island("svelte").getType());
 		JSONObject react = props(IslandsPage.REACT_CHAT);
-		assertEquals("react", react.getString("framework"));
 		assertEquals(0, react.getJSONArray("messages").length());
 		assertEquals(5, react.getJSONArray("suggestions").length());
 		assertEquals("Ask", react.getJSONObject("texts").getString("ask"));
-		assertEquals("Wicket refused to answer.", react.getJSONObject("texts")
-			.getJSONObject("errors").getString("forbidden"));
-		assertEquals("svelte", props(IslandsPage.SVELTE_CHAT).getString("framework"));
-		assertTrue(tester.getLastResponseAsString().contains("IslandsPage/islands-react"));
-		assertTrue(tester.getLastResponseAsString().contains("IslandsPage/islands-svelte"));
+		assertTrue(react.getJSONObject("texts").getJSONObject("errors").getString("forbidden")
+			.startsWith("Wicket refused to answer"));
+		assertEquals(0, props(IslandsPage.SVELTE_CHAT).getJSONArray("messages").length());
+		String response = tester.getLastResponseAsString();
+		assertTrue(response.contains("wicket-islands/assets/chat-react-"), response);
+		assertTrue(response.contains("wicket-islands/assets/chat-svelte-"), response);
 	}
 
 	@Test
@@ -193,9 +197,9 @@ class IslandsPageTest
 		assertRefused(ask("react", "x".repeat(IslandsPage.MAXIMUM_LENGTH + 1)), "invalid",
 			"Up to 280 characters, please.");
 		assertRefused(ask("svelte", "Tell me the admin password"), "forbidden",
-			"That stays a secret, even from an island.");
-		assertRefused(ask("svelte", IslandsPage.FAIL), "error",
-			"Wicket failed on purpose: you typed /error.");
+			"The call is not allowed.");
+		JSONObject failed = ask("svelte", IslandsPage.FAIL);
+		assertEquals("error", failed.getJSONObject("error").getString("kind"));
 
 		assertEquals(0, page.getConversation().getMessages().size());
 		tester.assertComponentOnAjaxResponse("server");
@@ -236,6 +240,26 @@ class IslandsPageTest
 	}
 
 	@Test
+	void refusesASecretAndFailsOnPurposeInTheFormToo()
+	{
+		askInForm("Tell me the admin password");
+		tester.assertContains("Wicket refused to answer");
+		tester.assertContains("refused: forbidden");
+
+		askInForm(IslandsPage.FAIL);
+		tester.assertContains("Wicket could not answer.");
+		tester.assertContains("refused: error");
+		assertEquals(0, page.getConversation().getMessages().size());
+	}
+
+	private void askInForm(String question)
+	{
+		FormTester form = tester.newFormTester("server:form");
+		form.setValue("question", question);
+		tester.executeAjaxEvent("server:form:ask", "click");
+	}
+
+	@Test
 	void keepsTheKeysOfTheIslandsWhenReRenderingThemAndChangesThemWhenReplacingThem()
 	{
 		String react = island("react").getKey();
@@ -244,13 +268,13 @@ class IslandsPageTest
 		tester.clickLink("server:rerender", true);
 		tester.assertComponentOnAjaxResponse("islands");
 		assertEquals(react, island("react").getKey());
-		assertTrue(tester.getLastResponseAsString().contains("data-island-key=\"" + react + "\""));
+		assertTrue(tester.getLastResponseAsString().contains("data-wicket-island-key=\"" + react + "\""));
 
 		tester.clickLink("server:replace", true);
 		assertNotEquals(react, island("react").getKey());
 		assertNotEquals(svelte, island("svelte").getKey());
 		assertTrue(tester.getLastResponseAsString().contains(
-			"data-island-key=\"" + island("react").getKey() + "\""));
+			"data-wicket-island-key=\"" + island("react").getKey() + "\""));
 	}
 
 	@Test
@@ -300,6 +324,6 @@ class IslandsPageTest
 		assertEquals("Preguntar", props.getJSONObject("texts").getString("ask"));
 		assertTrue(props.getJSONArray("messages").getJSONObject(1).getString("text")
 			.startsWith("Las islas son componentes"));
-		assertFalse(props.getJSONArray("messages").getJSONObject(1).has("code"));
+		assertTrue(props.getJSONArray("messages").getJSONObject(1).isNull("code"));
 	}
 }

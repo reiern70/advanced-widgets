@@ -24,6 +24,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.WebDriver;
@@ -112,6 +113,40 @@ class IslandsBrowserTest extends JettyTestCase
 
 	@ParameterizedTest
 	@EnumSource(SeleniumBrowser.class)
+	void keepsTheConversationsWhereTheUserScrolledThem(SeleniumBrowser browser)
+	{
+		open(browser);
+		for (int question = 1; question <= 4; question++)
+		{
+			input("react").sendKeys("How do I install the widgets?", Keys.ENTER);
+			int messages = 2 * question;
+			wait.until(d -> messages("react").size() == messages &&
+				messages("svelte").size() == messages);
+		}
+		List<String> frameworks = List.of("react", "svelte");
+		for (String framework : frameworks)
+		{
+			wait.until(d -> scrolled(framework) > 100);
+			((JavascriptExecutor)driver).executeScript("arguments[0].scrollTop = 60;",
+				list(framework));
+			wait.until(d -> scrolled(framework) == 60);
+		}
+		// the scroll event of an element comes with the next frame
+		((JavascriptExecutor)driver).executeAsyncScript(
+			"const done = arguments[0]; requestAnimationFrame(() => requestAnimationFrame(done));");
+
+		driver.findElement(By.linkText("Re-render the container")).click();
+
+		for (String framework : frameworks)
+		{
+			wait.until(d -> life(framework).endsWith("props updated: 5"));
+			wait.until(d -> scrolled(framework) == 60);
+		}
+		assertNoErrors();
+	}
+
+	@ParameterizedTest
+	@EnumSource(SeleniumBrowser.class)
 	void rejectsTheQuestionsWicketRefusesWithTheirKinds(SeleniumBrowser browser)
 	{
 		open(browser);
@@ -121,15 +156,14 @@ class IslandsBrowserTest extends JettyTestCase
 			.orElseThrow()
 			.click();
 
-		assertEquals("That stays a secret, even from an island.",
+		assertEquals("Wicket refused to answer: some things stay secret, even from an island.",
 			wait.until(d -> text("svelte", ".chat__error")));
 		assertEquals("Tell me the admin password", input("svelte").getDomProperty("value"),
 			"given back");
 		assertEquals(List.of(), messages("svelte"));
 
 		input("react").sendKeys(IslandsPage.FAIL, Keys.ENTER);
-		assertEquals("Wicket failed on purpose: you typed /error.",
-			wait.until(d -> text("react", ".chat__error")));
+		assertEquals("Wicket could not answer.", wait.until(d -> text("react", ".chat__error")));
 		wait.until(d -> driver.findElement(By.className("islands__events")).getText()
 			.contains("refused: error"));
 		assertNoErrors();
@@ -175,6 +209,16 @@ class IslandsBrowserTest extends JettyTestCase
 	{
 		return chat(framework).findElements(By.cssSelector(".chat__message:not(" +
 			".chat__message--pending)"));
+	}
+
+	private WebElement list(String framework)
+	{
+		return chat(framework).findElement(By.className("chat__messages"));
+	}
+
+	private int scrolled(String framework)
+	{
+		return Integer.parseInt(list(framework).getDomProperty("scrollTop"));
 	}
 
 	/**

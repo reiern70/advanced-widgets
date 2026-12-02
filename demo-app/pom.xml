@@ -56,6 +56,12 @@
 			<artifactId>wicket-native-websocket-javax</artifactId>
 		</dependency>
 
+		<!-- Wicket Islands, for the Islands demo -->
+		<dependency>
+			<groupId>org.apache.wicket.experimental.wicket11</groupId>
+			<artifactId>wicket-islands</artifactId>
+		</dependency>
+
 		<!-- JSON: the rows of a JsonBasedDynamicDataTable are serialized by JacksonJsonSerializer -->
 		<dependency>
 			<groupId>tools.jackson.core</groupId>

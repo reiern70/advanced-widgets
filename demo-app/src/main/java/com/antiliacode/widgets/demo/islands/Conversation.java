@@ -15,16 +15,11 @@ package com.antiliacode.widgets.demo.islands;
 
 import java.io.Serializable;
 import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.FormatStyle;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-
-import com.github.openjson.JSONArray;
-import com.github.openjson.JSONObject;
 
 /**
  * The conversation of the Islands demo, which the page keeps: the chats in React and Svelte show it
@@ -53,16 +48,6 @@ public class Conversation implements Serializable
 		public String id()
 		{
 			return name().toLowerCase(Locale.ROOT);
-		}
-
-		/**
-		 * @param id
-		 *            the name an island gives
-		 * @return the island, {@code null} for none of them
-		 */
-		public static Via ofIsland(String id)
-		{
-			return REACT.id().equals(id) ? REACT : SVELTE.id().equals(id) ? SVELTE : null;
 		}
 	}
 
@@ -103,35 +88,6 @@ public class Conversation implements Serializable
 	public record Message(int id, boolean answer, Via via, String text, LocalTime time, Link link,
 		String code, String clientId) implements Serializable
 	{
-		/**
-		 * @return the message as the islands take it, the time in the language given
-		 */
-		public JSONObject toJson(Locale locale)
-		{
-			JSONObject json = new JSONObject()
-				.put("id", id)
-				.put("author", answer ? "wicket" : "user")
-				.put("via", via.id())
-				.put("text", text)
-				.put("time", DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-					.withLocale(locale).format(time));
-			if (link != null)
-			{
-				json.put("link", new JSONObject()
-					.put("href", link.href())
-					.put("label", link.label())
-					.put("external", link.external()));
-			}
-			if (code != null)
-			{
-				json.put("code", code);
-			}
-			if (clientId != null)
-			{
-				json.put("clientId", clientId);
-			}
-			return json;
-		}
 	}
 
 	private final List<Message> messages = new ArrayList<>();
@@ -202,15 +158,5 @@ public class Conversation implements Serializable
 	{
 		messages.clear();
 		questions.clear();
-	}
-
-	/**
-	 * @return the messages as the islands take them
-	 */
-	public JSONArray toJson(Locale locale)
-	{
-		JSONArray json = new JSONArray();
-		messages.forEach(message -> json.put(message.toJson(locale)));
-		return json;
 	}
 }
