@@ -95,6 +95,8 @@ export interface AutocompleteConfig {
 	countryTemplate: string;
 	/** The template of a user suggested in the search box: the name, the letters typed marked. */
 	searchTemplate: string;
+	/** The most characters the search box takes. */
+	searchMaxLength: number;
 	values: AutocompleteValues;
 	/** The users, searched by their first or last name. */
 	usersUrl: string;

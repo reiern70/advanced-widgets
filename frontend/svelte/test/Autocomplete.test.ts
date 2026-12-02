@@ -138,6 +138,16 @@ describe('Autocomplete', () => {
 		expect([field.value, hidden.value]).toEqual(['lime', 'lime']);
 	});
 
+	it('gives the text field the maxLength', async () => {
+		const { container, rerender } = render(Autocomplete, { search, freeText: true,
+			maxLength: 10 });
+		const field = container.querySelector<HTMLInputElement>('.antilia-autocomplete-text')!;
+		expect(field.maxLength).toBe(10);
+
+		await rerender({ maxLength: 4 });
+		expect(field.maxLength).toBe(4);
+	});
+
 	it('leaves nothing behind when unmounted', () => {
 		const { container, unmount } = render(Autocomplete, { search });
 		unmount();

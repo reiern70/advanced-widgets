@@ -70,6 +70,8 @@ export interface AutocompleteProps {
 	onAction?(action: string, suggestion: AutocompleteSuggestion): void;
 	/** The number of characters typed from which on suggestions are asked for. */
 	minLength?: number;
+	/** The most characters the text field takes, its maxlength. */
+	maxLength?: number;
 	disabled?: boolean;
 	placeholder?: string;
 	noMatch?: string;
@@ -93,7 +95,7 @@ export interface AutocompleteProps {
  */
 export function Autocomplete({ search, url, multiple = false, pick = false, onPick, freeText = false,
 	text, onTextChange, onChoose, value, onChange, template, highlightMatch, engine, actions,
-	onAction, minLength, disabled, placeholder, noMatch, searching, remove, name, id,
+	onAction, minLength, maxLength, disabled, placeholder, noMatch, searching, remove, name, id,
 	className }: AutocompleteProps) {
 	const input = useRef<HTMLInputElement>(null);
 	const instance = useRef<CoreAutocomplete | null>(null);
@@ -106,8 +108,8 @@ export function Autocomplete({ search, url, multiple = false, pick = false, onPi
 		url,
 		search: latest.current.search || !url ? (term: string) =>
 			(latest.current.search ?? (() => Promise.resolve([])))(term) : undefined,
-		template, highlightMatch, engine, actions, minLength, disabled, placeholder, noMatch,
-		searching, remove,
+		template, highlightMatch, engine, actions, minLength, maxLength, disabled, placeholder,
+		noMatch, searching, remove,
 		onAction: (action: string, suggestion: AutocompleteSuggestion) =>
 			latest.current.onAction?.(action, suggestion),
 		onChoose: (suggestion: AutocompleteSuggestion) => latest.current.onChoose?.(suggestion)
@@ -150,8 +152,8 @@ export function Autocomplete({ search, url, multiple = false, pick = false, onPi
 	const actionsKey = JSON.stringify(actions ?? []);
 	useLayoutEffect(() => {
 		instance.current?.configure(options());
-	}, [url, Boolean(search), template, highlightMatch, engine, actionsKey, minLength, disabled,
-		placeholder, noMatch, searching, remove]);
+	}, [url, Boolean(search), template, highlightMatch, engine, actionsKey, minLength, maxLength,
+		disabled, placeholder, noMatch, searching, remove]);
 
 	// compared by content, so that values made anew on every render are not drawn again
 	const valueKey = value === undefined ? undefined : JSON.stringify(value.map((chosen) =>

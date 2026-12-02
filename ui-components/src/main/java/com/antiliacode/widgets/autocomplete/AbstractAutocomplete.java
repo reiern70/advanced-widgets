@@ -138,6 +138,9 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 
 	private int minLength = 1;
 
+	/** The most characters of the text field, 0 for no limit. */
+	private int maxLength;
+
 	private int maxSuggestions = 10;
 
 	private IModel<String> placeholder;
@@ -307,6 +310,46 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 	{
 		this.minLength = Math.max(0, minLength);
 		return this;
+	}
+
+	/**
+	 * @return the most characters the user may type, 0 for no limit, the default
+	 */
+	public int getMaxLength()
+	{
+		return maxLength;
+	}
+
+	/**
+	 * Limits the text the user types, as {@code maxlength} does for a text field: the script puts
+	 * it on the text field it draws. The provider is not asked for the suggestions of a longer
+	 * text, and a {@link SearchAutocomplete}, whose value is the text, refuses a longer one with
+	 * the error of {@link org.apache.wicket.validation.validator.StringValidator#maximumLength(int)},
+	 * as a {@code TextField} with it does. The label of a suggestion a search box puts into the
+	 * text field is refused too when it is longer.
+	 * <p>
+	 * The text field takes some other attributes of the hidden input as well, those of a text field
+	 * such as {@code spellcheck}, {@code autocapitalize}, {@code inputmode} or
+	 * {@code aria-describedby}, so that an {@link org.apache.wicket.AttributeModifier} sets them.
+	 *
+	 * @param maxLength
+	 *            the most characters, 0 for no limit
+	 * @return {@code this}
+	 */
+	public AbstractAutocomplete<T, M> setMaxLength(int maxLength)
+	{
+		this.maxLength = Args.withinRange(0, Integer.MAX_VALUE, maxLength, "maxLength");
+		return this;
+	}
+
+	/**
+	 * @param text
+	 *            a text
+	 * @return whether the text is longer than the {@link #setMaxLength(int) most characters}
+	 */
+	protected final boolean isTooLong(String text)
+	{
+		return maxLength > 0 && text != null && text.length() > maxLength;
 	}
 
 	/**
@@ -491,6 +534,10 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 		options.put("highlightMatch", highlightMatch);
 		options.put("engine", templateEngine.getName());
 		options.put("minLength", minLength);
+		if (maxLength > 0)
+		{
+			options.put("maxLength", maxLength);
+		}
 		options.put("disabled", !isEnabledInHierarchy());
 		String text = placeholder != null ? placeholder.getObject() : null;
 		options.put("placeholder", text != null ? text
@@ -525,13 +572,15 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 
 	/**
 	 * @return the suggestions for the term as the browser reads them:
-	 *         {@code [{id, label, data}]}
+	 *         {@code [{id, label, data}]}; none for a term shorter than the
+	 *         {@link #setMinLength(int) least} or longer than the {@link #setMaxLength(int) most}
+	 *         characters
 	 */
 	String suggestionsJson(String term)
 	{
 		List<Map<String, Object>> suggestions = new ArrayList<>();
 		String trimmed = term == null ? "" : term.strip();
-		if (trimmed.length() >= minLength)
+		if (trimmed.length() >= minLength && !isTooLong(trimmed))
 		{
 			for (T value : provider.search(trimmed, maxSuggestions))
 			{

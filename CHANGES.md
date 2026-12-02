@@ -11,6 +11,20 @@ change when it moves to that release candidate from the one before: what was ren
 gone and what the browser now sends under other names, which fails at run time rather than at
 compile time. The pages of the demo and its deployment are left out.
 
+## 10.11.0-RC16 (not released yet)
+
+What 10.11.0-RC15 has, and:
+
+- An autocomplete takes at most the characters `setMaxLength(int)` says (#172). The script puts
+  `maxlength` on the text field it draws, the provider is not asked for the suggestions of a
+  longer text, and a `SearchAutocomplete`, whose value is the text, refuses a longer one with the
+  error of `StringValidator.maximumLength`, as a `TextField` with it does. The text field takes the
+  attributes of a text field the hidden input has, `spellcheck`, `autocapitalize`, `autocorrect`,
+  `inputmode`, `enterkeyhint`, `title`, `aria-describedby`, `aria-errormessage`, `aria-invalid`
+  and `aria-required`, and its `maxlength`, so that an `AttributeModifier` of the autocomplete
+  sets them. The core's autocomplete takes `maxLength`, and so does the `Autocomplete` of React
+  and Svelte.
+
 ## 10.11.0-RC15 (2026-12-01)
 
 What 10.11.0-RC14 has, and:

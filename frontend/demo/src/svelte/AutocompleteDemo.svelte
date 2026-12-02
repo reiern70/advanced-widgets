@@ -157,7 +157,8 @@
 				{texts.search}
 				<Autocomplete name="search" freeText search={users} bind:text={query}
 					template={config.searchTemplate} highlightMatch minLength={1}
-					actions={infoAction} onchoose={() => submitForm(searchForm!)}
+					maxLength={config.searchMaxLength} actions={infoAction}
+					onchoose={() => submitForm(searchForm!)}
 					placeholder={texts['search.placeholder']} noMatch={texts.noMatch}
 					searching={texts.searching} remove={texts.remove} />
 			</label>

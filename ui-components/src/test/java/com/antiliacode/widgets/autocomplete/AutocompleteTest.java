@@ -151,6 +151,26 @@ class AutocompleteTest extends WicketTestCase
 	}
 
 	@Test
+	void writesTheMostCharactersIntoTheOptionsAndSuggestsNothingForALongerTerm()
+	{
+		TestPage page = new TestPage();
+		assertEquals(0, page.single.getMaxLength());
+		page.single.setMaxLength(4);
+		tester.startPage(page);
+
+		assertEquals(4, options(page.single).getInt("maxLength"));
+		// none without a limit
+		assertFalse(options(page.multiple).has("maxLength"));
+
+		suggest(page.single, " mang ");
+		assertEquals(1, new JSONArray(tester.getLastResponseAsString()).length());
+		suggest(page.single, "mango");
+		assertEquals("[]", tester.getLastResponseAsString());
+
+		assertThrows(IllegalArgumentException.class, () -> page.single.setMaxLength(-1));
+	}
+
+	@Test
 	void suggestsNothingForATermTooShort()
 	{
 		TestPage page = new TestPage();
