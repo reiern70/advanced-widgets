@@ -68,6 +68,7 @@ import com.antiliacode.widgets.demo.error.AccessDeniedPage;
 import com.antiliacode.widgets.demo.error.InternalErrorPage;
 import com.antiliacode.widgets.demo.error.NotFoundPage;
 import com.antiliacode.widgets.demo.error.PageExpiredPage;
+import com.antiliacode.widgets.demo.islands.IslandsPage;
 import com.antiliacode.widgets.demo.list.JsonListPage;
 import com.antiliacode.widgets.demo.looks.LooksPage;
 import com.antiliacode.widgets.demo.breadcrumb.BreadcrumbsPage;
@@ -285,6 +286,7 @@ public class WicketApplication extends WebApplication
 		CKEditorLibrary.set(this, CKEditorAssets.library());
 
 		mountPage("address-book", ContactsPage.class);
+		mountPage("islands", IslandsPage.class);
 		mountPage("dynamic-data-table", DynamicDataTablePage.class);
 		mountPage("bean-dynamic-data-table", BeanDynamicDataTablePage.class);
 		mountPage("json-infinite-list", JsonListPage.class);
