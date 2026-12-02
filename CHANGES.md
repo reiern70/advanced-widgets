@@ -43,6 +43,16 @@ What 11.0.0-RC10 has, and:
   and `aria-required`, and its `maxlength`, so that an `AttributeModifier` of the autocomplete
   sets them. The core's autocomplete takes `maxLength`, and so does the `Autocomplete` of React
   and Svelte.
+- The open list of an autocomplete is drawn above every box that could cut it (#185), such as the
+  body of a dialog that scrolls, which left a row or two of it, as a drop-down's list is since #134:
+  in the top layer where the browser has popovers, fixed to the window otherwise. It is placed under
+  the field, at least as wide as it and otherwise up to 28em wide, or above it when there is more
+  room there, and it is shortened when there is room on neither side. It follows the field as the
+  page or a box around it scrolls and as the window resizes, and the keys scroll the list only.
+  Long suggestions wrap, in the Bootstrap look too. The Java API is the same; React and Svelte draw
+  the list through the core as before. In the core, `.antilia-autocomplete-menu` is now
+  `position: fixed` and placed by the script, and `antilia-autocomplete-up` marks an autocomplete
+  whose list opened upwards.
 
 ## 11.0.0-RC10 (2026-12-01)
 
