@@ -30,6 +30,17 @@ export interface TabProps {
 	/** Whether the tab has a button closing it, false when left out. */
 	closable?: boolean;
 	/**
+	 * A question asked before the tab closes, changes or not, in the dialog asking about changes
+	 * not saved; {0} is the title. None when left out.
+	 */
+	confirmClose?: string;
+	/**
+	 * Whether the tabs leave closing the tab to the page: its close button, Delete and the middle
+	 * click call onCloseRequest of the tabs instead, without asking about changes, and the page
+	 * closes it or keeps it. Only with onCloseRequest; false when left out.
+	 */
+	closeOnRequest?: boolean;
+	/**
 	 * Whether the panel has changes not saved, which the user is asked about before the tab
 	 * closes; when left out, whether a field in it holds another value than the one it was
 	 * rendered with, which a controlled field does not tell.
@@ -88,6 +99,11 @@ export interface TabsProps {
 	 * resolving to true closes it.
 	 */
 	confirmClose?(tab: string, title: string): Promise<boolean> | boolean;
+	/**
+	 * Called with the name of a tab marked closeOnRequest the user closes, and whether its panel
+	 * has changes not saved, instead of closing it: the page closes it, takes it away, or keeps it.
+	 */
+	onCloseRequest?(tab: string, modified: boolean): void;
 	/** Called with the name of the tab the user selected. */
 	onSelect?(tab: string): void;
 	/**
@@ -113,8 +129,8 @@ export interface TabsHandle {
 	/** Closes a tab at once. */
 	close(tab: string): void;
 	/**
-	 * Closes a tab as its close button does, asking first when it has changes not saved;
-	 * resolves to whether it closed.
+	 * Closes a tab as its close button does, asking first when it has changes not saved, or
+	 * calling onCloseRequest for a tab marked closeOnRequest; resolves to whether it closed.
 	 */
 	requestClose(tab: string): Promise<boolean>;
 	/** Opens a closed tab again, selecting it. */
@@ -166,7 +182,8 @@ export const Tabs = forwardRef<TabsHandle, TabsProps>(function Tabs(props, ref) 
 		const core: CoreTabs = new CoreTabs(element.current!, {
 			orientation, design, look, label, texts, selected,
 			confirmClose: (tab, title) => latest.current.confirmClose ?
-				latest.current.confirmClose(tab, title) : core.askToClose(title),
+				latest.current.confirmClose(tab, title) : core.askToClose(title, tab),
+			onCloseRequest: (tab, modified) => latest.current.onCloseRequest?.(tab, modified),
 			onSelect: (tab) => latest.current.onSelect?.(tab),
 			onClose: (tab) => latest.current.onClose?.(tab),
 			onLoad: (tab) => setLoaded((before) => new Set(before).add(tab))
@@ -214,7 +231,9 @@ export const Tabs = forwardRef<TabsHandle, TabsProps>(function Tabs(props, ref) 
 				listDesign as LookPart)}>
 				{tabs.map((tab) => (
 					<div key={tab.id} className={[partClasses(look, 'tab'), tab.className].filter(Boolean)
-						.join(' ')} data-tab={tab.id} data-closable={tab.closable ? 'true' : undefined}>
+						.join(' ')} data-tab={tab.id} data-closable={tab.closable ? 'true' : undefined}
+						data-confirm-close={tab.confirmClose || undefined}
+						data-close-on-request={tab.closeOnRequest && props.onCloseRequest ? 'true' : undefined}>
 						<button type="button" className={partClasses(look, 'tab-button')}>
 							{tab.icon && <span className={partClasses(look, 'tab-icon')}>{tab.icon}</span>}
 							<span className={partClasses(look, 'tab-title')}>{tab.title}</span>

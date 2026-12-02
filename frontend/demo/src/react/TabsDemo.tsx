@@ -12,14 +12,15 @@
  * limitations under the License.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
-import { Button, Dropdown, Popover, Tab, Tabs, type TabsDesign } from '@antilia/react';
+import { Button, Dropdown, Modal, Popover, Tab, Tabs, type TabsDesign,
+	type TabsHandle } from '@antilia/react';
 
 import { dropdownTexts, format } from '../data.js';
-import { afterSelecting, ALERTS, documentsOf, LIVE, newDocument, popoverOf, REPORT, sectionTitle,
-	withAddedSection, type CreatedPanels, type Document, type GalleryConfig,
-	type TabsConfig } from '../tabs.js';
+import { afterSelecting, ALERTS, documentsOf, DRAFTS, EXPORT, LETTER, LIVE, newDocument, NOTES,
+	popoverOf, REPORT, sectionTitle, withAddedSection, type CreatedPanels, type Document,
+	type GalleryConfig, type TabsConfig } from '../tabs.js';
 import { Icon } from './DialogOptionsDemo.js';
 
 /**
@@ -94,6 +95,8 @@ export function TabsDemo({ config }: { config: TabsConfig }) {
 							))}
 						</Tabs>
 						<p className="tabs-demo__status" role="status">{message}</p>
+						<h4 className="tabs-demo__group">{texts.closingTitle}</h4>
+						<Drafts config={config} />
 					</section>
 				</Tab>
 				<Tab id="settingsTitle" title={texts.settingsTitle} modified={false}>
@@ -182,6 +185,80 @@ export function TabsDemo({ config }: { config: TabsConfig }) {
 				</Tab>
 			</Tabs>
 		</div>
+	);
+}
+
+/**
+ * Tabs the page closes, or keeps: the letter closes at once unless it has changes, which the page
+ * asks about in a dialog of its own, and the export refuses while it runs; the notes ask a question
+ * of their own, in the dialog of the tabs.
+ */
+function Drafts({ config }: { config: TabsConfig }) {
+	const { texts } = config;
+	const tabs = useRef<TabsHandle>(null);
+	const [open, setOpen] = useState(DRAFTS);
+	const [letter, setLetter] = useState(texts['letter.text']);
+	const [exporting, setExporting] = useState(false);
+	const [asking, setAsking] = useState<string | null>(null);
+	const [message, setMessage] = useState(texts.closingStart);
+
+	const close = (id: string) => {
+		// the next tab selected, as when the user closes it
+		tabs.current?.close(id);
+		setOpen((before) => before.filter((each) => each !== id));
+		setMessage(format(texts.closed, texts[id]));
+	};
+
+	return (
+		<>
+			<Tabs ref={tabs} className="tabs-demo__drafts" label={texts.drafts} texts={config.tabs}
+				onClose={close} onCloseRequest={(id, modified) => {
+					if (id === EXPORT && exporting) {
+						setMessage(format(texts.exportRunning, texts[id]));
+					} else if (modified) {
+						setAsking(id);
+					} else {
+						close(id);
+					}
+				}}>
+				{open.includes(LETTER) &&
+					<Tab id={LETTER} title={texts.letter} closable closeOnRequest
+						modified={letter !== texts['letter.text']}>
+						<form className="tabs-demo__document">
+							<textarea className="tabs-demo__editor" rows={4} aria-label={texts.letter}
+								value={letter} onChange={(event) => setLetter(event.currentTarget.value)} />
+						</form>
+					</Tab>}
+				{open.includes(EXPORT) &&
+					<Tab id={EXPORT} title={texts.export} closable closeOnRequest>
+						<p className="tabs-demo__text">
+							<span className="tabs-demo__export">{exporting ? texts.exportBusy :
+								texts.exportIdle}</span>{' '}
+							<Button label={exporting ? texts.stopExport : texts.startExport} size="small"
+								className="tabs-demo__toggle" onClick={() => setExporting(!exporting)} />
+						</p>
+					</Tab>}
+				{open.includes(NOTES) &&
+					<Tab id={NOTES} title={texts.notes} closable confirmClose={texts.notesQuestion}>
+						{texts['notes.text']}
+					</Tab>}
+			</Tabs>
+			<p className="tabs-demo__closing" role="status">{message}</p>
+			<Modal open={asking !== null} onClose={() => setAsking(null)}
+				title={format(config.tabs.closeModifiedTitle, texts[asking ?? ''])}
+				footer={<>
+					<Button size="small" label={config.tabs.keep} data-modal-close />
+					<Button size="small" variant="primary" label={config.tabs.discard} onClick={() => {
+						const id = asking;
+						setAsking(null);
+						if (id) {
+							close(id);
+						}
+					}} />
+				</>}>
+				{format(texts.letterChanges, texts[asking ?? ''])}
+			</Modal>
+		</>
 	);
 }
 

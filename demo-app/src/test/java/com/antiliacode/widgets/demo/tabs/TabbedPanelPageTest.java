@@ -27,6 +27,7 @@ import org.apache.wicket.markup.html.form.FormComponent;
 import org.apache.wicket.util.tester.FormTester;
 import org.apache.wicket.util.tester.TagTester;
 import org.apache.wicket.util.tester.WicketTester;
+import org.apache.wicket.util.visit.IVisit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,8 @@ import org.junit.jupiter.api.Test;
 import com.antiliacode.widgets.demo.DemoCases;
 import com.antiliacode.widgets.demo.WicketApplication;
 import com.antiliacode.widgets.demo.tabs.TabbedPanelPage.Document;
+import com.antiliacode.widgets.modal.Modal;
+import com.antiliacode.widgets.modal.ModalButton;
 import com.antiliacode.widgets.tabs.Tab;
 import com.antiliacode.widgets.tabs.TabbedPanel;
 import com.antiliacode.widgets.tabs.TabsOverflowMenuBehavior;
@@ -44,13 +47,18 @@ import com.github.openjson.JSONObject;
 /**
  * Checks {@link TabbedPanelPage}: the documents whose changes the server hears and marks, saves and
  * describes, the tabs closed and opened, the second tabs switched by the form and telling the
- * server the tab selected, and the configuration of the React and Svelte apps.
+ * server the tab selected, the drafts whose closing the server decides, and the configuration of
+ * the React and Svelte apps.
  */
 class TabbedPanelPageTest
 {
 	private static final String DOCUMENTS = inCase("documentsTitle", "documents");
 
 	private static final String SETTINGS = inCase("settingsTitle", "settings");
+
+	private static final String DRAFTS = inCase("documentsTitle", "drafts");
+
+	private static final String CLOSING = inCase("documentsTitle", "closing");
 
 	private WicketTester tester;
 
@@ -178,6 +186,66 @@ class TabbedPanelPageTest
 		tester.assertContains(".select\\(\"" + added.getName() + "\"\\)");
 		assertFalse(tester.getLastResponseAsString().contains("Book the flights"),
 			"the other documents stay as they are in the browser");
+	}
+
+	@Test
+	void letsTheServerDecideWhetherADraftCloses()
+	{
+		TabbedPanel drafts = tabs(DRAFTS);
+		assertEquals(List.of("letter", "export", "notes"), drafts.getTabs().stream()
+			.map(Tab::getName).toList());
+		assertTrue(drafts.getTab("letter").isCloseOnServer());
+		assertFalse(drafts.getTab("notes").isCloseOnServer());
+		String html = tester.getLastResponseAsString();
+		assertEquals("true", TagTester.createTagByAttribute(html, "data-tab", "export")
+			.getAttribute("data-close-on-request"));
+		assertEquals("Close {0}? They are not kept.", TagTester.createTagByAttribute(html,
+			"data-tab", "notes").getAttribute("data-confirm-close"));
+		tester.assertLabel(CLOSING, "Letter and Export ask the server before they close; " +
+			"Notes asks you first.");
+
+		// the export refuses while it runs
+		String toggle = DRAFTS + ":element:panels:items:export:panel:toggle";
+		tester.clickLink(toggle);
+		tester.assertContains("Exporting the reports…");
+		closing(drafts, "export", false);
+		assertEquals(3, drafts.getTabs().size());
+		tester.assertLabel(CLOSING, "The export is running: stop it before you close Export.");
+		tester.clickLink(toggle);
+		closing(drafts, "export", false);
+		assertEquals(List.of("letter", "notes"), drafts.getTabs().stream().map(Tab::getName)
+			.toList());
+		tester.assertLabel(CLOSING, "The server forgot Export, closed.");
+
+		// the letter without changes closes, with changes the page asks in a dialog of its own
+		Modal dialog = (Modal)tester.getComponentFromLastRenderedPage(inCase("documentsTitle",
+			"closingDialog"));
+		closing(drafts, "letter", true);
+		assertTrue(dialog.isOpen());
+		assertEquals(2, drafts.getTabs().size());
+		tester.assertContains("Letter has changes not saved.");
+		tester.assertContains("Close Letter\\?");
+		Component discard = dialog.visitChildren(ModalButton.class,
+			(ModalButton button, IVisit<Component> visit) -> visit.stop(button));
+		tester.clickLink(discard);
+		assertFalse(dialog.isOpen());
+		assertEquals(List.of("notes"), drafts.getTabs().stream().map(Tab::getName).toList());
+		tester.assertContains("t.close\\(\"letter\"\\);");
+		tester.assertLabel(CLOSING, "The server forgot Letter, closed.");
+
+		// the notes ask in the browser, and close there
+		send(drafts, "close", "notes");
+		assertTrue(drafts.getTabs().isEmpty());
+		tester.assertLabel(CLOSING, "The server forgot Notes, closed.");
+	}
+
+	/**
+	 * Sends what the browser does when the user closes a tab closed on the server.
+	 */
+	private void closing(TabbedPanel tabs, String name, boolean modified)
+	{
+		tester.getRequest().setParameter("modified", String.valueOf(modified));
+		send(tabs, "closing", name);
 	}
 
 	@Test

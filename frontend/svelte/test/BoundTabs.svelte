@@ -17,12 +17,13 @@
 	import { Tabs, type TabItem, type TabsDesign, type TabsOrientation } from '../src/index.js';
 
 	let { selected = $bindable(), orientation = 'horizontal', design = 'tabs', onclose,
-		confirmClose, overflowMenu, items = [
+		oncloserequest, confirmClose, overflowMenu, items = [
 			{ id: 'one', title: 'One', closable: true },
 			{ id: 'two', title: 'Two', closable: true, modified: true },
 			{ id: 'three', title: 'Three' }
 		] }: { selected?: string | null; orientation?: TabsOrientation; design?: TabsDesign;
 			onclose?: (tab: string) => void;
+			oncloserequest?: (tab: string, modified: boolean) => void;
 			confirmClose?: (tab: string, title: string) => boolean; overflowMenu?: boolean | string;
 			items?: TabItem[] } = $props();
 
@@ -32,7 +33,7 @@
 </script>
 
 <Tabs bind:this={instance} id="t" {tabs} bind:selected {orientation} {design} {confirmClose} {overflowMenu}
-	label="Documents" onclose={(tab) => {
+	{oncloserequest} label="Documents" onclose={(tab) => {
 		tabs = tabs.filter((each) => each.id !== tab);
 		onclose?.(tab);
 	}}>

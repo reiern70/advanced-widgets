@@ -55,6 +55,8 @@ import com.antiliacode.widgets.demo.frameworks.FrameworkTabs;
 import com.antiliacode.widgets.dropdown.Dropdown;
 import com.antiliacode.widgets.icon.IIcon;
 import com.antiliacode.widgets.icon.SvgIcon;
+import com.antiliacode.widgets.modal.IModalButtonFactory;
+import com.antiliacode.widgets.modal.Modal;
 import com.antiliacode.widgets.popover.Popover;
 import com.antiliacode.widgets.popover.PopoverPlacement;
 import com.antiliacode.widgets.popover.PopoverVariant;
@@ -77,7 +79,10 @@ import com.github.openjson.JSONObject;
  * document via Ajax, leaving the others as they are in the browser. A second tabs' orientation and
  * design a check box and a drop-down switch, and the server hears of the tab the user selects; the
  * title of their alerts counts the new ones, rendered again alone via Ajax, and a button adds a
- * section after the first one. Lazy tabs create their panels when they are first selected, one
+ * section after the first one. Tabs closed on the server ask it before they close: the letter
+ * closes at once unless it has changes, which the server asks about in a dialog of its own, and the
+ * export refuses to close while it runs; the notes ask a question of their own in the browser.
+ * Lazy tabs create their panels when they are first selected, one
  * keeping it and one creating it anew each time, numbered as the server creates them. The months,
  * more tabs than fit, have the menu of all tabs. A
  * gallery shows the designs made for tabs along the top and those made for tabs down the side. The
@@ -107,6 +112,13 @@ public class TabbedPanelPage extends DemoPage
 	static final String REPORT = "report";
 
 	static final String LIVE = "live";
+
+	/** The tabs closed on the server, the letter and the export, and the one asking first. */
+	static final String LETTER = "letter";
+
+	static final String EXPORT = "export";
+
+	static final String NOTES = "notes";
 
 	/** The designs the gallery shows along the top, and the tabs it shows them with. */
 	static final List<TabsDesign> TOP_DESIGNS = List.of(TabsDesign.SEGMENTED, TabsDesign.FOLDER,
@@ -138,6 +150,17 @@ public class TabbedPanelPage extends DemoPage
 	private final Label status;
 
 	private final TabbedPanel settings;
+
+	private final TabbedPanel drafts;
+
+	private final Label closing;
+
+	private final Modal closingDialog;
+
+	private String closingMessage;
+
+	/** Whether the export runs, which keeps its tab from closing. */
+	private boolean exporting;
 
 	private String message;
 
@@ -321,6 +344,104 @@ public class TabbedPanelPage extends DemoPage
 		reports.addTab(newReport(LIVE, created).setCaching(false));
 		lazyCase.add(reports);
 
+		closing = new Label("closing", () -> closingMessage != null ? closingMessage :
+			getString("closingStart"));
+		closing.setOutputMarkupId(true);
+		documentsCase.add(closing);
+		closingDialog = new Modal("closingDialog");
+		documentsCase.add(closingDialog);
+		drafts = new TabbedPanel("drafts")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected boolean onClosing(AjaxRequestTarget target, Tab tab, boolean modified)
+			{
+				String title = getString(tab.getName());
+				if (EXPORT.equals(tab.getName()) && exporting)
+				{
+					sayClosing(target, "exportRunning", title);
+					return false;
+				}
+				if (modified)
+				{
+					// a dialog of the page's own, the tab kept until the user chooses
+					closingDialog.open(Model.of(getString("TabbedPanel.closeModifiedTitle")
+						.replace("{0}", title)), new Label(Modal.BODY_ID, getString("letterChanges")
+							.replace("{0}", title)), target,
+						IModalButtonFactory.close(new ResourceModel("TabbedPanel.keep")),
+						IModalButtonFactory.primary(new ResourceModel("TabbedPanel.discard"), t -> {
+							closingDialog.close(t);
+							closeTab(tab, t);
+						}));
+					return false;
+				}
+				return true;
+			}
+
+			@Override
+			protected void onClosed(AjaxRequestTarget target, Tab tab)
+			{
+				sayClosing(target, "closed", getString(tab.getName()));
+			}
+		};
+		drafts.setLabel(new ResourceModel("drafts"));
+		drafts.addTab(new Tab(LETTER, new ResourceModel(LETTER))
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected Component newPanel(String id)
+			{
+				Fragment panel = new Fragment(id, "letterPanel", TabbedPanelPage.this);
+				Form<Void> form = new Form<>("form");
+				panel.add(form);
+				form.add(new TextArea<>("text", Model.of(getString(LETTER + ".text")))
+					.setLabel(new ResourceModel(LETTER)));
+				return panel;
+			}
+		}.setClosable(true).setCloseOnServer(true));
+		drafts.addTab(new Tab(EXPORT, new ResourceModel(EXPORT))
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected Component newPanel(String id)
+			{
+				Fragment panel = new Fragment(id, "exportPanel", TabbedPanelPage.this);
+				Label state = new Label("state", () -> getString(exporting ? "exportBusy" :
+					"exportIdle"));
+				state.setOutputMarkupId(true);
+				panel.add(state);
+				panel.add(new AjaxLink<Void>("toggle")
+				{
+					private static final long serialVersionUID = 1L;
+
+					@Override
+					public void onClick(AjaxRequestTarget target)
+					{
+						exporting = !exporting;
+						target.add(this, state);
+					}
+				}.setBody(() -> getString(exporting ? "stopExport" : "startExport"))
+					.setOutputMarkupId(true)
+					.add(new ButtonBehavior(ButtonBehavior.Variant.SECONDARY,
+						ButtonBehavior.Size.SMALL)));
+				return panel;
+			}
+		}.setClosable(true).setCloseOnServer(true));
+		drafts.addTab(new Tab(NOTES, new ResourceModel(NOTES))
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected Component newPanel(String id)
+			{
+				return new Label(id, new ResourceModel(NOTES + ".text"));
+			}
+		}.setClosable(true).setConfirmClose(new ResourceModel("notesQuestion")));
+		documentsCase.add(drafts);
+
 		TabbedPanel months = new TabbedPanel("months");
 		months.setLabel(new ResourceModel("months"));
 		for (Month month : Month.values())
@@ -478,6 +599,15 @@ public class TabbedPanelPage extends DemoPage
 	}
 
 	/**
+	 * Says what became of a tab closed on the server, or asking first.
+	 */
+	private void sayClosing(AjaxRequestTarget target, String key, String name)
+	{
+		closingMessage = getString(key).replace("{0}", name);
+		target.add(closing);
+	}
+
+	/**
 	 * @return what the server knows of a document, in words
 	 */
 	String describe(Document document)
@@ -516,6 +646,9 @@ public class TabbedPanelPage extends DemoPage
 			"untitled", "closed", "saved", "opened", "start", "settingsTitle", "settings", "vertical",
 			"design", "selected", "galleryTitle", "alongTheTop", "downTheSide", "newAlert",
 			"alertsCount", "addSection", "lazyTitle", "reports", "created", SUMMARY, SUMMARY + ".text",
+			"closingTitle", "drafts", "closingStart", LETTER, LETTER + ".text", EXPORT, NOTES,
+			NOTES + ".text", "notesQuestion", "letterChanges", "exportRunning", "exportIdle",
+			"exportBusy", "startExport", "stopExport",
 			REPORT, REPORT + ".text", LIVE, LIVE + ".text", "monthsTitle", "months", "month.text");
 		for (TabsDesign each : TabsDesign.values())
 		{

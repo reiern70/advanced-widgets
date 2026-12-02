@@ -17,7 +17,9 @@
  * itself with an action and marked while it has changes not saved, which Save takes away; a button
  * opening new ones; tabs whose orientation and design a check box and a drop-down switch, whose
  * alerts count the new ones in their title and to which a button adds a section; tabs whose panels
- * are created when first selected, one kept and one created each time; the months, more tabs
+ * are created when first selected, one kept and one created each time; tabs the page closes, or
+ * keeps: a letter asking in a dialog of the page's own when it has changes, an export refusing to
+ * close while it runs, and notes asking a question of their own; the months, more tabs
  * than fit, with the menu of all tabs; and a
  * gallery of the designs made for tabs along the top and of those made for tabs down the side.
  */
@@ -153,6 +155,15 @@ export function withAddedSection(config: TabsConfig, sections: string[]): string
 	return sections.includes(config.addedSection) ? sections :
 		[...sections.slice(0, 1), config.addedSection, ...sections.slice(1)];
 }
+
+/**
+ * The tabs the page closes or keeps: the letter, asking when it has changes, and the export,
+ * refusing while it runs; and the notes, asking a question of their own.
+ */
+export const LETTER = 'letter';
+export const EXPORT = 'export';
+export const NOTES = 'notes';
+export const DRAFTS = [LETTER, EXPORT, NOTES];
 
 /** The tabs whose panels are created when first selected: kept, and created each time. */
 export const REPORT = 'report';

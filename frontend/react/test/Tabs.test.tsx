@@ -132,6 +132,32 @@ describe('Tabs', () => {
 		expect(document.querySelector('.antilia-tabs-confirm')).toBeNull();
 	});
 
+	it('asks the question of a tab, and leaves one closed on request to the page', async () => {
+		const onClose = vi.fn();
+		const onCloseRequest = vi.fn();
+		const { container, rerender } = render(<Tabs onClose={onClose}>
+			<Tab id="one" title="Notes" closable confirmClose="Stop {0}?">Notes</Tab>
+			<Tab id="two" title="Draft" closable closeOnRequest modified>Draft</Tab>
+		</Tabs>);
+		// without onCloseRequest the tabs close it themselves
+		expect(tab(container, 'two').hasAttribute('data-close-on-request')).toBe(false);
+
+		fireEvent.click(tab(container, 'one').querySelector('.antilia-tab-close')!);
+		expect(document.querySelector('.antilia-tabs-confirm .modal-dialog-body')?.textContent)
+			.toBe('Stop Notes?');
+		fireEvent.click(document.querySelector('[data-confirm="discard"]')!);
+		await waitFor(() => expect(onClose).toHaveBeenCalledWith('one'));
+
+		rerender(<Tabs onClose={onClose} onCloseRequest={onCloseRequest}>
+			<Tab id="two" title="Draft" closable closeOnRequest modified>Draft</Tab>
+		</Tabs>);
+		fireEvent.click(tab(container, 'two').querySelector('.antilia-tab-close')!);
+		expect(onCloseRequest).toHaveBeenCalledWith('two', true);
+		expect(document.querySelector('.antilia-tabs-confirm')).toBeNull();
+		expect(tab(container, 'two').hidden).toBe(false);
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
 	it('renders the actions of a tab before its close button', () => {
 		const info = vi.fn();
 		const { container } = render(<Tabs selected="two">
