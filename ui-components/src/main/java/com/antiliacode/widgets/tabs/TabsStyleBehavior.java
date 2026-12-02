@@ -38,6 +38,10 @@ import com.antiliacode.widgets.theme.Looks;
  * The looks mark the selected tab by the CSS class {@code selected}, the default of
  * {@link TabbedPanel#getSelectedTabCssClass()}; a panel configured with another class shows no
  * selected tab.
+ * <p>
+ * The look reaches the row of the tabs and the panel of this tabbed panel only, the children of
+ * its element in Wicket's markup: a tabbed panel nested in one of its panels keeps its own look,
+ * or none.
  *
  * @since 11.0.0
  */

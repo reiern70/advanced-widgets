@@ -37,7 +37,8 @@ import com.antiliacode.widgets.demo.SeleniumBrowser;
 /**
  * Drives the drop-downs of {@link ThemeEditorPage} in Chrome and in Firefox: the color scheme of
  * the theme, chosen in its list and previewed, and the theme the editor starts from, whose color
- * scheme the drop-down then shows. Runs with {@code -Pselenium}, see {@link SeleniumBrowser}.
+ * scheme the drop-down then shows; and the looks of the preview's tabs nested in one another.
+ * Runs with {@code -Pselenium}, see {@link SeleniumBrowser}.
  */
 @EnabledIfSystemProperty(named = "wicket.selenium", matches = "true")
 class ThemeEditorBrowserTest extends JettyTestCase
@@ -88,6 +89,34 @@ class ThemeEditorBrowserTest extends JettyTestCase
 		wait.until(d -> "dark".equals(toggle().getText()));
 		assertEquals("dark", scheme().getDomProperty("value"));
 		assertTrue(css().contains(PROPERTY + ": dark;"), css());
+	}
+
+	/**
+	 * The preview's tabs, a Wicket tabbed panel styled as tabs, hold one styled as pills: each has
+	 * its own look, the outer one's borders reaching neither the pills nor their panel (#171).
+	 */
+	@ParameterizedTest
+	@EnumSource(SeleniumBrowser.class)
+	void givesTheLookOfTheTabsToNoTabsInTheirPanels(SeleniumBrowser browser)
+	{
+		open(browser);
+		driver.findElement(By.xpath("//div[contains(@class, 'antilia-tabs-tabs')]" +
+			"/div[contains(@class, 'tab-row')]//a[normalize-space()='Collapsible']")).click();
+		wait.until(d -> d.findElement(By.xpath("//summary[normalize-space()='Tabs']"))).click();
+		WebElement pills = wait.until(d -> d.findElement(By.cssSelector(".antilia-tabs-pills")));
+		wait.until(d -> pills.findElement(By.cssSelector(":scope > .tab-panel")).isDisplayed());
+
+		WebElement outer = driver.findElement(By.cssSelector(".antilia-tabs-tabs > .tab-panel"));
+		assertEquals("solid", outer.getCssValue("border-left-style"));
+		assertEquals("solid", driver.findElement(By.cssSelector(
+			".antilia-tabs-tabs > .tab-row li.selected a")).getCssValue("border-top-style"));
+
+		assertEquals("none", pills.findElement(By.cssSelector(":scope > .tab-panel"))
+			.getCssValue("border-left-style"));
+		assertEquals("none", pills.findElement(By.cssSelector(":scope > .tab-row"))
+			.getCssValue("border-bottom-style"));
+		assertEquals("none", pills.findElement(By.cssSelector(":scope > .tab-row li.selected a"))
+			.getCssValue("border-top-style"));
 	}
 
 	private void open(SeleniumBrowser browser)
