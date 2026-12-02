@@ -1059,4 +1059,10 @@ public class RichTextEditorPage extends DemoPage
 	{
 		this.unsafe = unsafe;
 	}
+
+	@Override
+	protected boolean isTakingFiles()
+	{
+		return true;
+	}
 }

@@ -18,10 +18,6 @@
 	<entry key="webSocket">Conexión WebSocket</entry>
 	<entry key="connecting">Conectando</entry>
 	<entry key="live">En vivo</entry>
-	<entry key="signInHint">Las demos son para visitantes que inician sesión.</entry>
-	<entry key="hint.signIn">Inicie sesión</entry>
-	<entry key="hint.account">como {0}, contraseña {1}.</entry>
-	<entry key="inUse">{0} de {1} sesiones en uso.</entry>
 	<entry key="whatWeCount">Contamos las visitas sin saber quién las hace: una cookie con un número al azar distingue un navegador de otro, y anotamos durante 13 meses qué páginas abre. Ninguna dirección, ningún nombre, nada más.</entry>
 	<entry key="browse">Ver las demos</entry>
 	<entry key="indexTitle">Todas las demos, por categoría</entry>

@@ -78,8 +78,8 @@ sells no domains either. A plain VPS (Hetzner) is cheaper, but sells no domains 
    deploy/deploy.sh ubuntu@<static-ip>
    ```
 
-6. Open `https://<domain>`: the certificate is there within a minute, the home page invites to
-   sign in as `user` and says how many sessions are in use.
+6. Open `https://<domain>`: the certificate is there within a minute, the demos open
+   without signing in.
 
 `.env` is made from `.env.example` with `install -m 600`, readable by its owner alone from the
 start, and holds no password until one is made up. `start.sh`, which `deploy.sh` runs on the
@@ -87,10 +87,10 @@ instance, checks it before touching anything, without printing any of its values
 
 - a value is still `change-me` (the placeholder of earlier examples);
 - the last `JAVA_OPTIONS` lack `-Dwicket.configuration=deployment`, or set another
-  `wicket.configuration`: in DEVELOPMENT mode every demo is open to anonymous visitors and errors
+  `wicket.configuration`: in DEVELOPMENT mode every demo takes files from anybody and errors
   show their stack traces;
 - they set `-Dantilia-widgets.sign-in-as` (every visitor signed in as that account) or
-  `-Dantilia-widgets.open-demos`: switches for a developer's machine.
+  `-Dantilia-widgets.open-uploads`: switches for a developer's machine.
 
 Logs: `ssh ubuntu@<ip> 'cd /opt/antilia-widgets && docker compose logs -f app'`.
 
@@ -139,21 +139,26 @@ most), so such a body never reaches Jetty. A JVM that runs out of memory ends
 (`-XX:+ExitOnOutOfMemoryError`, set by the image in `JDK_JAVA_OPTIONS` whatever `JAVA_OPTIONS`
 say), and Docker starts it again (`restart: unless-stopped`) instead of leaving it up but broken.
 
-**Accounts and sessions.** The demos are private: visitors sign in to open them, the home page
-is public. There are two accounts, kept in memory: `user`, shared by everybody, whose password is
-in the source and shown on the sign-in page and the home page, and `admin`, the administrator,
-whose password `.env` gives in `ANTILIA_WIDGETS_ADMIN_PASSWORD` (without one there is no
-administrator). Every sign-in asks the letters of an image (a captcha, its letters carried in an
-encrypted token, not in a session). After 10 failures an address is blocked for 30 minutes. At
-most 10 sessions are signed in as `user` at once, each sure of its place for 30 minutes and then
-giving it up to a newcomer; the pages say how many are in use, and `/admin` shows them to the
-administrator, who takes no place and always signs in.
+**Accounts and sessions.** The demos are open to everybody, without signing in (issue #186). There
+is one account, kept in memory: `admin`, the administrator, whose password `.env` gives in
+`ANTILIA_WIDGETS_ADMIN_PASSWORD` (without one there is no administrator), who signs in on
+`/sign-in`, where `/admin` leads. Every sign-in asks the letters of an image (a captcha, its letters
+carried in an encrypted token, not in a session). After 10 failures an address is blocked for 30
+minutes. `/admin` shows the administrator how many sessions there are.
 
-**Robots.** The pages a visitor sees without signing in are stateless and make no session, so
-looking costs the server nothing to keep. Each address gets 600 requests at once and 10 more a
-second; beyond, the application answers 429 with `Retry-After` (`RequestLimitFilter`). The
-failures of the sign-in and the buckets of the requests are kept in memory only, by address, and
-forgotten within 30 minutes.
+**Files.** A session sends files, in whatever way, after typing the letters of a captcha once
+(`UploadGate`); else it is answered 403. The images and files of the editors are served only to the
+session that sent them, and what a visitor changes in the tables stays in a copy of its own.
+
+**Robots.** The home page is stateless and makes no session, so looking costs the server nothing to
+keep. A demo makes one: an address gets 20 new ones within 10 minutes, then 429, and 100 in all are
+kept, the one idle longest without a script answering going first. A session ends a minute after its
+last request until a script of its page answered, then after 5 minutes (`VisitorSessions`). Each
+address gets 600 requests at once and 10 more a second; beyond, the application answers 429 with
+`Retry-After`, as it does for 30 minutes to an address that asked for 20 pages that do not exist
+within 5 minutes (`RequestLimitFilter`). All this is kept in memory only, by address, and forgotten
+within 30 minutes. `/robots.txt` leaves out what is no page, and `/sitemap.xml` lists the demos
+(`SearchEngines`).
 
 ## 4. What is kept
 

@@ -20,6 +20,7 @@ import org.apache.wicket.markup.html.WebComponent;
 import org.apache.wicket.markup.html.form.FormComponent;
 import org.apache.wicket.markup.html.form.HiddenField;
 import org.apache.wicket.markup.html.form.RequiredTextField;
+import org.apache.wicket.markup.html.link.AbstractLink;
 import org.apache.wicket.markup.html.link.BookmarkablePageLink;
 import org.apache.wicket.markup.html.panel.Panel;
 import org.apache.wicket.model.Model;
@@ -81,8 +82,18 @@ public class Captcha extends Panel
 	protected void onInitialize()
 	{
 		super.onInitialize();
-		add(new BookmarkablePageLink<>("another", getPage().getPageClass(),
-			getPage().getPageParameters()));
+		add(newAnotherLink("another"));
+	}
+
+	/**
+	 * @param id
+	 *            component id
+	 * @return the link showing other letters, loading the page anew by default
+	 */
+	protected AbstractLink newAnotherLink(String id)
+	{
+		return new BookmarkablePageLink<>(id, getPage().getPageClass(),
+			getPage().getPageParameters());
 	}
 
 	/**

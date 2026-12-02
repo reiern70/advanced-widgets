@@ -18,6 +18,8 @@ import java.util.Optional;
 
 import org.apache.wicket.AttributeModifier;
 import org.apache.wicket.Component;
+import org.apache.wicket.markup.head.IHeaderResponse;
+import org.apache.wicket.markup.head.StringHeaderItem;
 import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.link.BookmarkablePageLink;
@@ -25,8 +27,10 @@ import org.apache.wicket.markup.html.link.ExternalLink;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.ResourceModel;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
+import org.apache.wicket.util.string.Strings;
 
 import com.antiliacode.widgets.demo.Demos.Demo;
+import com.antiliacode.widgets.demo.account.UploadGatePanel;
 import com.antiliacode.widgets.demo.frameworks.FrameworkTabs;
 import com.github.openjson.JSONObject;
 
@@ -70,10 +74,34 @@ public abstract class DemoPage extends BasePage
 			BrowserModal.OPENER_ATTRIBUTE, explanation::getMarkupId)));
 	}
 
+	/**
+	 * @return whether the demo takes files, which a visitor sends after typing the letters of an
+	 *         image once, see {@link UploadGatePanel}; {@code false} by default
+	 */
+	protected boolean isTakingFiles()
+	{
+		return false;
+	}
+
+	@Override
+	public void renderHead(IHeaderResponse response)
+	{
+		super.renderHead(response);
+		// the address search engines list, without the page of a session
+		if (Demos.of(getClass()).isPresent())
+		{
+			response.render(StringHeaderItem.forString("<link rel=\"canonical\" href=\"" +
+				Strings.escapeMarkup(SearchEngines.addressOf(getClass())) + "\">"));
+		}
+		AliveResource.renderHead(response);
+	}
+
 	@Override
 	protected void onInitialize()
 	{
 		super.onInitialize();
+		add(isTakingFiles() ? new UploadGatePanel("uploadGate")
+			: new WebMarkupContainer("uploadGate").setVisible(false));
 		add(newBasedOn("basedOn", getBasedOn()));
 		String demo = getFrameworkDemo();
 		add(demo != null ? new FrameworkTabs("frameworkTabs", demo, this::getFrameworkConfig)

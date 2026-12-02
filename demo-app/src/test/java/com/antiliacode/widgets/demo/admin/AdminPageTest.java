@@ -30,14 +30,12 @@ import com.antiliacode.widgets.demo.WicketApplication;
 import com.antiliacode.widgets.demo.account.Accounts;
 import com.antiliacode.widgets.demo.account.Role;
 import com.antiliacode.widgets.demo.account.SignInPage;
-import com.antiliacode.widgets.demo.account.SignedInUsers;
 import com.antiliacode.widgets.demo.stats.StatsResource;
 import com.antiliacode.widgets.demo.stats.VisitorCookie;
 import com.antiliacode.widgets.demo.stats.Visits;
 
 /**
- * The {@link AdminPage}: how many sessions are signed in as {@value Accounts#USER}, and since when,
- * nothing telling who is behind one; for the administrator only.
+ * The {@link AdminPage}: how many sessions there are, the visits, and for the administrator only.
  */
 class AdminPageTest
 {
@@ -70,34 +68,16 @@ class AdminPageTest
 	}
 
 	@Test
-	void theAdministratorSeesTheSessionsSignedIn()
+	void theAdministratorSeesHowManySessionsThereAre()
 	{
-		SignedInUsers.get().signIn(Role.USER, () -> "session-1");
-		SignedInUsers.get().signIn(Role.USER, () -> "session-2");
 		DemoSession.get().signIn(Accounts.ADMIN, Role.ADMIN);
 
 		tester.startPage(AdminPage.class);
 
 		tester.assertRenderedPage(AdminPage.class);
-		tester.assertContains("2 of 10 sessions are signed in as user.");
-		tester.assertVisible("table");
-		String since = AdminPage.format(SignedInUsers.get().places().get(0).since());
-		tester.assertLabel("table:places:0:since", since);
-		tester.assertLabel("table:places:0:sureUntil", AdminPage.format(
-			SignedInUsers.get().places().get(0).since().plus(SignedInUsers.PLACE_TIME)));
+		tester.assertContains("1 of 100 sessions at most");
 		// nothing about who is behind a session, not even its id
-		assertTrue(!tester.getLastResponseAsString().contains("session-1"));
-	}
-
-	@Test
-	void withoutSessionsThereIsNoTable()
-	{
-		DemoSession.get().signIn(Accounts.ADMIN, Role.ADMIN);
-
-		tester.startPage(AdminPage.class);
-
-		tester.assertContains("0 of 10 sessions are signed in as user.");
-		tester.assertInvisible("table");
+		assertTrue(!tester.getLastResponseAsString().contains(DemoSession.get().getId()));
 	}
 
 	@Test
@@ -134,9 +114,6 @@ class AdminPageTest
 		tester.startPage(AdminPage.class);
 		tester.assertRenderedPage(SignInPage.class);
 
-		DemoSession.get().signIn(Accounts.USER, Role.USER);
-		tester.startPage(AdminPage.class);
-		tester.assertRenderedPage(com.antiliacode.widgets.demo.error.AccessDeniedPage.class);
 	}
 
 	@Test

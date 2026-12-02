@@ -30,8 +30,6 @@ import com.github.openjson.JSONException;
 
 import tools.jackson.databind.json.JsonMapper;
 
-import com.antiliacode.widgets.demo.account.Accounts;
-import com.antiliacode.widgets.demo.account.Role;
 
 /**
  * A request whose parameters or body cannot be read is answered 400, not 500, see
@@ -53,7 +51,7 @@ class BadRequestsTest
 			}
 		});
 		tester.startPage(HomePage.class);
-		DemoSession.get().signIn(Accounts.USER, Role.USER);
+		DemoSession.get().bind();
 	}
 
 	@AfterEach

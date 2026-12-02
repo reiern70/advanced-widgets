@@ -15,10 +15,7 @@
 -->
 <properties>
 	<entry key="title">Verwaltung</entry>
-	<entry key="lead">{0} von {1} Sitzungen sind als {2} angemeldet. Der Administrator belegt keinen Platz, und nichts verrät, wer hinter einer Sitzung steht.</entry>
-	<entry key="since">Angemeldet</entry>
-	<entry key="seen">Letzte Anfrage</entry>
-	<entry key="sureUntil">Platz sicher bis</entry>
+	<entry key="lead">{0} von höchstens {1} Sitzungen; in {2} davon führt ein Browser die Skripte der Seite aus. Nichts verrät, wer hinter einer Sitzung steht.</entry>
 	<entry key="visitsTitle">Besuche</entry>
 	<entry key="visitsLead">In den letzten {1} Tagen haben {0} Personen eine Seite geöffnet oder sich angemeldet, {2} davon zum ersten Mal; {3} haben sich angemeldet, {4}-mal. {5} Seiten wurden gezeigt, {6} davon ohne das Cookie: die erste Seite eines Browsers oder ein Client, der keine Cookies behält, etwa ein Robot.</entry>
 	<entry key="visitsKept">Gezählt seit {0} und 13 Monate lang aufbewahrt, ohne die Browser, die sich als Administrator angemeldet haben.</entry>

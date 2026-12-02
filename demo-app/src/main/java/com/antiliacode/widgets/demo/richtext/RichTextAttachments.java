@@ -166,7 +166,9 @@ public final class RichTextAttachments implements IRichTextAttachmentStore
 	public RichTextServedFile open(String name) throws IOException
 	{
 		Matcher matcher = name == null ? null : NAME.matcher(name);
-		if (matcher == null || !matcher.matches())
+		// only those of the user: the demos are open to everybody, and no place to host files
+		if (matcher == null || !matcher.matches() ||
+			!name.startsWith(RichTextImages.markOf(user())))
 		{
 			return null;
 		}
@@ -230,8 +232,7 @@ public final class RichTextAttachments implements IRichTextAttachmentStore
 	}
 
 	/**
-	 * @return who attaches a file: the administrator, else the session, as everybody else shares one
-	 *         account
+	 * @return who attaches a file: the administrator, else the session
 	 */
 	private static String user()
 	{

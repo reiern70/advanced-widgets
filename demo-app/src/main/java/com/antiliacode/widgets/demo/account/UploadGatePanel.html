@@ -1,0 +1,22 @@
+<!--
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<wicket:panel xmlns:wicket="http://wicket.apache.org">
+	<form wicket:id="form" class="upload-gate" data-upload-gate="" novalidate="novalidate">
+		<p class="upload-gate__lead"><wicket:message key="uploadGate.lead"/></p>
+		<p class="upload-gate__refused" role="alert" hidden="hidden"><wicket:message key="uploadGate.refused"/></p>
+		<div wicket:id="errors" class="register__errors" role="alert"></div>
+		<div wicket:id="captcha" class="register__captcha"></div>
+		<p class="register__actions"><button type="submit" wicket:id="submit" class="register__submit"><wicket:message key="uploadGate.submit"/></button></p>
+	</form>
+</wicket:panel>

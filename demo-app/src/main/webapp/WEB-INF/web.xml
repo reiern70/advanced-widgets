@@ -31,8 +31,8 @@
 
 	<!--
 		Deployment, as production runs, unless the system property says otherwise: jetty:run and
-		Start pass -Dwicket.configuration=development. In development the demos are open to
-		everybody and the error pages show stack traces.
+		Start pass -Dwicket.configuration=development. In development the demos take files
+		from everybody and the error pages show stack traces.
 	-->
 	<context-param>
 		<param-name>configuration</param-name>

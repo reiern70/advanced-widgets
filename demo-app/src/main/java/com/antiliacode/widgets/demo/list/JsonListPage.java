@@ -345,7 +345,7 @@ public class JsonListPage extends DemoPage
 				}
 				else
 				{
-					DatabaseLocator.getLargeDatabase().delete(current);
+					DatabaseLocator.getOwnDatabase().delete(current);
 					info(message("deleted", current.getFirstName(), current.getLastName()));
 					if (Objects.equals(selected, current))
 					{

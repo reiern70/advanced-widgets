@@ -17,7 +17,6 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.form.PasswordTextField;
 import org.apache.wicket.markup.html.form.RequiredTextField;
 import org.apache.wicket.markup.html.form.StatelessForm;
@@ -35,14 +34,12 @@ import com.antiliacode.widgets.demo.stats.VisitorCookie;
 import com.antiliacode.widgets.demo.stats.Visits;
 
 /**
- * Signs a visitor in, as {@value Accounts#USER}, whose password the page shows, or as the
- * administrator. Stateless: a visitor who does not sign in gets no session. Every attempt asks the
- * {@link Captcha}. After {@value SignInAttempts#MAXIMUM_FAILURES} failures, of the captcha or of
- * the password, the address is blocked for {@link SignInAttempts#BLOCKED} and told how long is
- * left (see {@link SignInAttempts}). At most {@value SignedInUsers#MAXIMUM} sessions are signed in
- * as {@value Accounts#USER} at once, and the page says how many are now; the administrator always
- * signs in (see {@link SignedInUsers}). Then it goes on to the demo the visitor wanted to see, the
- * page parameter {@value #TO}, or to the {@link HomePage}.
+ * Signs the administrator in; the demos need no signing in. Stateless: a visitor who does not sign
+ * in gets no session. Every attempt asks the {@link Captcha}. After
+ * {@value SignInAttempts#MAXIMUM_FAILURES} failures, of the captcha or of the password, the address
+ * is blocked for {@link SignInAttempts#BLOCKED} and told how long is left (see
+ * {@link SignInAttempts}). Then it goes on to the page the visitor wanted to see, the page parameter
+ * {@value #TO}, or to the {@link HomePage}.
  * <p>
  * It says what the site counts of its visitors, see {@link com.antiliacode.widgets.demo.stats.Visits}.
  */
@@ -104,16 +101,7 @@ public class SignInPage extends BasePage
 					return;
 				}
 				attempts.succeeded(address);
-				String account = role.get() == Role.ADMIN ? Accounts.ADMIN : Accounts.USER;
-				if (!DemoSession.get().signIn(account, role.get()))
-				{
-					Duration untilRoom = SignedInUsers.get().untilRoom();
-					error(new StringResourceModel("full", SignInPage.this)
-						.setParameters(SignedInUsers.MAXIMUM,
-							Math.max(1, (untilRoom.toSeconds() + 59) / 60))
-						.getString());
-					return;
-				}
+				DemoSession.get().signIn(Accounts.ADMIN, role.get());
 				Visits.get().signedIn(VisitorCookie.read(), role.get());
 				goOn();
 			}
@@ -130,23 +118,6 @@ public class SignInPage extends BasePage
 		form.add(new PasswordTextField("password", password).setLabel(new ResourceModel("password"))
 			.add(new ShowPasswordBehavior()));
 		form.add(captcha);
-
-		add(new Label("user", Accounts.USER));
-		add(new Label("userPassword", Accounts.USER_PASSWORD));
-		add(new Label("inUse", () -> new StringResourceModel("inUse", this)
-			.setParameters(SignedInUsers.get().count(), SignedInUsers.MAXIMUM).getString()));
-	}
-
-	@Override
-	protected void onInitialize()
-	{
-		super.onInitialize();
-		if (!getSession().isTemporary() && DemoSession.get().tellPlaceLost())
-		{
-			error(new StringResourceModel("placeLost", this)
-				.setParameters(SignedInUsers.PLACE_TIME.toMinutes(), SignedInUsers.MAXIMUM)
-				.getString());
-		}
 	}
 
 	/**

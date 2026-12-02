@@ -21,24 +21,10 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
- * Two accounts, in memory: {@value Accounts#USER}, whose password is in the source, and the
- * administrator, whose password the server is given; see {@link Accounts}.
+ * One account, in memory: the administrator's, whose password the server is given.
  */
 class AccountsTest
 {
-	@Test
-	void everybodySignsInAsUserWithThePasswordOfTheSource()
-	{
-		Accounts accounts = new Accounts("admin-secret");
-
-		assertEquals(Optional.of(Role.USER),
-			accounts.authenticate("user", "$Amigo_Mellon_Friend_4_3_2_1"));
-		assertEquals(Optional.of(Role.USER),
-			accounts.authenticate(" User ", Accounts.USER_PASSWORD));
-		assertTrue(accounts.authenticate("user", "$amigo_mellon_friend_4321").isEmpty());
-		assertTrue(accounts.authenticate("user", "admin-secret").isEmpty());
-	}
-
 	@Test
 	void theAdministratorSignsInWithThePasswordOfTheServer()
 	{
@@ -46,7 +32,7 @@ class AccountsTest
 
 		assertEquals(Optional.of(Role.ADMIN), accounts.authenticate("admin", "admin-secret"));
 		assertEquals(Optional.of(Role.ADMIN), accounts.authenticate("ADMIN", "admin-secret"));
-		assertTrue(accounts.authenticate("admin", Accounts.USER_PASSWORD).isEmpty());
+		assertTrue(accounts.authenticate("admin", "another").isEmpty());
 		assertEquals(Optional.of(Role.ADMIN), accounts.find("admin"));
 	}
 
@@ -60,7 +46,6 @@ class AccountsTest
 			assertTrue(accounts.authenticate("admin", "").isEmpty());
 			assertTrue(accounts.authenticate("admin", "anything").isEmpty());
 			assertTrue(accounts.find("admin").isEmpty());
-			assertEquals(Optional.of(Role.USER), accounts.find("user"));
 		}
 	}
 
@@ -69,13 +54,12 @@ class AccountsTest
 	{
 		Accounts accounts = new Accounts("admin-secret");
 
-		for (String name : new String[] { "semedy", "wicket", "client", "", null })
+		for (String name : new String[] { "user", "semedy", "wicket", "client", "", null })
 		{
-			assertTrue(accounts.authenticate(name, Accounts.USER_PASSWORD).isEmpty(), name);
 			assertTrue(accounts.authenticate(name, "admin-secret").isEmpty(), name);
 			assertTrue(accounts.find(name).isEmpty(), name);
 		}
-		assertTrue(accounts.authenticate("user", null).isEmpty());
+		assertTrue(accounts.authenticate("admin", null).isEmpty());
 	}
 
 	@Test

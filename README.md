@@ -127,21 +127,22 @@ as production does. Locally:
 
 - every session is signed in as `admin`, the account the password above creates; to sign in
   yourself instead, add `-Dantilia-widgets.sign-in-as=`;
-- there are two accounts, in memory: `user`, shared by everybody, whose password is in the source
-  and shown on the sign-in page, and `admin`, whose password comes from the system property
+- there is one account, in memory: `admin`, whose password comes from the system property
   `antilia-widgets.admin.password` or the environment variable `ANTILIA_WIDGETS_ADMIN_PASSWORD`;
-  without one there is no administrator. There is no database: the demo counts its visits in a
-  text file a day, by a cookie holding a random number, in `antilia-widgets-stats` of the
-  temporary folder or in `antilia-widgets.stats-folder` (`ANTILIA_WIDGETS_STATS_FOLDER`); `/admin`
-  shows them, and `/api/stats` gives them as JSON (see `StatsResource`).
+  without one there is no administrator. The demos need no account. There is no database: the demo
+  counts its visits in a text file a day, by a cookie holding a random number, in
+  `antilia-widgets-stats` of the temporary folder or in `antilia-widgets.stats-folder`
+  (`ANTILIA_WIDGETS_STATS_FOLDER`); `/admin` shows them, and `/api/stats` gives them as JSON (see
+  `StatsResource`).
 
 `-Djetty.port=<port>` and `-Djetty.https.port=<port>` change the ports, and `-Dwicket.demo=true`
 shows the branch and the commit in the footer.
 
-`jetty:run` runs in development mode, where the demos are open to everybody. The WAR runs in
+`jetty:run` runs in development mode, where the demos take files from everybody. The WAR runs in
 deployment mode, as its `web.xml` says, and so does `jetty:run -Dwicket.configuration=deployment`:
-there `antilia-widgets.sign-in-as` and `antilia-widgets.open-demos` are ignored, with a warning in
-the log.
+there a session sends files after typing the letters of an image once, and
+`antilia-widgets.sign-in-as` and `antilia-widgets.open-uploads` are ignored, with a warning in the
+log.
 
 ## Using the components in a Wicket application
 

@@ -157,7 +157,7 @@ class DynamicDataTablePageTest
 	@Test
 	void anAddedUserIsSavedAndSelected()
 	{
-		UsersDatabase database = DatabaseLocator.getLargeDatabase();
+		UsersDatabase database = DatabaseLocator.getOwnDatabase();
 		int count = database.getCount();
 		Component add = ((MarkupContainer)table.get("topNavigation")).visitChildren(Component.class,
 			(child, visit) -> {
@@ -290,7 +290,7 @@ class DynamicDataTablePageTest
 	@Test
 	void deletingAsksInTheDialogFirst()
 	{
-		UsersDatabase database = DatabaseLocator.getLargeDatabase();
+		UsersDatabase database = DatabaseLocator.getOwnDatabase();
 		User added = new User("Zelda", "Zuse");
 		database.save(added);
 		try
@@ -320,7 +320,7 @@ class DynamicDataTablePageTest
 	@Test
 	void aUserDeletedWhileTheDialogAskedIsReported()
 	{
-		UsersDatabase database = DatabaseLocator.getLargeDatabase();
+		UsersDatabase database = DatabaseLocator.getOwnDatabase();
 		User added = new User("Zelda", "Zuse");
 		database.save(added);
 		executeAction("delete", String.valueOf(added.getId()));

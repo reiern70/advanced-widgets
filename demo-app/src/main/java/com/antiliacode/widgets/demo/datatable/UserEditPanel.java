@@ -123,7 +123,7 @@ public abstract class UserEditPanel extends Panel
 			@Override
 			protected void onSubmit(AjaxRequestTarget target)
 			{
-				UsersDatabase database = DatabaseLocator.getLargeDatabase();
+				UsersDatabase database = DatabaseLocator.getOwnDatabase();
 				User user = userId == 0 ? new User() : database.get(userId);
 				if (user == null)
 				{

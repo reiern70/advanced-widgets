@@ -15,6 +15,7 @@ package com.antiliacode.widgets.demo.list;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -123,7 +124,9 @@ class JsonListPageTest
 		form.setValue("city", "Springfield");
 		tester.executeAjaxEvent(FORM + ":save", "click");
 
-		assertEquals("Springfield", user.getCity());
+		// in the visitor's own copy of the users, the others' stay
+		assertEquals("Springfield", DatabaseLocator.getLargeDatabase().get(user.getId()).getCity());
+		assertNotEquals("Springfield", user.getCity());
 		String response = tester.getLastResponseAsString();
 		assertTrue(response.contains(".renderItem(\"" + user.getId() + "\""), response);
 		assertFalse(response.contains(".update({"), "the other cards are left alone");
@@ -133,7 +136,7 @@ class JsonListPageTest
 	@Test
 	void deletingAsksFirstThenRefreshesTheList()
 	{
-		UsersDatabase database = DatabaseLocator.getLargeDatabase();
+		UsersDatabase database = DatabaseLocator.getOwnDatabase();
 		User added = new User("Zelda", "Zuse");
 		database.save(added);
 		try

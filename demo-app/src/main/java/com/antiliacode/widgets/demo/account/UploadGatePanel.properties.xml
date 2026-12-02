@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<!--
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<properties>
+	<entry key="uploadGate.lead">Anybody may try this demo. Before it takes files, we ask once whether there is a person.</entry>
+	<entry key="uploadGate.refused">The file was not sent: type the letters of the image first.</entry>
+	<entry key="uploadGate.submit">Allow uploads</entry>
+	<entry key="uploadGate.wait">Too many failed attempts: please try again in {0,choice,1#a minute|1&lt;{0} minutes}.</entry>
+</properties>

@@ -674,4 +674,10 @@ public class CKEditorPage extends DemoPage
 	{
 		this.unsafe = unsafe;
 	}
+
+	@Override
+	protected boolean isTakingFiles()
+	{
+		return true;
+	}
 }

@@ -62,12 +62,11 @@ class LiveStatusBrowserTest extends JettyTestCase
 			driver.manage().getCookies().toString());
 		assertTrue(driver.findElements(By.cssSelector(".ws-status")).isEmpty());
 
-		// nor does the sign-in page make one, which says how many sessions are in use
+		// nor does the sign-in page make one
 		driver.get("http://localhost:" + localPort + "/sign-in");
 		wait.until(d -> !d.findElements(By.cssSelector(".register__captcha-image img")).isEmpty());
 		Thread.sleep(1000);
 		assertNull(driver.manage().getCookieNamed("JSESSIONID"),
 			driver.manage().getCookies().toString());
-		assertTrue(driver.getPageSource().contains("of 10 sessions in use"));
 	}
 }

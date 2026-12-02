@@ -13,11 +13,19 @@
  */
 package com.antiliacode.widgets.demo.datatable;
 
+import org.apache.wicket.MetaDataKey;
+import org.apache.wicket.Session;
+
 /**
  * Holds the users of the demos, shared by all sessions.
  */
 public final class DatabaseLocator
 {
+	private static final MetaDataKey<UsersDatabase> OWN = new MetaDataKey<>()
+	{
+		private static final long serialVersionUID = 1L;
+	};
+
 	private static final UsersDatabase LARGE = new UsersDatabase(1000);
 
 	private DatabaseLocator()
@@ -25,10 +33,31 @@ public final class DatabaseLocator
 	}
 
 	/**
-	 * @return the database of a thousand users
+	 * @return the database of a thousand users, to read: the session's own once it changed any
 	 */
 	public static UsersDatabase getLargeDatabase()
 	{
-		return LARGE;
+		UsersDatabase own = Session.exists() ? Session.get().getMetaData(OWN) : null;
+		return own != null ? own : LARGE;
+	}
+
+	/**
+	 * @return the database of a thousand users, to change: the session's own, a copy made the first
+	 *         time. The demos are open to everybody, and what a visitor types is shown to no other.
+	 */
+	public static UsersDatabase getOwnDatabase()
+	{
+		Session session = Session.get();
+		synchronized (session)
+		{
+			UsersDatabase own = session.getMetaData(OWN);
+			if (own == null)
+			{
+				own = new UsersDatabase(LARGE);
+				session.bind();
+				session.setMetaData(OWN, own);
+			}
+			return own;
+		}
 	}
 }

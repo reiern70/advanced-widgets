@@ -39,10 +39,10 @@ if printf '%s\n' "$JAVA_OPTIONS_LINE" | grep -Eo -- '-Dwicket\.configuration=[^[
 	fail "JAVA_OPTIONS in .env must set no other -Dwicket.configuration than deployment"
 fi
 
-# the switches of a developer's machine: everybody signed in as an account, or the demos open to
-# everybody
-if settings | grep -Eq -- '-Dantilia-widgets\.(sign-in-as|open-demos)([=[:space:]"'\'']|$)'; then
-	fail ".env must not set -Dantilia-widgets.sign-in-as or -Dantilia-widgets.open-demos"
+# the switches of a developer's machine: everybody signed in as an account, or the demos taking
+# files from everybody
+if settings | grep -Eq -- '-Dantilia-widgets\.(sign-in-as|open-uploads)([=[:space:]"'\'']|$)'; then
+	fail ".env must not set -Dantilia-widgets.sign-in-as or -Dantilia-widgets.open-uploads"
 fi
 
 # the token of the visits as JSON, /api/stats: made once, 64 hexadecimal digits, never printed;

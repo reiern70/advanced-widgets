@@ -13,11 +13,10 @@
  */
 package com.antiliacode.widgets.demo;
 
-import com.antiliacode.widgets.demo.account.Accounts;
 
 /**
- * The accounts of the tests: {@value Accounts#USER} with the password of the source, and the
- * administrator with the password the build gives it (see the surefire configuration of the pom).
+ * The administrator of the tests, with the password of the system property
+ * {@code antilia-widgets.admin.password} that Surefire sets.
  */
 public final class TestAccounts
 {

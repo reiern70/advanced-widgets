@@ -20,11 +20,11 @@ import org.apache.wicket.util.string.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.antiliacode.widgets.demo.account.DemosAuthorization;
+import com.antiliacode.widgets.demo.account.UploadGate;
 
 /**
  * The system properties that spare a development machine signing in:
- * {@value WicketApplication#SIGN_IN_AS_PROPERTY} and {@value DemosAuthorization#OPEN_PARAMETER}.
+ * {@value WicketApplication#SIGN_IN_AS_PROPERTY} and {@value UploadGate#OPEN_PARAMETER}.
  * On a server they would let anybody in, so they count in development only: in deployment they
  * are ignored, and the application warns of each one set when it starts.
  */
@@ -34,7 +34,7 @@ public final class DevelopmentSwitches
 
 	/** The system properties counting in development only. */
 	static final List<String> PROPERTIES = List.of(WicketApplication.SIGN_IN_AS_PROPERTY,
-		DemosAuthorization.OPEN_PARAMETER);
+		UploadGate.OPEN_PARAMETER);
 
 	private DevelopmentSwitches()
 	{

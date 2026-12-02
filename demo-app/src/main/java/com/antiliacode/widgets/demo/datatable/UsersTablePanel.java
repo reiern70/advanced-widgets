@@ -543,7 +543,7 @@ public abstract class UsersTablePanel extends Panel
 		{
 			host.select(null, target);
 		}
-		DatabaseLocator.getLargeDatabase().delete(user);
+		DatabaseLocator.getOwnDatabase().delete(user);
 		info(message("deleted", user.getFirstName(), user.getLastName()));
 		table.refresh(target);
 	}

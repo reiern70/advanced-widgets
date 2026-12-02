@@ -31,21 +31,20 @@ import org.apache.wicket.protocol.ws.WebSocketSettings;
 import org.apache.wicket.request.Request;
 import org.apache.wicket.request.Response;
 import org.apache.wicket.request.component.IRequestablePage;
-import org.apache.wicket.request.cycle.IRequestCycleListener;
-import org.apache.wicket.request.cycle.RequestCycle;
 import org.apache.wicket.request.resource.ResourceReference;
 import org.apache.wicket.settings.JavaScriptLibrarySettings;
 import org.apache.wicket.settings.StoreSettings;
+import org.apache.wicket.util.lang.Bytes;
 import org.apache.wicket.util.string.Strings;
 
 import com.antiliacode.widgets.ckeditor.CKEditorLibrary;
 import com.antiliacode.widgets.richtext.RichTextFiles;
 import com.antiliacode.widgets.demo.account.Accounts;
 import com.antiliacode.widgets.demo.account.CaptchaImage;
-import com.antiliacode.widgets.demo.account.DemosAuthorization;
+import com.antiliacode.widgets.demo.account.AdminAuthorization;
 import com.antiliacode.widgets.demo.account.SignInAttempts;
 import com.antiliacode.widgets.demo.account.SignInPage;
-import com.antiliacode.widgets.demo.account.SignedInUsers;
+import com.antiliacode.widgets.demo.account.UploadGate;
 import com.antiliacode.widgets.demo.admin.AdminPage;
 import com.antiliacode.widgets.demo.autocomplete.AutocompletePage;
 import com.antiliacode.widgets.demo.button.ButtonsPage;
@@ -121,8 +120,8 @@ public class WicketApplication extends WebApplication
 	public static final String PAGE_STORE_ENVIRONMENT_VARIABLE = "ANTILIA_WIDGETS_PAGE_STORE";
 
 	/**
-	 * How long a session lasts without a request, as {@code web.xml} sets it: then the visitor is
-	 * signed out.
+	 * How long a session lasts without a request, as {@code web.xml} sets it; one no
+	 * script answered from ends sooner, see {@link VisitorSessions}.
 	 */
 	public static final Duration SESSION_TIMEOUT = Duration.ofMinutes(5);
 
@@ -137,7 +136,7 @@ public class WicketApplication extends WebApplication
 
 	private final SignInAttempts signInAttempts = new SignInAttempts();
 
-	private final SignedInUsers signedInUsers = new SignedInUsers();
+	private final VisitorSessions visitorSessions = new VisitorSessions();
 
 	private Visits visits;
 
@@ -171,8 +170,7 @@ public class WicketApplication extends WebApplication
 		super.init();
 		DevelopmentSwitches.warnOfIgnored(this);
 
-		// two accounts, in memory: user, shared by everybody, and the administrator, whose password
-		// the server is given
+		// one account, in memory: the administrator's, whose password the server is given
 		accounts = newAccounts();
 
 		// the visits, counted for the administrator in a file a day: a cookie with a random number
@@ -192,35 +190,9 @@ public class WicketApplication extends WebApplication
 		// the fields that failed their validation say so, to assistive technologies and the eye
 		getComponentInitializationListeners().add(InvalidFieldMarker::install);
 
-		// a session whose place another one took is signed out
-		getRequestCycleListeners().add(new IRequestCycleListener()
-		{
-			@Override
-			public void onBeginRequest(RequestCycle cycle)
-			{
-				if (Session.exists() && DemoSession.get().isSignedIn())
-				{
-					DemoSession.get().checkPlace();
-				}
-			}
-		});
-
 		// a parameter or a body that cannot be read is the client's mistake: 400, not 500
 		getRequestCycleListeners().add(new BadRequests());
 
-		getRequestCycleListeners().add(new IRequestCycleListener()
-		{
-			@Override
-			public void onEndRequest(RequestCycle cycle)
-			{
-				// a request keeps the user counted among those signed in
-				if (Session.exists() && DemoSession.get().isSignedIn() &&
-					DemoSession.get().getId() != null)
-				{
-					getSignedInUsers().seen(DemoSession.get().getId());
-				}
-			}
-		});
 		// the components of a page answer the site's own pages only: a page of another site
 		// neither signs out nor sends a form; a request telling nothing of where it comes from is
 		// no browser's, and goes through
@@ -232,21 +204,26 @@ public class WicketApplication extends WebApplication
 				// not logged: every client but a browser sends such requests
 			}
 		}.setUnknownOutcomeAction(CsrfAction.ALLOW));
-		// at most SignedInUsers.MAXIMUM users are signed in at once: the ended sessions are not
-		getSessionStore().registerUnboundListener(id -> getSignedInUsers().signedOut(id));
+		// the demos make a session each, for everybody: only so many, see VisitorSessions
+		getSessionStore().registerBindListener(visitorSessions);
+		getSessionStore().registerUnboundListener(visitorSessions::ended);
+		getRequestCycleListeners().add(visitorSessions);
+		mountResource(AliveResource.PATH, AliveResource.REFERENCE);
+		// files only from a session that showed there is a person
+		getRequestCycleListeners().add(new UploadGate());
 
 		// the status of the home page's websocket, which keeps the home page stateless
 		getSharedResources().add(LiveResource.NAME, new LiveResource());
 		// the websockets connect from the site's own pages only
 		WebSocketSettings.Holder.get(this).setConnectionFilter(new WebSocketOriginFilter());
 
-		// the demos are the private part: only visitors who signed in see them, and get the
-		// resources of the demos, such as the JSON of /api/...
-		DemosAuthorization authorization = new DemosAuthorization();
+		// the demos are for everybody, the administration for the administrator
+		AdminAuthorization authorization = new AdminAuthorization();
 		getSecuritySettings().setAuthorizationStrategy(authorization);
 		getSecuritySettings().setUnauthorizedComponentInstantiationListener(authorization);
-		getSecuritySettings().setUnauthorizedResourceRequestListener(authorization);
 
+		// less than Wicket's 10 MB for the pages of a session, as everybody gets one
+		getStoreSettings().setMaxSizePerSession(Bytes.megabytes(4));
 		// the pages of the sessions go to this folder on disk, the servlet container's temporary
 		// folder by default; they last as long as the server runs, as the sessions do
 		File pageStore = pageStoreFolder();
@@ -268,7 +245,7 @@ public class WicketApplication extends WebApplication
 		// the upload demo: the progress of uploads the browser cannot follow is asked of the
 		// server, and the files sent to a resource go to a folder only until the page told of them
 		getApplicationSettings().setUploadProgressUpdatesEnabled(true);
-		mountResource("uploads", FileUploadResourceReference.createNewInstance(
+		mountResource(UploadGate.UPLOADS_PATH, FileUploadResourceReference.createNewInstance(
 			new DemoUploadsFileManager(DemoUploadsFileManager.defaultFolder())));
 		// the resumable upload demo: files sent in chunks over tus, in a folder of their own only
 		// until the page took them, or 30 minutes after the browser last sent something
@@ -343,6 +320,9 @@ public class WicketApplication extends WebApplication
 		mountPage("sign-in", SignInPage.class);
 		mountPage("admin", AdminPage.class);
 		mountPage("not-found", NotFoundPage.class);
+		// what search engines ask for
+		mountResource(SearchEngines.ROBOTS_PATH, SearchEngines.ROBOTS);
+		mountResource(SearchEngines.SITEMAP_PATH, SearchEngines.SITEMAP);
 		// the image of the captcha of the sign-in page, drawn from the token in its URL
 		mountResource(CaptchaImage.PATH, CaptchaImage.REFERENCE);
 		mountResource(ChoicesResource.PATH, ChoicesResource.REFERENCE);
@@ -368,7 +348,7 @@ public class WicketApplication extends WebApplication
 	}
 
 	/**
-	 * @return the accounts that may open the demos
+	 * @return the account of the administrator
 	 */
 	public Accounts getAccounts()
 	{
@@ -376,11 +356,11 @@ public class WicketApplication extends WebApplication
 	}
 
 	/**
-	 * @return the users signed in now
+	 * @return the sessions of the visitors
 	 */
-	public SignedInUsers getSignedInUsers()
+	public VisitorSessions getVisitorSessions()
 	{
-		return signedInUsers;
+		return visitorSessions;
 	}
 
 	/**

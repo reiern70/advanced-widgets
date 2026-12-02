@@ -39,7 +39,6 @@ import org.apache.wicket.model.StringResourceModel;
 import org.apache.wicket.request.resource.CssResourceReference;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 
-import com.antiliacode.widgets.demo.account.SignInPage;
 import com.antiliacode.widgets.demo.admin.AdminPage;
 import com.antiliacode.widgets.dropdown.Dropdown;
 import com.antiliacode.widgets.dropdown.DropdownBehavior;
@@ -126,34 +125,14 @@ public abstract class BasePage extends WebPage
 		settings.add(newThemeChoice("theme"));
 		settings.add(newLookChoice("look"));
 		settings.add(newLanguageChoice("language"));
-		// the script of Wicket's Ajax is for the signed in only, not for the public pages
-		WebMarkupContainer ajaxEngine = new WebMarkupContainer("ajaxEngineSetting")
-		{
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			protected void onConfigure()
-			{
-				super.onConfigure();
-				setVisible(DemoSession.get().isSignedIn());
-			}
-		};
+		// the script of Wicket's Ajax is for the demos, not for the stateless pages
+		WebMarkupContainer ajaxEngine = new WebMarkupContainer("ajaxEngineSetting");
+		ajaxEngine.setVisible(this instanceof DemoPage);
 		settings.add(ajaxEngine.add(newAjaxEngineChoice("ajaxEngine")));
 		// a demo can be seen as on a slow network: the server slows down for the session
 		add(this instanceof DemoPage ? new ThrottleButton("throttle")
 			: new WebMarkupContainer("throttle").setVisible(false));
 
-		add(new BookmarkablePageLink<>("signIn", SignInPage.class)
-		{
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			protected void onConfigure()
-			{
-				super.onConfigure();
-				setVisible(!DemoSession.get().isSignedIn());
-			}
-		});
 		add(newSignOut("signOut"));
 		add(new BookmarkablePageLink<>("admin", AdminPage.class)
 		{
