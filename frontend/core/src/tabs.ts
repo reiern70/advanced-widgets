@@ -27,6 +27,13 @@
  * as data-modified on it or on an element in it says, see unsaved.ts; its tab shows a mark then,
  * which follows the user typing and the page changing data-modified.
  *
+ * A tab marked data-confirm-close asks before it closes, changes or not, with the question the
+ * attribute holds ({0} its title), in the same dialog. A closable tab marked data-close-on-request
+ * is not closed by the tabs: its close button, Delete and the middle click call onCloseRequest of
+ * the options with whether its panel has changes not saved, without the dialog asking about them,
+ * and the page closes the tab, or keeps it, asking in a dialog of its own for example. Wicket asks
+ * the server so.
+ *
  * Besides its title, a tab may have actions of the page's own, buttons that come before the one
  * closing it: one telling about what the panel holds, for example. A click on them does not select
  * the tab. The actions and the close button of the selected tab take the focus with Tab, after it.
@@ -127,6 +134,12 @@ export interface TabsOptions {
 	/** Called with the name of the tab the user closed, once it is closed. */
 	onClose?: (tab: string) => void;
 	/**
+	 * Called with the name of a closable tab marked data-close-on-request that the user closes,
+	 * and whether its panel has changes not saved, instead of closing it: the page closes it,
+	 * close(), or keeps it. A tab marked data-confirm-close calls it once the user confirmed.
+	 */
+	onCloseRequest?: (tab: string, modified: boolean) => void;
+	/**
 	 * Called with the name of a tab selected whose panel is marked data-load, once, while the
 	 * panel is busy: the page renders the panel, without data-load. A tab created when it is first
 	 * selected, for example.
@@ -181,6 +194,18 @@ const NAME_ATTRIBUTE = 'data-tab';
 
 /** The attribute marking a panel that is not there yet, which the page renders on onLoad. */
 export const TABS_LOAD_ATTRIBUTE = 'data-load';
+
+/**
+ * The attribute of a tab holding the question asked before it closes, changes or not; {0} is its
+ * title.
+ */
+export const TABS_CONFIRM_CLOSE_ATTRIBUTE = 'data-confirm-close';
+
+/**
+ * The attribute marking a closable tab the page closes, or keeps, on onCloseRequest, instead of the
+ * tabs.
+ */
+export const TABS_CLOSE_ON_REQUEST_ATTRIBUTE = 'data-close-on-request';
 
 /** The path of the icon of the close button, in a 24 by 24 box. */
 const CLOSE_ICON = 'M6 6l12 12 M18 6L6 18';
@@ -454,6 +479,21 @@ export class Tabs {
 
 	private isClosable(tab: Tab): boolean {
 		return tab.element.getAttribute('data-closable') === 'true';
+	}
+
+	/**
+	 * @returns whether the page closes the tab, on onCloseRequest, instead of the tabs
+	 */
+	private closesOnRequest(tab: Tab): boolean {
+		return tab.element.getAttribute(TABS_CLOSE_ON_REQUEST_ATTRIBUTE) === 'true' &&
+			!!this.options.onCloseRequest;
+	}
+
+	/**
+	 * @returns the question asked before the tab closes, changes or not; null for none
+	 */
+	private confirmCloseOf(tab: Tab | undefined): string | null {
+		return tab?.element.getAttribute(TABS_CONFIRM_CLOSE_ATTRIBUTE) || null;
 	}
 
 	private render(): void {
@@ -860,10 +900,12 @@ export class Tabs {
 	/**
 	 * Closes a tab as its close button does: one with changes not saved asks first, in the dialog
 	 * of the tabs or as confirmClose of the options does, and closing it puts the fields of its
-	 * panel back as they were rendered.
+	 * panel back as they were rendered. One marked data-confirm-close asks so, changes or not. One
+	 * marked data-close-on-request calls onCloseRequest instead, once the user confirmed if it
+	 * asks, without asking about changes, and is left open for the page to close.
 	 *
 	 * @param name the name of the tab
-	 * @returns whether the tab closed
+	 * @returns whether the tab closed: false for one the page closes on onCloseRequest
 	 */
 	async requestClose(name: string): Promise<boolean> {
 		const tab = this.tab(name);
@@ -871,13 +913,21 @@ export class Tabs {
 			return false;
 		}
 		const fields = tab.panel ? modifiedFields(tab.panel) : null;
-		if (fields !== null) {
+		const onRequest = this.closesOnRequest(tab);
+		if (this.confirmCloseOf(tab) !== null || (fields !== null && !onRequest)) {
 			const title = this.titleOf(tab);
 			const confirmed = this.options.confirmClose ?
-				await this.options.confirmClose(name, title) : await this.askToClose(title);
+				await this.options.confirmClose(name, title) : await this.askToClose(title, name);
 			if (!confirmed || this.tab(name) !== tab || this.isClosed(name)) {
 				return false;
 			}
+		}
+		if (onRequest) {
+			// the page decides, the changes are there until it does
+			this.options.onCloseRequest?.(name, fields !== null);
+			return false;
+		}
+		if (fields !== null) {
 			fields.forEach((field) => resetField(field));
 			// for the page to drop the changes it keeps itself
 			tab.panel?.dispatchEvent(new CustomEvent(TABS_DISCARD_EVENT, { bubbles: true,
@@ -889,16 +939,22 @@ export class Tabs {
 
 	/**
 	 * Asks whether to close a tab and lose its changes, in the dialog of the tabs, of the markup
-	 * of modal.ts; what requestClose() does unless confirmClose of the options asks.
+	 * of modal.ts; what requestClose() does unless confirmClose of the options asks. For a tab
+	 * marked data-confirm-close it asks its question, offering to close it, or to lose its changes
+	 * when it has some.
 	 *
 	 * @param title the title of the tab
+	 * @param name the name of the tab, for its own question
 	 * @returns whether to close it
 	 */
-	askToClose(title: string): Promise<boolean> {
+	askToClose(title: string, name?: string): Promise<boolean> {
 		this.question?.cancel();
 		const texts = this.texts();
+		const own = this.confirmCloseOf(this.tab(name));
+		const discard = own === null || (name !== undefined && this.isModified(name)) ?
+			texts.discard : texts.close;
 		const question = askToDiscard({ title: format(texts.closeModifiedTitle, title),
-			text: format(texts.closeModified, title), discard: texts.discard, keep: texts.keep },
+			text: format(own ?? texts.closeModified, title), discard, keep: texts.keep },
 		this.css('tabs-confirm'), this.element.id + '-confirm', this.look());
 		this.question = question;
 		return question.answer.finally(() => {

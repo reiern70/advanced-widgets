@@ -26,6 +26,10 @@
 		</div>
 		<div wicket:id="documents" class="tabs-demo__documents"></div>
 		<p wicket:id="status" class="tabs-demo__status" role="status">[status]</p>
+		<h4 class="tabs-demo__group"><wicket:message key="closingTitle"/></h4>
+		<div wicket:id="drafts" class="tabs-demo__drafts"></div>
+		<p wicket:id="closing" class="tabs-demo__closing" role="status">[closing]</p>
+		<div wicket:id="closingDialog"></div>
 	</section>
 </wicket:fragment>
 
@@ -68,6 +72,16 @@
 			<figure wicket:id="sideDesigns" class="tabs-demo__example"><figcaption wicket:id="name">[design]</figcaption><div wicket:id="tabs"></div></figure>
 		</div>
 	</section>
+</wicket:fragment>
+
+<wicket:fragment wicket:id="letterPanel">
+<form wicket:id="form" class="tabs-demo__document">
+	<textarea wicket:id="text" class="tabs-demo__editor" rows="4"></textarea>
+</form>
+</wicket:fragment>
+
+<wicket:fragment wicket:id="exportPanel">
+<p class="tabs-demo__text"><span wicket:id="state" class="tabs-demo__export">[state]</span> <a wicket:id="toggle" href="#" class="tabs-demo__toggle">[toggle]</a></p>
 </wicket:fragment>
 
 <wicket:fragment wicket:id="welcomePanel"><p class="tabs-demo__text"><wicket:message key="welcomeText"/></p></wicket:fragment>

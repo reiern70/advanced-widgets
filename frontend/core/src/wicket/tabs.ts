@@ -14,9 +14,10 @@
 
 /*
  * antilia-tabs.js: registers Wicket.Tabs for the Tabs of ui-components, which calls
- * Wicket.Tabs.attach(id, options, onSelect, onClose, onLoad); onSelect and onClose, when the
- * server is told, send it via Ajax the tab the user selected or closed, and onLoad a tab selected
- * whose panel the server creates now, which tells the server the tab selected too.
+ * Wicket.Tabs.attach(id, options, onSelect, onClose, onLoad, onCloseRequest); onSelect and onClose,
+ * when the server is told, send it via Ajax the tab the user selected or closed, onLoad a tab
+ * selected whose panel the server creates now, which tells the server the tab selected too, and
+ * onCloseRequest a tab the server closes or keeps, with whether its panel has changes.
  */
 
 import { Tabs, type TabsOptions } from '../tabs.js';
@@ -33,11 +34,14 @@ const WicketTabs = {
 	 * @param onClose the Ajax callback of the server given the name of the tab the user closed
 	 * @param onLoad the Ajax callback of the server given the name of a tab selected whose panel it
 	 *        renders now
+	 * @param onCloseRequest the Ajax callback of the server given the name of a tab marked
+	 *        data-close-on-request the user closes, and whether its panel has changes not saved
 	 * @returns the tabs, null when there is no such element
 	 */
 	attach(id: string, options: TabsOptions = {}, onSelect?: ((tab: string) => void) | null,
 		onClose?: ((tab: string) => void) | null,
-		onLoad?: ((tab: string) => void) | null): Tabs | null {
+		onLoad?: ((tab: string) => void) | null,
+		onCloseRequest?: ((tab: string, modified: boolean) => void) | null): Tabs | null {
 		const select = onSelect ?? options.onSelect;
 		const tabs: Tabs | null = Tabs.attach(id, {
 			...options,
@@ -48,7 +52,8 @@ const WicketTabs = {
 				}
 			}),
 			onClose: onClose ?? options.onClose,
-			onLoad: onLoad ?? options.onLoad
+			onLoad: onLoad ?? options.onLoad,
+			onCloseRequest: onCloseRequest ?? options.onCloseRequest
 		});
 		return tabs;
 	},

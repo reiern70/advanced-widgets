@@ -487,7 +487,12 @@ the selected tab takes the focus with Tab, then its actions and its close button
 focus, and so does the middle button. Closing a tab whose panel has changes not saved asks first, in
 the dialog of the desktop's markup (`unsaved.ts`, which the desktop uses too, so `modal.css` and
 `button.css` are needed), or as `confirmClose` does; closing it anyway puts its fields back as they
-were rendered and fires `antilia-tabs:discard` on the panel. A panel has changes as the desktop's
+were rendered and fires `antilia-tabs:discard` on the panel. A tab marked `data-confirm-close` asks
+its own question first (`{0}` its title), changes or not, in the same dialog; a closable tab marked
+`data-close-on-request="true"` is not closed by the tabs: its close button, Delete and the middle
+button call `onCloseRequest(tab, modified)`, without asking about changes, and the page closes it
+(`close()`) or keeps it, asking in a dialog of its own for example; React's `Tab` and Svelte's tab
+items take `confirmClose` and `closeOnRequest`. A panel has changes as the desktop's
 windows do, by its fields or by `data-modified`, and its tab shows a dot meanwhile, which follows the
 user typing and the page changing `data-modified` (`setModified()`). A tab may have actions of the
 page's own, buttons in an element of the class `antilia-tab-actions` after its title, before the
@@ -505,7 +510,11 @@ a `TabsHandle`; Svelte's `Tabs` takes the list `tabs` and the snippets `panel`, 
 rendered but those of `LazyTab`s, created when their tab is first selected and kept, or, with
 `setCaching(false)`, dropped when another tab is selected, as Wicket's `AjaxTabbedPanel` does; the name of the tab selected is the model, and with `setSendToServer(true)` the browser
 sends each tab the user selects. The browser always tells the server the tabs the user closes,
-which `Tabs` takes away, calling `onClosed`; `addTab(tab, target)` and `removeTab(tab, target)`
+which `Tabs` takes away, calling `onClosed`. A `Tab` asks its own question before it closes with
+`setConfirmClose(question)`, and with `setCloseOnServer(true)` the server decides whether it closes:
+`onClosing(target, tab, modified)` closes it by returning `true`, or keeps it, for the page to ask in
+a dialog of its own or to refuse while the panel is busy, and to close it later with
+`closeTab(tab, target)`. `addTab(tab, target)` and `removeTab(tab, target)`
 change the tabs via Ajax without rendering the other panels, `addTab(tab, index, target)` puts a tab
 at a place among the others, `updateTab(tab, target)` renders the icon, the title and the actions
 of a tab again, a count in its title for example, keeping its selection, the focus, its close button

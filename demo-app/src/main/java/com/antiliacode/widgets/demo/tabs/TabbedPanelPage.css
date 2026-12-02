@@ -60,7 +60,8 @@
 	line-height: 1.5;
 }
 
-.tabs-demo__status {
+.tabs-demo__status,
+.tabs-demo__closing {
 	margin: 12px 0 0;
 	color: var(--muted);
 	font-size: 14px;
@@ -90,7 +91,8 @@
 	line-height: 1.5;
 }
 
-.tabs-demo__reports .antilia-tabs-panel {
+.tabs-demo__reports .antilia-tabs-panel,
+.tabs-demo__drafts .antilia-tabs-panel {
 	min-height: 96px;
 	line-height: 1.5;
 }

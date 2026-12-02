@@ -11,6 +11,24 @@ change when it moves to that release candidate from the one before: what was ren
 gone and what the browser now sends under other names, which fails at run time rather than at
 compile time. The pages of the demo and its deployment are left out.
 
+## 10.11.0-RC16 (not released yet)
+
+What 10.11.0-RC15 has, and:
+
+- The server decides whether a tab closes (#168): a `Tab` with `setCloseOnServer(true)` is not
+  closed by the browser. Its close button, Delete and the middle button call the server's
+  `TabbedPanel#onClosing(target, tab, modified)` via Ajax, telling whether the panel has changes
+  not saved, as the browser sees them, without asking about them first; returning `true`, as by
+  default, closes the tab and calls `onClosed`, and `false` keeps it, for the page to ask in a
+  dialog of its own, offering to save first for example, or to refuse while the panel is busy, and
+  to close it later with the new `closeTab(tab, target)`, which closes it as the user does.
+  `Tab#setConfirmClose(question)` has a tab ask a question of its own before it closes, changes or
+  not, in the dialog of the tabs, in the browser. Tabs that set neither close as before. In the
+  core, a tab marked `data-close-on-request="true"` calls `onCloseRequest(tab, modified)` instead
+  of closing, and one marked `data-confirm-close` asks its question; React's `Tab` and Svelte's tab
+  items take `closeOnRequest` and `confirmClose`, their `Tabs` `onCloseRequest` and
+  `oncloserequest`.
+
 ## 10.11.0-RC15 (2026-12-01)
 
 What 10.11.0-RC14 has, and:

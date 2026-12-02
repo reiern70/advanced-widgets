@@ -357,6 +357,94 @@ describe('Tabs', () => {
 		await expect(tabs.requestClose('nothing')).resolves.toBe(false);
 	});
 
+	it('asks the question of a tab marked data-confirm-close, changes or not', async () => {
+		const onClose = vi.fn();
+		const tabs = new Tabs(markup({ one: 'data-closable="true" data-confirm-close="Stop {0}?"',
+			two: 'data-closable="true" data-confirm-close=""' }), { onClose });
+
+		close('one').click();
+
+		expect(document.querySelector('.modal-dialog-title')?.textContent).toBe('Close Title one?');
+		expect(document.querySelector('.modal-dialog-body')?.textContent).toBe('Stop Title one?');
+		// nothing to lose: the button closes it
+		expect(document.querySelector('[data-confirm="discard"]')?.textContent).toBe('Close');
+		document.querySelector<HTMLButtonElement>('[data-confirm="keep"]')!.click();
+		await settle();
+		expect(tabs.isClosed('one')).toBe(false);
+
+		// the middle button asks too
+		field('one').value = 'typed';
+		tab('one').dispatchEvent(new MouseEvent('auxclick', { button: 1, bubbles: true }));
+		expect(document.querySelector('.modal-dialog-body')?.textContent).toBe('Stop Title one?');
+		expect(document.querySelector('[data-confirm="discard"]')?.textContent)
+			.toBe('Close and lose them');
+		document.querySelector<HTMLButtonElement>('[data-confirm="discard"]')!.click();
+		await settle();
+		expect(tabs.isClosed('one')).toBe(true);
+		expect(field('one').value).toBe('');
+		expect(onClose).toHaveBeenCalledWith('one');
+
+		// an empty question asks nothing
+		await expect(tabs.requestClose('two')).resolves.toBe(true);
+		expect(document.querySelector('.antilia-tabs-confirm')).toBeNull();
+	});
+
+	it('leaves a tab marked data-close-on-request for the page to close, on onCloseRequest',
+		async () => {
+			const onClose = vi.fn();
+			const onCloseRequest = vi.fn();
+			const tabs = new Tabs(markup({ one: 'data-closable="true" data-close-on-request="true"',
+				two: 'data-closable="true" data-close-on-request="true"' }), { onClose, onCloseRequest });
+
+			close('one').click();
+			expect(onCloseRequest).toHaveBeenLastCalledWith('one', false);
+
+			// with changes: no dialog, the page hears of them
+			field('two').value = 'typed';
+			button('two').click();
+			key(button('two'), 'Delete');
+			expect(document.querySelector('.antilia-tabs-confirm')).toBeNull();
+			expect(onCloseRequest).toHaveBeenLastCalledWith('two', true);
+			tab('two').dispatchEvent(new MouseEvent('auxclick', { button: 1, bubbles: true }));
+			expect(onCloseRequest).toHaveBeenCalledTimes(3);
+			await settle();
+
+			expect(tabs.isClosed('one')).toBe(false);
+			expect(tabs.isClosed('two')).toBe(false);
+			expect(field('two').value).toBe('typed');
+			expect(onClose).not.toHaveBeenCalled();
+			await expect(tabs.requestClose('one')).resolves.toBe(false);
+
+			// the page closes it
+			tabs.close('two');
+			expect(tabs.isClosed('two')).toBe(true);
+		});
+
+	it('asks the question of a tab closed on request first, then the page', async () => {
+		const onCloseRequest = vi.fn();
+		const tabs = new Tabs(markup({ one: 'data-closable="true" data-close-on-request="true" ' +
+			'data-confirm-close="Sure?"', panelOne: 'data-modified' }), { onCloseRequest });
+
+		const keeping = tabs.requestClose('one');
+		document.querySelector<HTMLButtonElement>('[data-confirm="keep"]')!.click();
+		await expect(keeping).resolves.toBe(false);
+		expect(onCloseRequest).not.toHaveBeenCalled();
+
+		const closing = tabs.requestClose('one');
+		expect(document.querySelector('.modal-dialog-body')?.textContent).toBe('Sure?');
+		document.querySelector<HTMLButtonElement>('[data-confirm="discard"]')!.click();
+		await expect(closing).resolves.toBe(false);
+		expect(onCloseRequest).toHaveBeenCalledWith('one', true);
+		expect(tabs.isClosed('one')).toBe(false);
+	});
+
+	it('closes a tab marked data-close-on-request itself without onCloseRequest', async () => {
+		const tabs = new Tabs(markup({ one: 'data-closable="true" data-close-on-request="true"' }));
+
+		await expect(tabs.requestClose('one')).resolves.toBe(true);
+		expect(tabs.isClosed('one')).toBe(true);
+	});
+
 	it('takes whether a panel has changes from the page', () => {
 		const tabs = new Tabs(markup({ panelTwo: 'data-modified="false"' }));
 		field('two').value = 'typed';
@@ -546,6 +634,27 @@ describe('Tabs', () => {
 		expect(onSelect).not.toHaveBeenCalled();
 		button('three').click();
 		expect(onSelect).toHaveBeenCalledWith('three');
+	});
+
+	it('tells Wicket a tab closed on request, with whether it has changes', async () => {
+		// registered once, by the first test importing it
+		window.Wicket = window.Wicket ?? {};
+		await import('../src/wicket/tabs.js');
+		const wicketTabs = (window.Wicket as unknown as { Tabs: { attach(id: string, options: object,
+			onSelect: ((tab: string) => void) | null, onClose: ((tab: string) => void) | null,
+			onLoad: ((tab: string) => void) | null,
+			onCloseRequest: ((tab: string, modified: boolean) => void) | null): Tabs | null } }).Tabs;
+		markup({ one: 'data-closable="true" data-close-on-request="true"',
+			two: 'data-closable="true"' });
+		const onClose = vi.fn();
+		const onCloseRequest = vi.fn();
+		const tabs = wicketTabs.attach('t', {}, null, onClose, null, onCloseRequest)!;
+
+		close('one').click();
+		expect(onCloseRequest).toHaveBeenCalledWith('one', false);
+		expect(tabs.isClosed('one')).toBe(false);
+		close('two').click();
+		expect(onClose).toHaveBeenCalledWith('two');
 	});
 
 	it('leaves tabs in a panel to themselves', () => {

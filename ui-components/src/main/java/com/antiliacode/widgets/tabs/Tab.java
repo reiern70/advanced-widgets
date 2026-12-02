@@ -40,6 +40,12 @@ import com.antiliacode.widgets.icon.IIcon;
  * another value than the one it was rendered with, or as {@link #setModified(Boolean)} says,
  * which {@link TabbedPanel#setModified(Tab, Boolean, org.apache.wicket.ajax.AjaxRequestTarget)}
  * changes via Ajax too. Its tab shows a mark meanwhile.
+ * <p>
+ * A closable tab may {@link #setConfirmClose(IModel) ask a question of its own} before it closes,
+ * changes or not, in the same dialog, in the browser. One {@link #setCloseOnServer(boolean) closed
+ * on the server} is not closed by the browser: its tabs'
+ * {@link TabbedPanel#onClosing(org.apache.wicket.ajax.AjaxRequestTarget, Tab, boolean)} decides
+ * whether it closes, and the browser asks nothing about changes.
  *
  * @since 11.0.0
  */
@@ -56,6 +62,10 @@ public abstract class Tab implements IClusterable, IDetachable
 	private boolean closable;
 
 	private Boolean modified;
+
+	private boolean closeOnServer;
+
+	private IModel<String> confirmClose;
 
 	private final List<TabAction> actions = new ArrayList<>();
 
@@ -182,6 +192,61 @@ public abstract class Tab implements IClusterable, IDetachable
 	}
 
 	/**
+	 * @return whether the server decides whether the tab closes, {@code false} by default
+	 */
+	public boolean isCloseOnServer()
+	{
+		return closeOnServer;
+	}
+
+	/**
+	 * Whether the server decides whether the tab, if {@link #setClosable(boolean) closable},
+	 * closes. Its close button, Delete and a click with the middle button then do not close it in
+	 * the browser: they call {@link TabbedPanel#onClosing(org.apache.wicket.ajax.AjaxRequestTarget,
+	 * Tab, boolean)} on the server via Ajax, telling whether the panel has changes not saved, as the
+	 * browser sees them, without asking the user about them first. The tab closes when it returns
+	 * {@code true}, as by default; returning {@code false} keeps it, for the page to ask in a dialog
+	 * of its own, offering to save first, or to refuse while the panel is busy, and to close it
+	 * later with {@link TabbedPanel#closeTab(Tab, org.apache.wicket.ajax.AjaxRequestTarget)}. A
+	 * {@link #setConfirmClose(IModel) question of its own} is asked first, in the browser. Tabs that
+	 * leave it off close in the browser, telling the server afterwards.
+	 *
+	 * @param closeOnServer
+	 *            whether the server decides whether the tab closes
+	 * @return {@code this}
+	 */
+	public Tab setCloseOnServer(boolean closeOnServer)
+	{
+		this.closeOnServer = closeOnServer;
+		return this;
+	}
+
+	/**
+	 * @return the question asked before the tab closes, {@code null} for none
+	 */
+	public IModel<String> getConfirmClose()
+	{
+		return confirmClose;
+	}
+
+	/**
+	 * Has a {@link #setClosable(boolean) closable} tab ask before it closes, changes or not, in the
+	 * dialog of the tabs that asks about changes not saved: with this question instead, {0} its
+	 * title, offering to close it, or to close it and lose its changes when it has some. Its close
+	 * button, Delete and a click with the middle button ask so, in the browser, the next time the
+	 * tab is rendered; an empty question asks nothing.
+	 *
+	 * @param question
+	 *            the question, {@code null} for none: only a tab with changes asks then
+	 * @return {@code this}
+	 */
+	public Tab setConfirmClose(IModel<String> question)
+	{
+		this.confirmClose = question;
+		return this;
+	}
+
+	/**
 	 * Adds an action, a button after the title before the one closing the tab.
 	 *
 	 * @param action
@@ -206,6 +271,10 @@ public abstract class Tab implements IClusterable, IDetachable
 	public void detach()
 	{
 		title.detach();
+		if (confirmClose != null)
+		{
+			confirmClose.detach();
+		}
 		actions.forEach(TabAction::detach);
 	}
 }
