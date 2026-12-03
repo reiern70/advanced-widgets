@@ -116,6 +116,11 @@ export interface DataTableHandle {
 	selectedKeys(): string[];
 	/** Deselects every row. */
 	clearSelection(): void;
+	/**
+	 * Deselects rows, whether the table shows them or not: those the application deleted, which
+	 * the table cannot tell from those of another page.
+	 */
+	deselect(keys: readonly string[]): void;
 }
 
 /** The time a load may take before the veil shows, as Wicket's veil of the table waits. */
@@ -212,6 +217,13 @@ export const DataTable = forwardRef<DataTableHandle, DataTableProps>(function Da
 		if (table && table.selectedKeys.size > 0) {
 			table.selectedKeys = new Set();
 			table.selectRows(false);
+			reportSelection(table);
+		}
+	};
+
+	const deselect = (keys: readonly string[]) => {
+		const table = instance.current;
+		if (table?.deselect(keys)) {
 			reportSelection(table);
 		}
 	};
@@ -351,7 +363,8 @@ export const DataTable = forwardRef<DataTableHandle, DataTableProps>(function Da
 		reload: () => instance.current?.load() ?? Promise.resolve(),
 		renderRow: (key, data, actions) => instance.current?.renderRow(key, data, actions),
 		selectedKeys: () => Array.from(instance.current?.selectedKeys ?? []),
-		clearSelection
+		clearSelection,
+		deselect
 	}), []);
 
 	const [veiled, setVeiled] = useState(false);

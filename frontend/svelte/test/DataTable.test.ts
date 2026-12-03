@@ -196,6 +196,30 @@ describe('DataTable', () => {
 		expect(component.selectedKeys()).toEqual([]);
 	});
 
+	it('deselects rows on call, those it does not show too', async () => {
+		const onselectionchange = vi.fn();
+		const { container, component } = render(DataTable, { columns: COLUMNS, loadRows,
+			selection: 'many', onselectionchange });
+		await waitFor(() => expect(rows(container).length).toBe(25));
+		const checkboxes = () => container.querySelectorAll<HTMLInputElement>(
+			'tbody .ant-data-table-select');
+		[1, 2, 3].forEach((index) => checkboxes()[index].click());
+		await fireEvent.click(container.querySelector('thead a.next')!);
+		await waitFor(() => expect(rows(container)[0][1]).toBe('Person 26'));
+		checkboxes()[0].click();
+
+		component.deselect(['Person 02', 'Person 26', 'Person 60']);
+		flushSync();
+		expect(onselectionchange).toHaveBeenLastCalledWith(['Person 03', 'Person 04']);
+		expect(onselectionchange).toHaveBeenCalledTimes(5);
+		expect(checkboxes()[0].checked).toBe(false);
+		expect(container.querySelector('thead .ant-data-table-selection-count')!.textContent!.trim())
+			.toBe('2 selected');
+
+		component.deselect(['Person 60']);
+		expect(onselectionchange).toHaveBeenCalledTimes(5);
+	});
+
 	it('counts the selected rows in the navigation, with a bin deselecting them all', async () => {
 		const onselectionchange = vi.fn();
 		const { container, rerender } = render(DataTable, { columns: COLUMNS, loadRows,
