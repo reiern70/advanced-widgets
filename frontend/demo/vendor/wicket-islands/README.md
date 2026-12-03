@@ -3,7 +3,7 @@
 The browser side of [Wicket Islands](https://github.com/apache/wicket/pull/1834), which Apache Wicket
 does not publish on npm yet: the runtime, the adapters of React and Svelte and the Vite plugin,
 unchanged, as `npm pack` makes them of `wicket-experimental/wicket-islands/npm` of its port to Wicket
-11, the branch `islands-11.x` of apache/wicket, at da54459291, which has them as of 01a007a63d of the
+11, the branch `islands-11.x` of apache/wicket, at faaac6e4c1, which has them as of ce6a45a2ab of the
 branch `islands`, with its own version.
 
 They are the work of The Apache Software Foundation, under the Apache License, Version 2.0, as the

@@ -23,7 +23,7 @@
 	import { Button, lookOf, Scrollable, setLook } from '@antilia/svelte';
 	import { getIsland } from '@apache-wicket/islands-svelte';
 
-	import { ask, authorOf, failure, format, keepFocus, lookElement, newClientId, timeOf, waiting,
+	import { ask, authorOf, failure, format, lookElement, newClientId, timeOf, waiting,
 		type ChatProps, type PendingQuestion } from './chat.js';
 
 	let { texts, messages, suggestions, maxLength, names }: ChatProps = $props();
@@ -38,27 +38,18 @@
 	let error: string | null = $state(null);
 	let status: string | null = $state(null);
 	let answer: number | null = $state(null);
-	let section: HTMLElement | undefined = $state();
 	let scroller: Scrollable | undefined = $state();
-	let scrolled = 0;
 	let mounted = false;
 
 	const asking = $derived(waiting(pending, messages));
 	const shown = $derived(messages.length);
 	const asked = $derived(asking.length);
 
-	// every update of the server brings the conversation anew; the island moved into its new host,
-	// and the list is where the user scrolled it, as before
+	// every update of the server brings the conversation anew
 	$effect(() => {
 		void messages;
 		if (mounted) {
-			untrack(() => {
-				updates++;
-				const list = section?.querySelector('.chat__messages');
-				if (list) {
-					list.scrollTop = scrolled;
-				}
-			});
+			untrack(() => updates++);
 		}
 		mounted = true;
 	});
@@ -72,7 +63,6 @@
 
 	async function send(text: string): Promise<void> {
 		const question = { clientId: newClientId('svelte'), text: text.trim() };
-		const focusAgain = keepFocus(section);
 		pending = [...pending, question];
 		error = null;
 		const started = performance.now();
@@ -88,7 +78,6 @@
 			}
 		} finally {
 			pending = pending.filter((q) => q.clientId !== question.clientId);
-			focusAgain();
 		}
 	}
 
@@ -107,15 +96,12 @@
 	}
 </script>
 
-<section bind:this={section} class="chat chat--svelte" aria-label={format(texts.label, 'Svelte')}>
+<section class="chat chat--svelte" aria-label={format(texts.label, 'Svelte')}>
 	<header class="chat__header">
 		<span class="chat__badge">Svelte {__SVELTE_VERSION__}</span>
 		<span class="chat__life">{format(texts.life, timeOf(mountedAt), updates)}</span>
 	</header>
-	<Scrollable bind:this={scroller} class="chat__messages" role="log" aria-live="polite"
-		onscroll={(event) => {
-			scrolled = event.currentTarget.scrollTop;
-		}}>
+	<Scrollable bind:this={scroller} class="chat__messages" role="log" aria-live="polite">
 		{#if messages.length === 0 && asking.length === 0}
 			<p class="chat__empty">{texts.empty}</p>
 		{/if}

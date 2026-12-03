@@ -58,8 +58,9 @@ export interface IslandQueryState<R> {
 }
 /**
  * Fetches data with a call of the island while the store has subscribers, and fetches it again
- * whenever the server marks `name` as stale (`invalidate(name)`). The data of the previous call is
- * kept while the next one runs. Nothing is cached across islands.
+ * whenever the server marks `name` as stale (`invalidate(name)`), or re-renders the island with
+ * another handle for a page-less call. The data of the previous call is kept while the next one
+ * runs. Nothing is cached across islands.
  */
 export declare function islandQuery<R>(name: string, payload?: unknown): Readable<IslandQueryState<R>>;
 /**
