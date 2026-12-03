@@ -364,6 +364,16 @@
 		}
 	}
 
+	/**
+	 * Deselects rows, whether the table shows them or not: those the application deleted, which
+	 * the table cannot tell from those of another page.
+	 */
+	export function deselect(keys: readonly string[]): void {
+		if (instance?.deselect(keys)) {
+			reportSelection(instance);
+		}
+	}
+
 	function choosePageSize(value: string) {
 		if (clearSelectionOnNavigation && Number(value) !== pageSize) {
 			clearSelection();
