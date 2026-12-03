@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState, version } from 'react';
 
 import { Button, DataTable, FILTER_DELAY, LookProvider, lookOf,
 	type DataTableHandle } from '@antilia/react';
-import { useIsland, useIslandQuery } from '@apache-wicket/islands-react';
+import { useIsland, useIslandInvalidation, useIslandQuery } from '@apache-wicket/islands-react';
 
 import { loadChoices, type Choice } from '../data.js';
 import { interpolate, type UserFields } from '../json-list.js';
@@ -63,7 +63,6 @@ function Table({ texts, columns, choicesUrl, rowsPerPage, pageSizes, bodyHeight 
 	const [updates, setUpdates] = useState(0);
 	const [latest, setLatest] = useState(props);
 	const table = useRef<DataTableHandle>(null);
-	const loadedAt = useRef(0);
 
 	// every render of Wicket brings the props anew
 	if (latest !== props) {
@@ -80,15 +79,11 @@ function Table({ texts, columns, choicesUrl, rowsPerPage, pageSizes, bodyHeight 
 	const users = useMemo(() => new IslandUsers(call, (error) => failed.current(error)), [call]);
 
 	// the users changed, in an island or in Wicket
-	useEffect(() => {
-		if (loadedAt.current !== 0 && loadedAt.current !== summary.dataUpdatedAt) {
-			const shownTable = table.current;
-			void shownTable?.reload();
-			users.gone(shownTable?.selectedKeys() ?? []).then((gone) =>
-				table.current?.deselect(gone), failed.current);
-		}
-		loadedAt.current = summary.dataUpdatedAt;
-	}, [summary.dataUpdatedAt, users]);
+	useIslandInvalidation([USERS], () => {
+		void table.current?.reload();
+		users.gone(table.current?.selectedKeys() ?? []).then((gone) =>
+			table.current?.deselect(gone), failed.current);
+	});
 
 	useEffect(() => {
 		loadChoices(choicesUrl).then((choices) => setCountries(choices.countries),

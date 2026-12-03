@@ -21,7 +21,7 @@
 	import { untrack } from 'svelte';
 
 	import { Button, DataTable, FILTER_DELAY, lookOf, setLook } from '@antilia/svelte';
-	import { getIsland, islandQuery } from '@apache-wicket/islands-svelte';
+	import { getIsland, islandQuery, onIslandInvalidation } from '@apache-wicket/islands-svelte';
 
 	import { loadChoices, type Choice } from '../data.js';
 	import { interpolate, type UserFields } from '../json-list.js';
@@ -50,7 +50,6 @@
 	let filter = $state('');
 	let countries = $state<Choice[]>([]);
 	let table = $state<ReturnType<typeof DataTable>>();
-	let loaded: UsersSummary | undefined;
 	let mounted = false;
 
 	const users = new IslandUsers(call, failed);
@@ -65,15 +64,9 @@
 	});
 
 	// the users changed, in an island or in Wicket
-	$effect(() => {
-		const { data } = $summary;
-		untrack(() => {
-			if (loaded && data !== loaded) {
-				void table?.reload();
-				users.gone(table?.selectedKeys() ?? []).then((gone) => table?.deselect(gone), failed);
-			}
-			loaded = data;
-		});
+	onIslandInvalidation([USERS], () => {
+		void table?.reload();
+		users.gone(table?.selectedKeys() ?? []).then((gone) => table?.deselect(gone), failed);
 	});
 
 	$effect(() => {

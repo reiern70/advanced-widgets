@@ -59,8 +59,8 @@ export interface Done {
 }
 
 /**
- * The call whose answer the server marks as stale when the users changed, from an island or from
- * Wicket: an island asking for it again loads the rows it shows again too.
+ * What the server marks as stale when the users changed, from an island or from Wicket: the answer
+ * of the call of this name, and the rows an island shows.
  */
 export const USERS = 'users';
 
