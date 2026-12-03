@@ -260,6 +260,14 @@ export const DataTable = forwardRef<DataTableHandle, DataTableProps>(function Da
 				shownRows.current = (more ? shownRows.current : 0) + loaded.rows.length;
 				const top = startOver.current;
 				startOver.current = false;
+				// the rows of the last page are gone
+				const last = Math.max(0, Math.ceil(loaded.itemCount / current.pageSize) - 1);
+				if (!more && !current.infinite && current.page > last &&
+					state.current.page === current.page &&
+					state.current.pageSize === current.pageSize &&
+					state.current.filter === current.filter) {
+					setPage(last);
+				}
 				setItemCount(loaded.itemCount);
 				setRange(current.infinite ? { first: 0, count: shownRows.current } :
 					{ first, count: loaded.rows.length });

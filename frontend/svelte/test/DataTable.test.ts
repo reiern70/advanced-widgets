@@ -220,6 +220,29 @@ describe('DataTable', () => {
 		expect(onselectionchange).toHaveBeenCalledTimes(5);
 	});
 
+	it('goes to the last page when the page shown has no rows any more', async () => {
+		let people = 51;
+		const load = vi.fn(async ({ first, count }: DataTableQuery) => ({ itemCount: people,
+			rows: PEOPLE.slice(0, people).slice(first, first + count).map((person) => (
+				{ key: person.name, data: person })) }));
+		const { container, component } = render(DataTable, { columns: COLUMNS, loadRows: load });
+		await waitFor(() => expect(rows(container).length).toBe(25));
+		await fireEvent.click(container.querySelector('thead a.last')!);
+		await waitFor(() => expect(label(container)).toBe('Showing 51 to 51 of 51'));
+
+		people = 50;
+		await component.reload();
+		await waitFor(() => expect(label(container)).toBe('Showing 26 to 50 of 50'));
+		expect(rows(container)[0][0]).toBe('Person 26');
+
+		people = 0;
+		await component.reload();
+		await waitFor(() => expect(label(container)).toBe('Showing 0 to 0 of 0'));
+		const loads = load.mock.calls.length;
+		await component.reload();
+		expect(load).toHaveBeenCalledTimes(loads + 1);
+	});
+
 	it('counts the selected rows in the navigation, with a bin deselecting them all', async () => {
 		const onselectionchange = vi.fn();
 		const { container, rerender } = render(DataTable, { columns: COLUMNS, loadRows,
