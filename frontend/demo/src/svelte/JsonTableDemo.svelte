@@ -111,6 +111,7 @@
 			} else {
 				local.delete(key);
 			}
+			table?.deselect([key]);
 			shown = null;
 			messages = [{ level: 'info', text: format(texts.deleted, user.firstName,
 				user.lastName) }];
