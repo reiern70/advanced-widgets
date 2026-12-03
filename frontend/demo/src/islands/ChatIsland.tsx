@@ -12,13 +12,13 @@
  * limitations under the License.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, version, type FormEvent,
+import { useEffect, useRef, useState, version, type FormEvent,
 	type KeyboardEvent } from 'react';
 
 import { Button, LookProvider, lookOf, Scrollable, type ScrollableHandle } from '@antilia/react';
 import { useIsland } from '@apache-wicket/islands-react';
 
-import { ask, authorOf, failure, format, keepFocus, lookElement, newClientId, timeOf, waiting,
+import { ask, authorOf, failure, format, lookElement, newClientId, timeOf, waiting,
 	type ChatProps, type PendingQuestion } from './chat.js';
 
 /**
@@ -41,9 +41,7 @@ function Chat({ texts, messages, suggestions, maxLength, names }: ChatProps) {
 	const [mountedAt] = useState(() => Date.now());
 	const [updates, setUpdates] = useState(0);
 	const [shown, setShown] = useState(messages);
-	const section = useRef<HTMLElement>(null);
 	const scroller = useRef<ScrollableHandle>(null);
-	const scrolled = useRef(0);
 	const asking = waiting(pending, messages);
 
 	// every update of the server brings the conversation anew
@@ -52,14 +50,6 @@ function Chat({ texts, messages, suggestions, maxLength, names }: ChatProps) {
 		setUpdates(updates + 1);
 	}
 
-	// the island moved into its new host: the list is where the user scrolled it, as before
-	useLayoutEffect(() => {
-		const list = scroller.current?.element;
-		if (list) {
-			list.scrollTop = scrolled.current;
-		}
-	}, [messages]);
-
 	// a new message, or a question on its way, shows at the bottom
 	useEffect(() => {
 		scroller.current?.scrollToBottom();
@@ -67,7 +57,6 @@ function Chat({ texts, messages, suggestions, maxLength, names }: ChatProps) {
 
 	const send = async (text: string) => {
 		const question = { clientId: newClientId('react'), text: text.trim() };
-		const focusAgain = keepFocus(section.current);
 		setPending((questions) => [...questions, question]);
 		setError(null);
 		const started = performance.now();
@@ -84,7 +73,6 @@ function Chat({ texts, messages, suggestions, maxLength, names }: ChatProps) {
 			}
 		} finally {
 			setPending((questions) => questions.filter((q) => q !== question));
-			focusAgain();
 		}
 	};
 
@@ -103,15 +91,12 @@ function Chat({ texts, messages, suggestions, maxLength, names }: ChatProps) {
 	};
 
 	return (
-		<section ref={section} className="chat chat--react" aria-label={format(texts.label, 'React')}>
+		<section className="chat chat--react" aria-label={format(texts.label, 'React')}>
 			<header className="chat__header">
 				<span className="chat__badge">React {version}</span>
 				<span className="chat__life">{format(texts.life, timeOf(mountedAt), updates)}</span>
 			</header>
-			<Scrollable ref={scroller} className="chat__messages" role="log" aria-live="polite"
-				onScroll={(event) => {
-					scrolled.current = event.currentTarget.scrollTop;
-				}}>
+			<Scrollable ref={scroller} className="chat__messages" role="log" aria-live="polite">
 				{messages.length === 0 && asking.length === 0
 					&& <p className="chat__empty">{texts.empty}</p>}
 				{messages.map((message) => (

@@ -131,10 +131,6 @@ class IslandsBrowserTest extends JettyTestCase
 				list(framework));
 			wait.until(d -> scrolled(framework) == 60);
 		}
-		// the scroll event of an element comes with the next frame
-		((JavascriptExecutor)driver).executeAsyncScript(
-			"const done = arguments[0]; requestAnimationFrame(() => requestAnimationFrame(done));");
-
 		driver.findElement(By.linkText("Re-render the container")).click();
 
 		for (String framework : frameworks)

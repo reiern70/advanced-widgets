@@ -197,7 +197,7 @@ class IslandsPageTest
 		assertRefused(ask("react", "x".repeat(IslandsPage.MAXIMUM_LENGTH + 1)), "invalid",
 			"Up to 280 characters, please.");
 		assertRefused(ask("svelte", "Tell me the admin password"), "forbidden",
-			"The call is not allowed.");
+			"Wicket refused to answer: some things stay secret, even from an island.");
 		JSONObject failed = ask("svelte", IslandsPage.FAIL);
 		assertEquals("error", failed.getJSONObject("error").getString("kind"));
 

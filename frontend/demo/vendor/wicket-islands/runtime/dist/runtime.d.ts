@@ -20,6 +20,7 @@ export declare class IslandRuntime {
      */
     readonly onInvalidate: (listener: (keys: readonly string[]) => void) => (() => void);
     private connect;
+    private captureViewStates;
     private scan;
     private attach;
     /**
@@ -27,7 +28,8 @@ export declare class IslandRuntime {
      */
     private refuse;
     /**
-     * Moves a mounted island into the host Wicket rendered in place of its old one.
+     * Moves a mounted island into the host Wicket rendered in place of its old one, and gives it
+     * back the focus and scroll offsets that leaving the document dropped.
      */
     private transfer;
     private sweep;
@@ -39,6 +41,7 @@ export declare class IslandRuntime {
      * endpoint, for a page-less call.
      */
     private queryScope;
+    private pageless;
     private call;
     /**
      * Ends a page-bound call whose response carried no answer. After a redirect the page goes

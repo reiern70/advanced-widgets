@@ -30,10 +30,14 @@ export function defineIsland(component) {
     return {
         mount(root, context) {
             const props = $state(copy(context.props));
+            const binding = {
+                context: context,
+                updates: new Set()
+            };
             const instance = mount(component, {
                 target: root,
                 props: props,
-                context: new Map([[BINDING, context]])
+                context: new Map([[BINDING, binding]])
             });
             return {
                 update(next) {
@@ -43,6 +47,7 @@ export function defineIsland(component) {
                         }
                     }
                     Object.assign(props, next);
+                    binding.updates.forEach(listener => listener());
                 },
                 unmount() {
                     void unmount(instance);
@@ -90,11 +95,13 @@ export function islandStore(name) {
 }
 /**
  * Fetches data with a call of the island while the store has subscribers, and fetches it again
- * whenever the server marks `name` as stale (`invalidate(name)`). The data of the previous call is
- * kept while the next one runs. Nothing is cached across islands.
+ * whenever the server marks `name` as stale (`invalidate(name)`), or re-renders the island with
+ * another handle for a page-less call. The data of the previous call is kept while the next one
+ * runs. Nothing is cached across islands.
  */
 export function islandQuery(name, payload) {
-    const context = islandContext('islandQuery');
+    const { context, updates } = binding('islandQuery');
+    const scope = () => JSON.stringify(context.queryKey(name, payload));
     return readable({ loading: true }, set => {
         let latest = 0;
         let state = { loading: true };
@@ -110,15 +117,24 @@ export function islandQuery(name, payload) {
             context.call(name, payload).then(data => call === latest && change({ data, loading: false }), (error) => call === latest
                 && change({ data: state.data, error, loading: false }));
         };
+        let fetchedScope = scope();
         fetch();
         const stop = context.onInvalidate(names => {
             if (names.includes(name)) {
                 fetch();
             }
         });
+        const rescope = () => {
+            if (scope() !== fetchedScope) {
+                fetchedScope = scope();
+                fetch();
+            }
+        };
+        updates.add(rescope);
         return () => {
             latest++;
             stop();
+            updates.delete(rescope);
         };
     });
 }
@@ -158,9 +174,12 @@ function formBinding(name) {
     return form;
 }
 function islandContext(name) {
-    const context = getContext(BINDING);
-    if (!context) {
+    return binding(name).context;
+}
+function binding(name) {
+    const found = getContext(BINDING);
+    if (!found) {
         throw new Error(`${name}() can only be used while a component passed to defineIsland() initializes.`);
     }
-    return context;
+    return found;
 }

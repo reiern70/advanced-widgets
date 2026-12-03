@@ -21,6 +21,8 @@ export interface WicketAjaxAttributes {
     [name: string]: unknown;
 }
 export declare const TOPIC_DOM_NODE_ADDED = "/dom/node/added";
+export declare const TOPIC_DOM_NODE_REMOVING = "/dom/node/removing";
 export declare const TOPIC_AJAX_CALL_DATA = "/ajax/call/data";
 export declare const TOPIC_AJAX_CALL_DONE = "/ajax/call/done";
+export declare const TOPIC_AJAX_CALL_SUCCESS = "/ajax/call/success";
 export declare function wicket(): WicketApi;

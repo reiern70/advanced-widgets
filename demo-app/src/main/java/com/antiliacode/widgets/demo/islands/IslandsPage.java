@@ -30,7 +30,6 @@ import org.apache.wicket.AttributeModifier;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.ajax.markup.html.AjaxLink;
 import org.apache.wicket.ajax.markup.html.form.AjaxButton;
-import org.apache.wicket.authorization.AuthorizationException;
 import org.apache.wicket.islands.Island;
 import org.apache.wicket.islands.IslandCall;
 import org.apache.wicket.islands.IslandCallRejectedException;
@@ -139,9 +138,9 @@ public class IslandsPage extends DemoPage
 	}
 
 	/**
-	 * Refuses a question after a secret: Wicket Islands rejects the call as forbidden.
+	 * Refuses a question after a secret.
 	 */
-	static final class SecretException extends AuthorizationException
+	static final class SecretException extends RuntimeException
 	{
 		private static final long serialVersionUID = 1L;
 
@@ -354,7 +353,7 @@ public class IslandsPage extends DemoPage
 		catch (SecretException e)
 		{
 			refused(via, text, "forbidden");
-			throw e;
+			throw call.forbid(getString("chat.error.forbidden"));
 		}
 		catch (FailedOnPurposeException e)
 		{

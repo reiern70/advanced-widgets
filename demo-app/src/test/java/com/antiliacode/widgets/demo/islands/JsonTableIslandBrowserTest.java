@@ -238,9 +238,6 @@ class JsonTableIslandBrowserTest extends JettyTestCase
 				body(framework));
 			wait.until(d -> scrolled(framework) == 120);
 		}
-		// the scroll event of an element comes with the next frame
-		((JavascriptExecutor)driver).executeAsyncScript(
-			"const done = arguments[0]; requestAnimationFrame(() => requestAnimationFrame(done));");
 		String mounted = mountedAt("react");
 		WebElement row = rows("react").get(1);
 

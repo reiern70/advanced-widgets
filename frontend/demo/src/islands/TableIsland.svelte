@@ -31,7 +31,7 @@
 	import type { Message } from '../svelte/feedback.js';
 	import UserForm from '../svelte/UserForm.svelte';
 	import { failure, failures, format, lookElement, timeOf } from './chat.js';
-	import { IslandUsers, KeptScroll, USERS, type TableProps, type UsersSummary } from './table.js';
+	import { IslandUsers, USERS, type TableProps, type UsersSummary } from './table.js';
 
 	let { texts, columns, choicesUrl, rowsPerPage, pageSizes, bodyHeight }: TableProps = $props();
 
@@ -49,31 +49,19 @@
 	let typed = $state('');
 	let filter = $state('');
 	let countries = $state<Choice[]>([]);
-	let section: HTMLElement | undefined = $state();
 	let table = $state<ReturnType<typeof DataTable>>();
-	let scroll: KeptScroll | undefined;
 	let loaded: UsersSummary | undefined;
 	let mounted = false;
 
 	const users = new IslandUsers(call, failed);
 
-	// every render of Wicket brings the props anew: the island moved into its new host, and the
-	// rows are where the user scrolled them, as before
+	// every render of Wicket brings the props anew
 	$effect(() => {
 		void columns;
 		if (mounted) {
-			untrack(() => {
-				updates++;
-				scroll?.restore();
-			});
+			untrack(() => updates++);
 		}
 		mounted = true;
-	});
-
-	$effect(() => {
-		const kept = new KeptScroll(section!);
-		scroll = kept;
-		return () => kept.destroy();
 	});
 
 	// the users changed, in an island or in Wicket
@@ -179,7 +167,7 @@
 	</span>
 {/snippet}
 
-<section bind:this={section} class="table-island table-island--svelte"
+<section class="table-island table-island--svelte"
 	aria-label={format(texts.label, 'Svelte')}>
 	<header class="table-island__header">
 		<span class="table-island__badge">Svelte {__SVELTE_VERSION__}</span>

@@ -18,7 +18,8 @@ import { IslandCallError } from "./types.js";
 import { HostFormBinding } from "./form.js";
 import { PROTOCOL } from "./protocol.js";
 import { ClientStores } from "./store.js";
-import { TOPIC_AJAX_CALL_DATA, TOPIC_AJAX_CALL_DONE, TOPIC_DOM_NODE_ADDED, wicket } from "./wicket.js";
+import { captureViewState, restoreViewState } from "./view-state.js";
+import { TOPIC_AJAX_CALL_DATA, TOPIC_AJAX_CALL_DONE, TOPIC_AJAX_CALL_SUCCESS, TOPIC_DOM_NODE_ADDED, TOPIC_DOM_NODE_REMOVING, wicket } from "./wicket.js";
 const ATTR_TYPE = 'data-wicket-island';
 const ATTR_KEY = 'data-wicket-island-key';
 const ATTR_PROTOCOL = 'data-wicket-island-protocol';
@@ -63,6 +64,7 @@ export class IslandRuntime {
         }
         const api = wicket();
         this.api = api;
+        api.Event.subscribe(TOPIC_DOM_NODE_REMOVING, (_event, element) => this.captureViewStates(element));
         api.Event.subscribe(TOPIC_DOM_NODE_ADDED, (_event, element) => this.scan(element));
         api.Event.subscribe(TOPIC_AJAX_CALL_DATA, (_event, _attributes, name, value) => {
             if (name === DATA_NAME) {
@@ -70,6 +72,14 @@ export class IslandRuntime {
             }
         });
         api.Event.subscribe(TOPIC_AJAX_CALL_DONE, () => this.sweep());
+        api.Event.subscribe(TOPIC_AJAX_CALL_SUCCESS, () => this.sweep());
+    }
+    captureViewStates(element) {
+        for (const island of this.mounted.values()) {
+            if (element.contains(island.root)) {
+                island.viewState = captureViewState(island.root);
+            }
+        }
     }
     scan(element) {
         const hosts = [];
@@ -142,7 +152,8 @@ export class IslandRuntime {
             `${PROTOCOL}: build it against the wicket-islands version the server runs.`);
     }
     /**
-     * Moves a mounted island into the host Wicket rendered in place of its old one.
+     * Moves a mounted island into the host Wicket rendered in place of its old one, and gives it
+     * back the focus and scroll offsets that leaving the document dropped.
      */
     transfer(island, host) {
         findRoot(host).replaceWith(island.root);
@@ -150,6 +161,10 @@ export class IslandRuntime {
         island.state = readState(host);
         island.instance?.update(island.state.props);
         island.form?.refresh();
+        if (island.viewState) {
+            restoreViewState(island.root, island.viewState);
+            island.viewState = undefined;
+        }
     }
     sweep() {
         for (const island of [...this.mounted.values()]) {
@@ -191,17 +206,21 @@ export class IslandRuntime {
      * endpoint, for a page-less call.
      */
     queryScope(island, name) {
-        const pageless = island.state.pageless?.[name];
+        const pageless = this.pageless(island, name);
         if (!pageless) {
             return `island:${island.key}`;
         }
         return pageless.handle ? `handle:${pageless.handle}` : `endpoint:${pageless.url}`;
     }
+    pageless(island, name) {
+        const pageless = island.state.pageless;
+        return pageless && Object.hasOwn(pageless, name) ? pageless[name] : undefined;
+    }
     call(island, name, payload) {
         if (island.abort.signal.aborted) {
             return Promise.reject(unmounted());
         }
-        const pageless = island.state.pageless?.[name];
+        const pageless = this.pageless(island, name);
         if (pageless) {
             return this.callPageless(pageless, payload, island.abort.signal);
         }

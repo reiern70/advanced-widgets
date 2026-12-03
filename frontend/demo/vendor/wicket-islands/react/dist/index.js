@@ -21,12 +21,13 @@ import { createRoot } from 'react-dom/client';
 import { queryClientOf } from "./query.js";
 export { IslandCallError, cspNonce } from '@apache-wicket/islands';
 function createPropsStore(initial) {
-    let current = initial;
+    let current = { props: initial };
     const listeners = new Set();
     return {
         get: () => current,
         set(props) {
-            current = props;
+            // a new snapshot even for equal props: the handle behind the island's queries may differ
+            current = { props };
             listeners.forEach(listener => listener());
         },
         subscribe(listener) {
@@ -48,7 +49,7 @@ const BindingContext = createContext(null);
  */
 export function defineIsland(Component) {
     function IslandView({ binding }) {
-        const props = useSyncExternalStore(binding.props.subscribe, binding.props.get);
+        const props = useSyncExternalStore(binding.props.subscribe, binding.props.get).props;
         return (_jsx(QueryClientProvider, { client: binding.queryClient, children: _jsx(BindingContext.Provider, { value: binding, children: _jsx(Component, { ...props }) }) }));
     }
     return {
@@ -171,7 +172,7 @@ export function useIsland() {
     if (!binding) {
         throw new Error('useIsland() can only be used inside a component passed to defineIsland().');
     }
-    const props = useSyncExternalStore(binding.props.subscribe, binding.props.get);
+    const props = useSyncExternalStore(binding.props.subscribe, binding.props.get).props;
     const { context } = binding;
     return {
         props,

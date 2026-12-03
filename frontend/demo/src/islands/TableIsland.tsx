@@ -12,7 +12,7 @@
  * limitations under the License.
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, version } from 'react';
+import { useEffect, useMemo, useRef, useState, version } from 'react';
 
 import { Button, DataTable, FILTER_DELAY, LookProvider, lookOf,
 	type DataTableHandle } from '@antilia/react';
@@ -25,7 +25,7 @@ import { Dialog } from '../react/Dialog.js';
 import { Feedback, type Message } from '../react/Feedback.js';
 import { UserForm } from '../react/UserForm.js';
 import { failure, failures, format, lookElement, timeOf } from './chat.js';
-import { IslandUsers, KeptScroll, USERS, type TableProps, type UsersSummary } from './table.js';
+import { IslandUsers, USERS, type TableProps, type UsersSummary } from './table.js';
 
 /** What the dialog shows: the form of a user, new when its key is null, or a deletion. */
 type Shown = { form: string | null } | { deletion: string } | null;
@@ -62,9 +62,7 @@ function Table({ texts, columns, choicesUrl, rowsPerPage, pageSizes, bodyHeight 
 	const [mountedAt] = useState(() => Date.now());
 	const [updates, setUpdates] = useState(0);
 	const [latest, setLatest] = useState(props);
-	const section = useRef<HTMLElement>(null);
 	const table = useRef<DataTableHandle>(null);
-	const scroll = useRef<KeptScroll | null>(null);
 	const loadedAt = useRef(0);
 
 	// every render of Wicket brings the props anew
@@ -91,15 +89,6 @@ function Table({ texts, columns, choicesUrl, rowsPerPage, pageSizes, bodyHeight 
 		}
 		loadedAt.current = summary.dataUpdatedAt;
 	}, [summary.dataUpdatedAt, users]);
-
-	useEffect(() => {
-		const kept = new KeptScroll(section.current!);
-		scroll.current = kept;
-		return () => kept.destroy();
-	}, []);
-
-	// the island moved into its new host: the rows are where the user scrolled them, as before
-	useLayoutEffect(() => scroll.current?.restore(), [props]);
 
 	useEffect(() => {
 		loadChoices(choicesUrl).then((choices) => setCountries(choices.countries),
@@ -169,7 +158,7 @@ function Table({ texts, columns, choicesUrl, rowsPerPage, pageSizes, bodyHeight 
 	const deletion = shown && 'deletion' in shown ? users.get(shown.deletion) : undefined;
 
 	return (
-		<section ref={section} className="table-island table-island--react"
+		<section className="table-island table-island--react"
 			aria-label={format(texts.label, 'React')}>
 			<header className="table-island__header">
 				<span className="table-island__badge">React {version}</span>

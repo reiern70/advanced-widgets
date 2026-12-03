@@ -113,15 +113,15 @@ export function waiting(pending: PendingQuestion[], messages: ChatMessage[]): Pe
 }
 
 /**
- * @returns what to tell the user of a call that failed: what the server said of what it rejected,
+ * @returns what to tell the user of a call that failed: what the server said of what it refused,
  *          or the text of the kind, as what Wicket says of the others is for developers
  */
 export function failures(error: unknown, texts: Pick<ChatTexts, 'errors'>): string[] {
 	if (!(error instanceof IslandCallError)) {
 		return [texts.errors.error];
 	}
-	return error.kind === 'invalid' && error.messages.length > 0 ? [...error.messages]
-		: [texts.errors[error.kind]];
+	const told = error.kind === 'invalid' || error.kind === 'forbidden';
+	return told && error.messages.length > 0 ? [...error.messages] : [texts.errors[error.kind]];
 }
 
 /**
@@ -136,25 +136,6 @@ export function failure(error: unknown, texts: Pick<ChatTexts, 'errors'>): strin
  */
 export function lookElement(): Element | null {
 	return document.querySelector('.islands__container');
-}
-
-/**
- * Remembers what has the focus in an element: an island Wicket replaces the host of is moved into
- * the new one, which takes the focus from it.
- *
- * @returns the function giving the focus back, unless something else has it by then
- */
-export function keepFocus(element: Element | null | undefined): () => void {
-	const focused = document.activeElement;
-	if (!(focused instanceof HTMLElement) || !element?.contains(focused)) {
-		return () => undefined;
-	}
-	return () => {
-		if (focused.isConnected && (document.activeElement === document.body
-			|| document.activeElement === null)) {
-			focused.focus({ preventScroll: true });
-		}
-	};
 }
 
 /**

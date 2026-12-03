@@ -15,8 +15,10 @@
  * limitations under the License.
  */
 export const TOPIC_DOM_NODE_ADDED = '/dom/node/added';
+export const TOPIC_DOM_NODE_REMOVING = '/dom/node/removing';
 export const TOPIC_AJAX_CALL_DATA = '/ajax/call/data';
 export const TOPIC_AJAX_CALL_DONE = '/ajax/call/done';
+export const TOPIC_AJAX_CALL_SUCCESS = '/ajax/call/success';
 export function wicket() {
     const api = globalThis.Wicket;
     if (!api?.Event || !api.Ajax) {
