@@ -20,13 +20,13 @@
   moved, resized, hidden and shown. Bound with bind:this, the component reloads the rows with
   reload(), repaints one with renderRow(key, data), tells the selected rows with selectedKeys()
   and deselects them all with clearSelection(), as the button of the count of the selected rows
-  in the navigation does.
+  in the navigation does, or some of them with deselect(keys).
 -->
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
 	import { CLEAR_SELECTION_ICON, DATA_TABLE_TEXTS, DynamicDataTable, localRows,
 		MovableColumns, pageLinks, ResizableColumns, selectionColumn, SELECTION_ACTIONS,
-		SHOW_COLUMNS, type DataTableColumnDef, type DataTableData,
+		SELECTION_MIN_WIDTH, SHOW_COLUMNS, type DataTableColumnDef, type DataTableData,
 		type DataTableFilter, type DataTablePush, type DataTableQuery, type DataTableRow,
 		type DataTableRowActions, type DataTableSort, type DataTableTexts, type LookPart,
 		partClasses,
@@ -153,6 +153,8 @@
 	let selected = $state(0);
 
 	let instance: DynamicDataTable | null = null;
+	// what the next instance goes on with
+	let kept: { selection: unknown; keys: string[] } = { selection: undefined, keys: [] };
 	let shownRows = 0;
 	let startOver = false;
 
@@ -184,6 +186,12 @@
 		shownRows = (more ? shownRows : 0) + loaded.rows.length;
 		const top = startOver;
 		startOver = false;
+		// the rows of the last page are gone
+		const last = Math.max(0, Math.ceil(loaded.itemCount / current.pageSize) - 1);
+		if (!more && !current.infinite && current.page > last && page === current.page &&
+			pageSize === current.pageSize && filter === current.filter) {
+			page = last;
+		}
 		itemCount = loaded.itemCount;
 		range = current.infinite ? { first: 0, count: shownRows } :
 			{ first, count: loaded.rows.length };
@@ -230,7 +238,7 @@
 		moveLabel: texts.moveColumn
 	}));
 
-	// the instance starts over when what it renders with changes
+	// the instance starts over when what it renders with changes, with the rows selected
 	$effect(() => {
 		const { config, mode, movable, ids, movableIndexes, offset, moveLabel } =
 			JSON.parse(setup) as {
@@ -244,6 +252,8 @@
 			};
 		return untrack(() => {
 			const table: DynamicDataTable = new DynamicDataTable({ ...config, look,
+				// another kind of selection starts anew
+				selectedKeys: kept.selection === config.selection ? kept.keys : [],
 				onBusy: (value) => (busy = value), load },
 				(action, key) => act(table, action, key), () => (itemCount = table.itemCount ?? 0));
 			instance = table;
@@ -266,6 +276,7 @@
 			}
 			return () => {
 				MovableColumns.detach(config.id);
+				kept = { selection: config.selection, keys: Array.from(table.selectedKeys) };
 				table.destroy();
 				instance = null;
 			};
@@ -355,6 +366,16 @@
 		if (instance && instance.selectedKeys.size > 0) {
 			instance.selectedKeys = new Set();
 			instance.selectRows(false);
+			reportSelection(instance);
+		}
+	}
+
+	/**
+	 * Deselects rows, whether the table shows them or not: those the application deleted, which
+	 * the table cannot tell from those of another page.
+	 */
+	export function deselect(keys: readonly string[]): void {
+		if (instance?.deselect(keys)) {
 			reportSelection(instance);
 		}
 	}
@@ -500,7 +521,9 @@
 			{#if navigationPosition !== 'bottom'}{@render navigation()}{/if}
 			<tr class={css('table-headers')}>
 				{#if withSelection}
-					<th class={css('table-selection')} data-resizable="false">
+					<th class={css('table-selection')} data-resizable="false"
+						data-min-width={visible.some((column) => column.minWidth) ?
+							SELECTION_MIN_WIDTH : undefined}>
 						<div class={css('table-header')}>
 							<span class={css('table-sort-title')}>
 								{#if selection === 'many'}

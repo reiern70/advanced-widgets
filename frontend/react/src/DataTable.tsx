@@ -16,7 +16,8 @@ import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, use
 	type MouseEvent, type ReactNode } from 'react';
 
 import { CLEAR_SELECTION_ICON, DATA_TABLE_TEXTS, DynamicDataTable, localRows,
-	MovableColumns, pageLinks, ResizableColumns, selectionColumn, SELECTION_ACTIONS, SHOW_COLUMNS,
+	MovableColumns, pageLinks, ResizableColumns, selectionColumn, SELECTION_ACTIONS,
+	SELECTION_MIN_WIDTH, SHOW_COLUMNS,
 	type DataTableColumnDef, type DataTableData, type DataTableFilter,
 	type DataTablePush, type DataTableQuery, type DataTableRow, type DataTableRowActions,
 	type DataTableSort, type DataTableTexts, type LookPart, partClasses,
@@ -116,6 +117,11 @@ export interface DataTableHandle {
 	selectedKeys(): string[];
 	/** Deselects every row. */
 	clearSelection(): void;
+	/**
+	 * Deselects rows, whether the table shows them or not: those the application deleted, which
+	 * the table cannot tell from those of another page.
+	 */
+	deselect(keys: readonly string[]): void;
 }
 
 /** The time a load may take before the veil shows, as Wicket's veil of the table waits. */
@@ -182,6 +188,8 @@ export const DataTable = forwardRef<DataTableHandle, DataTableProps>(function Da
 	const [selected, setSelected] = useState(0);
 
 	const instance = useRef<DynamicDataTable | null>(null);
+	// what the next instance goes on with
+	const kept = useRef({ selection, keys: [] as string[] });
 	const shownRows = useRef(0);
 	const startOver = useRef(false);
 	const latest = useRef(props);
@@ -214,6 +222,13 @@ export const DataTable = forwardRef<DataTableHandle, DataTableProps>(function Da
 		}
 	};
 
+	const deselect = (keys: readonly string[]) => {
+		const table = instance.current;
+		if (table?.deselect(keys)) {
+			reportSelection(table);
+		}
+	};
+
 	useLayoutEffect(() => {
 		const table = new DynamicDataTable({
 			id,
@@ -223,6 +238,8 @@ export const DataTable = forwardRef<DataTableHandle, DataTableProps>(function Da
 			filler,
 			bodyHeight,
 			selection,
+			// another kind of selection starts anew
+			selectedKeys: kept.current.selection === selection ? kept.current.keys : [],
 			infinite,
 			layout: adjustToParent ? { adjustToParent } : undefined,
 			resize: resizableColumns ? {} : undefined,
@@ -244,6 +261,14 @@ export const DataTable = forwardRef<DataTableHandle, DataTableProps>(function Da
 				shownRows.current = (more ? shownRows.current : 0) + loaded.rows.length;
 				const top = startOver.current;
 				startOver.current = false;
+				// the rows of the last page are gone
+				const last = Math.max(0, Math.ceil(loaded.itemCount / current.pageSize) - 1);
+				if (!more && !current.infinite && current.page > last &&
+					state.current.page === current.page &&
+					state.current.pageSize === current.pageSize &&
+					state.current.filter === current.filter) {
+					setPage(last);
+				}
 				setItemCount(loaded.itemCount);
 				setRange(current.infinite ? { first: 0, count: shownRows.current } :
 					{ first, count: loaded.rows.length });
@@ -294,10 +319,11 @@ export const DataTable = forwardRef<DataTableHandle, DataTableProps>(function Da
 		}
 		return () => {
 			MovableColumns.detach(id);
+			kept.current = { selection, keys: Array.from(table.selectedKeys) };
 			table.destroy();
 			instance.current = null;
 		};
-		// the instance starts over when what it renders with changes
+		// the instance starts over when what it renders with changes, with the rows selected
 	}, [id, columnsKey, engine, filler, heightKey, selection, infinite, adjustToParent,
 		resizableColumns, movableColumns, look]);
 
@@ -346,7 +372,8 @@ export const DataTable = forwardRef<DataTableHandle, DataTableProps>(function Da
 		reload: () => instance.current?.load() ?? Promise.resolve(),
 		renderRow: (key, data, actions) => instance.current?.renderRow(key, data, actions),
 		selectedKeys: () => Array.from(instance.current?.selectedKeys ?? []),
-		clearSelection
+		clearSelection,
+		deselect
 	}), []);
 
 	const [veiled, setVeiled] = useState(false);
@@ -474,7 +501,9 @@ export const DataTable = forwardRef<DataTableHandle, DataTableProps>(function Da
 					{navigationPosition !== 'bottom' && navigation}
 					<tr className={css('table-headers')}>
 						{withSelection && (
-							<th className={css('table-selection')} data-resizable="false">
+							<th className={css('table-selection')} data-resizable="false"
+								data-min-width={visible.some((column) => column.minWidth) ?
+									SELECTION_MIN_WIDTH : undefined}>
 								<div className={css('table-header')}>
 									<span className={css('table-sort-title')}>
 										{selection === 'many' && <input type="checkbox"

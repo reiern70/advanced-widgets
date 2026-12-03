@@ -911,6 +911,27 @@ export class DynamicDataTable {
 	}
 
 	/**
+	 * Deselects rows, such as those deleted, whether the table shows them or not.
+	 *
+	 * @param keys the keys of the rows
+	 * @returns whether any of them was selected
+	 */
+	deselect(keys: Iterable<string>): boolean {
+		const gone = new Set(Array.from(keys).filter((key) => this.selectedKeys.delete(key)));
+		if (gone.size === 0) {
+			return false;
+		}
+		Array.from(this.rowsBody().rows).forEach((tr) => {
+			const checkbox = tr.querySelector<HTMLInputElement>(ROW_CHECKBOX);
+			if (checkbox && gone.has(tr.getAttribute('data-key') ?? '')) {
+				checkbox.checked = false;
+			}
+		});
+		this.updateSelection();
+		return true;
+	}
+
+	/**
 	 * Marks the rows whose selection checkbox is checked as selected, and shows in the header
 	 * checkbox whether all, some or none of them are.
 	 */
