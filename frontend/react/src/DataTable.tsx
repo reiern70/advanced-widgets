@@ -182,6 +182,8 @@ export const DataTable = forwardRef<DataTableHandle, DataTableProps>(function Da
 	const [selected, setSelected] = useState(0);
 
 	const instance = useRef<DynamicDataTable | null>(null);
+	// what the next instance goes on with
+	const kept = useRef({ selection, keys: [] as string[] });
 	const shownRows = useRef(0);
 	const startOver = useRef(false);
 	const latest = useRef(props);
@@ -223,6 +225,8 @@ export const DataTable = forwardRef<DataTableHandle, DataTableProps>(function Da
 			filler,
 			bodyHeight,
 			selection,
+			// another kind of selection starts anew
+			selectedKeys: kept.current.selection === selection ? kept.current.keys : [],
 			infinite,
 			layout: adjustToParent ? { adjustToParent } : undefined,
 			resize: resizableColumns ? {} : undefined,
@@ -294,10 +298,11 @@ export const DataTable = forwardRef<DataTableHandle, DataTableProps>(function Da
 		}
 		return () => {
 			MovableColumns.detach(id);
+			kept.current = { selection, keys: Array.from(table.selectedKeys) };
 			table.destroy();
 			instance.current = null;
 		};
-		// the instance starts over when what it renders with changes
+		// the instance starts over when what it renders with changes, with the rows selected
 	}, [id, columnsKey, engine, filler, heightKey, selection, infinite, adjustToParent,
 		resizableColumns, movableColumns, look]);
 

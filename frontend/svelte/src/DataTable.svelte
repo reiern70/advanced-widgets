@@ -153,6 +153,8 @@
 	let selected = $state(0);
 
 	let instance: DynamicDataTable | null = null;
+	// what the next instance goes on with
+	let kept: { selection: unknown; keys: string[] } = { selection: undefined, keys: [] };
 	let shownRows = 0;
 	let startOver = false;
 
@@ -230,7 +232,7 @@
 		moveLabel: texts.moveColumn
 	}));
 
-	// the instance starts over when what it renders with changes
+	// the instance starts over when what it renders with changes, with the rows selected
 	$effect(() => {
 		const { config, mode, movable, ids, movableIndexes, offset, moveLabel } =
 			JSON.parse(setup) as {
@@ -244,6 +246,8 @@
 			};
 		return untrack(() => {
 			const table: DynamicDataTable = new DynamicDataTable({ ...config, look,
+				// another kind of selection starts anew
+				selectedKeys: kept.selection === config.selection ? kept.keys : [],
 				onBusy: (value) => (busy = value), load },
 				(action, key) => act(table, action, key), () => (itemCount = table.itemCount ?? 0));
 			instance = table;
@@ -266,6 +270,7 @@
 			}
 			return () => {
 				MovableColumns.detach(config.id);
+				kept = { selection: config.selection, keys: Array.from(table.selectedKeys) };
 				table.destroy();
 				instance = null;
 			};
