@@ -2,16 +2,16 @@
 # machine: the Java modules with their tests, and the frontend with its own, which the Maven build
 # runs with the Node it installs.
 #
-# The project depends on Wicket 11 with Wicket Islands, the branch islands-11.x of apache/wicket, until
-# a release has it. The workflow first builds the Wicket modules the project uses from that branch,
-# installs them into the Maven repository and builds the project against their version; run by hand
-# (Actions, Build, Run workflow), it does so with another branch or tag of apache/wicket, master for
-# example. The cache keeps that repository, with the commit Wicket was built from, so Wicket is built
-# again only when its branch moves on; it is saved even when the tests fail. Its keys start with
-# maven-central-: the caches before held the jars of the staging repository of Wicket 11.0.0, which
-# differ from those on Central and which Maven would not download again. When the build fails, its
-# errors are also given as annotations of the run, which show on the pull request and are readable
-# through the API without downloading the log.
+# The project depends on Wicket 11 with Wicket Islands ported to it, the branch islands-11.x of
+# apache/wicket, until it is on Wicket 12, where Islands stays. The workflow first builds the Wicket
+# modules the project uses from that branch, installs them into the Maven repository and builds the
+# project against their version; run by hand (Actions, Build, Run workflow), it does so with another
+# branch or tag of apache/wicket, master for example. The cache keeps that repository, with the
+# commit Wicket was built from, so Wicket is built again only when its branch moves on; it is saved
+# even when the tests fail. Its keys start with maven-central-: the caches before held the jars of
+# the staging repository of Wicket 11.0.0, which differ from those on Central and which Maven would
+# not download again. When the build fails, its errors are also given as annotations of the run,
+# which show on the pull request and are readable through the API without downloading the log.
 #
 # The actions are pinned by the commit of their release, the version in a comment, so that a tag
 # moved later cannot change what runs here; Dependabot (.github/dependabot.yml) proposes the new

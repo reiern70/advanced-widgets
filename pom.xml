@@ -69,8 +69,9 @@
 		<!-- whether Central publishes a release once validated, see the profile release -->
 		<central.autoPublish>false</central.autoPublish>
 		<!--
-		  Wicket 11 with Wicket Islands, apache/wicket#2057, until a release has it: the branch
-		  islands-11.x of apache/wicket, built and installed, see .github/workflows/build.yml
+		  Wicket 11 with Wicket Islands ported to it, until this is on Wicket 12, where Islands stays
+		  (apache/wicket#1834): the branch islands-11.x of apache/wicket, built and installed, see
+		  .github/workflows/build.yml
 		-->
 		<wicket.version>11.1.0-SNAPSHOT</wicket.version>
 		<slf4j.version>2.0.20</slf4j.version>
