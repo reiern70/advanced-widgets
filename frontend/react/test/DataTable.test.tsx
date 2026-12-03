@@ -166,6 +166,85 @@ describe('DataTable', () => {
 			expect(ref.current!.selectedKeys()).toEqual([]);
 		});
 
+	it('keeps the selection when columns are shown, hidden or moved', async () => {
+		const ref = createRef<DataTableHandle>();
+		const onSelectionChange = vi.fn();
+		const { container, rerender } = render(<DataTable ref={ref} columns={COLUMNS}
+			loadRows={loadRows} selection="many" onSelectionChange={onSelectionChange} />);
+		await waitFor(() => expect(rows(container).length).toBe(25));
+		const checkboxes = () => container.querySelectorAll<HTMLInputElement>(
+			'tbody .ant-data-table-select');
+		fireEvent.click(checkboxes()[1]);
+		fireEvent.click(container.querySelector('thead a.next')!);
+		await waitFor(() => expect(rows(container)[0][1]).toBe('Person 26'));
+		fireEvent.click(checkboxes()[0]);
+		expect(onSelectionChange).toHaveBeenLastCalledWith(['Person 02', 'Person 26']);
+
+		fireEvent.click(container.querySelector('[data-dt-column="number"]')!);
+		fireEvent.click(container.querySelector('[data-dt-apply]')!);
+		await waitFor(() => expect(rows(container)[0]).toEqual(['', 'Person 26', 'City 4', '26']));
+		expect(checkboxes()[0].checked).toBe(true);
+		expect(checkboxes()[1].checked).toBe(false);
+		expect(container.querySelector('thead .ant-data-table-selection-count')!.textContent)
+			.toBe('2 selected');
+		expect(ref.current!.selectedKeys()).toEqual(['Person 02', 'Person 26']);
+		expect(onSelectionChange).toHaveBeenCalledTimes(2);
+
+		// rows selected one at a time are another selection
+		rerender(<DataTable ref={ref} columns={COLUMNS} loadRows={loadRows} selection="one"
+			onSelectionChange={onSelectionChange} />);
+		await waitFor(() => expect(checkboxes()[0]?.checked).toBe(false));
+		expect(ref.current!.selectedKeys()).toEqual([]);
+	});
+
+	it('deselects rows through its ref, those it does not show too', async () => {
+		const ref = createRef<DataTableHandle>();
+		const onSelectionChange = vi.fn();
+		const { container } = render(<DataTable ref={ref} columns={COLUMNS} loadRows={loadRows}
+			selection="many" onSelectionChange={onSelectionChange} />);
+		await waitFor(() => expect(rows(container).length).toBe(25));
+		const checkboxes = () => container.querySelectorAll<HTMLInputElement>(
+			'tbody .ant-data-table-select');
+		[1, 2, 3].forEach((index) => fireEvent.click(checkboxes()[index]));
+		fireEvent.click(container.querySelector('thead a.next')!);
+		await waitFor(() => expect(rows(container)[0][1]).toBe('Person 26'));
+		fireEvent.click(checkboxes()[0]);
+
+		act(() => ref.current!.deselect(['Person 02', 'Person 26', 'Person 60']));
+		expect(onSelectionChange).toHaveBeenLastCalledWith(['Person 03', 'Person 04']);
+		expect(onSelectionChange).toHaveBeenCalledTimes(5);
+		expect(checkboxes()[0].checked).toBe(false);
+		expect(container.querySelector('thead .ant-data-table-selection-count')!.textContent)
+			.toBe('2 selected');
+
+		act(() => ref.current!.deselect(['Person 60']));
+		expect(onSelectionChange).toHaveBeenCalledTimes(5);
+	});
+
+	it('goes to the last page when the page shown has no rows any more', async () => {
+		const ref = createRef<DataTableHandle>();
+		let people = 51;
+		const load = vi.fn(async ({ first, count }: DataTableQuery) => ({ itemCount: people,
+			rows: PEOPLE.slice(0, people).slice(first, first + count).map((person) => (
+				{ key: person.name, data: person })) }));
+		const { container } = render(<DataTable ref={ref} columns={COLUMNS} loadRows={load} />);
+		await waitFor(() => expect(rows(container).length).toBe(25));
+		fireEvent.click(container.querySelector('thead a.last')!);
+		await waitFor(() => expect(label(container)).toBe('Showing 51 to 51 of 51'));
+
+		people = 50;
+		await act(() => ref.current!.reload());
+		await waitFor(() => expect(label(container)).toBe('Showing 26 to 50 of 50'));
+		expect(rows(container)[0][0]).toBe('Person 26');
+
+		people = 0;
+		await act(() => ref.current!.reload());
+		await waitFor(() => expect(label(container)).toBe('Showing 0 to 0 of 0'));
+		const loads = load.mock.calls.length;
+		await act(() => ref.current!.reload());
+		expect(load).toHaveBeenCalledTimes(loads + 1);
+	});
+
 	it('counts the selected rows in the navigation, with a bin deselecting them all', async () => {
 		const onSelectionChange = vi.fn();
 		const { container, rerender } = render(<DataTable columns={COLUMNS} loadRows={loadRows}
@@ -212,12 +291,23 @@ describe('DataTable', () => {
 
 	it('gives the header cells of the columns their minimum widths', async () => {
 		const columns = [{ ...COLUMNS[0], minWidth: 160 }, ...COLUMNS.slice(1)];
-		const { container } = render(<DataTable columns={columns} loadRows={loadRows}
+		const { container, rerender } = render(<DataTable columns={columns} loadRows={loadRows}
 			resizableColumns="stretch" adjustToParent />);
 		await waitFor(() => expect(rows(container).length).toBe(25));
 
-		const cells = Array.from(container.querySelectorAll('thead tr:last-child th'));
-		expect(cells.map((cell) => cell.getAttribute('data-min-width'))).toEqual(['160', null]);
+		const widths = () => Array.from(container.querySelectorAll('thead tr:last-child th'),
+			(cell) => cell.getAttribute('data-min-width'));
+		expect(widths()).toEqual(['160', null]);
+
+		// the one of the selection takes its checkboxes
+		rerender(<DataTable columns={columns} loadRows={loadRows} resizableColumns="stretch"
+			adjustToParent selection="many" />);
+		expect(widths()).toEqual(['36', '160', null]);
+
+		// a table without minimum widths is never wider than its parent
+		rerender(<DataTable columns={COLUMNS} loadRows={loadRows} resizableColumns="stretch"
+			adjustToParent selection="many" />);
+		expect(widths()).toEqual([null, null, null]);
 	});
 
 	it('shows and hides the hideable columns with the column chooser', async () => {

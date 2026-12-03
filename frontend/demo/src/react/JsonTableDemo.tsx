@@ -117,6 +117,7 @@ export function JsonTableDemo({ config }: { config: JsonTableConfig }) {
 			} else {
 				local.delete(key);
 			}
+			table.current?.deselect([key]);
 			setShown(null);
 			setMessages([{ level: 'info', text: format(texts.deleted, user.firstName,
 				user.lastName) }]);

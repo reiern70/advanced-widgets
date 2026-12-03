@@ -263,6 +263,23 @@ describe('DynamicDataTable', () => {
 		expect(action).toHaveBeenLastCalledWith('deselect', 'k2');
 	});
 
+	it('deselects rows, those it does not show too', () => {
+		const table = new DynamicDataTable(config({ selection: 'many', selectedKeys: ['k1', 'k2', 'k9'],
+			columns: [{ template: '<input type="checkbox" class="ant-data-table-select" ' +
+				'data-dt-action="select" data-dt-action-unchecked="deselect">' }] }), vi.fn(), null, null,
+		{ rows: rows(1, 2), itemCount: 2 });
+		const boxes = document.querySelectorAll<HTMLInputElement>('#table tbody .ant-data-table-select');
+		expect(Array.from(boxes, (box) => box.checked)).toEqual([true, true]);
+
+		expect(table.deselect(['k1', 'k9'])).toBe(true);
+		expect(Array.from(table.selectedKeys)).toEqual(['k2']);
+		expect(Array.from(boxes, (box) => box.checked)).toEqual([false, true]);
+		expect(boxes[0].closest('tr')!.className).not.toContain('selected');
+		expect(boxes[1].closest('tr')!.className).toContain('selected');
+
+		expect(table.deselect(['k1', 'k8'])).toBe(false);
+	});
+
 	it('checks a checkbox of a boolean of the row as its template says, and sends its actions', () => {
 		const action = vi.fn();
 		const data = rows(1, 2);

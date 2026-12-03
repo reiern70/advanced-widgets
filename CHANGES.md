@@ -11,6 +11,20 @@ change when it moves to that release candidate from the one before: what was ren
 gone and what the browser now sends under other names, which fails at run time rather than at
 compile time. The pages of the demo and its deployment are left out.
 
+## 11.0.0-RC12 (not released yet)
+
+What 11.0.0-RC11 has, and:
+
+- The `DataTable` of React and Svelte keeps the rows selected when its columns are chosen or moved
+  (#190), as it does while paging; it forgot them, without telling the application.
+- `deselect(keys)` of the `DataTable` of React and Svelte (#191) deselects rows, shown or not, such
+  as those the application deleted, which stayed selected and counted. In the core,
+  `DynamicDataTable#deselect(keys)`.
+- The `DataTable` of React and Svelte goes to its last page when the page shown has no rows any more
+  (#192), because they were deleted or another list was given; it stayed on an empty page.
+- The column of the selection checkboxes of a `DataTable` of React and Svelte is no longer squeezed
+  in a narrow table whose columns have a `minWidth` (#193).
+
 ## 11.0.0-RC11 (2026-12-03)
 
 What 11.0.0-RC10 has, and:
