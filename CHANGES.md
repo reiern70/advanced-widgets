@@ -20,6 +20,8 @@ What 11.0.0-RC11 has, and:
 - `deselect(keys)` of the `DataTable` of React and Svelte (#191) deselects rows, shown or not, such
   as those the application deleted, which stayed selected and counted. In the core,
   `DynamicDataTable#deselect(keys)`.
+- The `DataTable` of React and Svelte goes to its last page when the page shown has no rows any more
+  (#192), because they were deleted or another list was given; it stayed on an empty page.
 
 ## 11.0.0-RC11 (2026-12-03)
 
