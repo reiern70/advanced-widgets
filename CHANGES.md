@@ -60,6 +60,8 @@ What 10.11.0-RC15 has, and:
   `DynamicDataTable#deselect(keys)`.
 - The `DataTable` of React and Svelte goes to its last page when the page shown has no rows any more
   (#192), because they were deleted or another list was given; it stayed on an empty page.
+- The column of the selection checkboxes of a `DataTable` of React and Svelte is no longer squeezed
+  in a narrow table whose columns have a `minWidth` (#193).
 
 ## 10.11.0-RC15 (2026-12-01)
 

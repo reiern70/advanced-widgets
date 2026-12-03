@@ -291,12 +291,23 @@ describe('DataTable', () => {
 
 	it('gives the header cells of the columns their minimum widths', async () => {
 		const columns = [{ ...COLUMNS[0], minWidth: 160 }, ...COLUMNS.slice(1)];
-		const { container } = render(<DataTable columns={columns} loadRows={loadRows}
+		const { container, rerender } = render(<DataTable columns={columns} loadRows={loadRows}
 			resizableColumns="stretch" adjustToParent />);
 		await waitFor(() => expect(rows(container).length).toBe(25));
 
-		const cells = Array.from(container.querySelectorAll('thead tr:last-child th'));
-		expect(cells.map((cell) => cell.getAttribute('data-min-width'))).toEqual(['160', null]);
+		const widths = () => Array.from(container.querySelectorAll('thead tr:last-child th'),
+			(cell) => cell.getAttribute('data-min-width'));
+		expect(widths()).toEqual(['160', null]);
+
+		// the one of the selection takes its checkboxes
+		rerender(<DataTable columns={columns} loadRows={loadRows} resizableColumns="stretch"
+			adjustToParent selection="many" />);
+		expect(widths()).toEqual(['36', '160', null]);
+
+		// a table without minimum widths is never wider than its parent
+		rerender(<DataTable columns={COLUMNS} loadRows={loadRows} resizableColumns="stretch"
+			adjustToParent selection="many" />);
+		expect(widths()).toEqual([null, null, null]);
 	});
 
 	it('shows and hides the hideable columns with the column chooser', async () => {
