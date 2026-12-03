@@ -167,6 +167,35 @@ describe('DataTable', () => {
 			expect(component.selectedKeys()).toEqual([]);
 		});
 
+	it('keeps the selection when columns are shown, hidden or moved', async () => {
+		const onselectionchange = vi.fn();
+		const { container, component, rerender } = render(DataTable, { columns: COLUMNS, loadRows,
+			selection: 'many', onselectionchange });
+		await waitFor(() => expect(rows(container).length).toBe(25));
+		const checkboxes = () => container.querySelectorAll<HTMLInputElement>(
+			'tbody .ant-data-table-select');
+		checkboxes()[1].click();
+		await fireEvent.click(container.querySelector('thead a.next')!);
+		await waitFor(() => expect(rows(container)[0][1]).toBe('Person 26'));
+		checkboxes()[0].click();
+		expect(onselectionchange).toHaveBeenLastCalledWith(['Person 02', 'Person 26']);
+
+		container.querySelector<HTMLElement>('[data-dt-column="number"]')!.click();
+		container.querySelector<HTMLElement>('[data-dt-apply]')!.click();
+		await waitFor(() => expect(rows(container)[0]).toEqual(['', 'Person 26', 'City 4', '26']));
+		expect(checkboxes()[0].checked).toBe(true);
+		expect(checkboxes()[1].checked).toBe(false);
+		expect(container.querySelector('thead .ant-data-table-selection-count')!.textContent!.trim())
+			.toBe('2 selected');
+		expect(component.selectedKeys()).toEqual(['Person 02', 'Person 26']);
+		expect(onselectionchange).toHaveBeenCalledTimes(2);
+
+		// rows selected one at a time are another selection
+		await rerender({ selection: 'one' });
+		await waitFor(() => expect(checkboxes()[0]?.checked).toBe(false));
+		expect(component.selectedKeys()).toEqual([]);
+	});
+
 	it('counts the selected rows in the navigation, with a bin deselecting them all', async () => {
 		const onselectionchange = vi.fn();
 		const { container, rerender } = render(DataTable, { columns: COLUMNS, loadRows,
