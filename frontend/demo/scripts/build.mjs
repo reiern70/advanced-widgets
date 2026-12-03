@@ -16,9 +16,9 @@
  * Builds react-demo.js and svelte-demo.js, each a script with its framework inside, into the
  * package of the demo application's FrameworkTabs: dist is a resource directory of demo-app.
  *
- * It builds the chats of the Islands demo with the Vite plugin of Wicket Islands, as modules with a
- * manifest, into META-INF/wicket-islands, where Wicket looks for them: a module for each type of
- * island, sharing the islands runtime.
+ * It builds the chats of the Islands demo and the tables of the JSON Grid Islands demo with the Vite
+ * plugin of Wicket Islands, as modules with a manifest, into META-INF/wicket-islands, where Wicket
+ * looks for them: a module for each type of island, sharing the islands runtime.
  *
  * It copies CKEditor 5's browser build there too, with its style sheets, its German and Spanish
  * translations and its license, for the demo of the CKEditor component: the library holds no code
@@ -104,7 +104,9 @@ await build({
 		wicketIslands({
 			islands: {
 				'chat-react': 'src/islands/ChatIsland.tsx',
-				'chat-svelte': { module: 'src/islands/ChatIsland.svelte', ...svelteIslands }
+				'chat-svelte': { module: 'src/islands/ChatIsland.svelte', ...svelteIslands },
+				'table-react': 'src/islands/TableIsland.tsx',
+				'table-svelte': { module: 'src/islands/TableIsland.svelte', ...svelteIslands }
 			},
 			...reactIslands
 		})

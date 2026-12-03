@@ -104,6 +104,7 @@
 	<entry key="topic.who.keywords">wer bist, wer antwortet, bist du ein Mensch, künstliche Intelligenz</entry>
 	<entry key="topic.who.answer">Ich bin Wicket und antworte in Java auf dem Server. Keine KI: ich suche die Wörter deiner Frage in dem, was ich über die Widgets weiß. Beide Chats fragen mich über ihre Inseln, in Ajax-Requests dieser Seite.</entry>
 	<entry key="keywords.contacts">Kontakte, Beispiel, Anwendung, Personen</entry>
+	<entry key="keywords.jsonTableIsland">Grid-Inseln, JSON-Grid-Inseln, Tabelleninseln</entry>
 	<entry key="keywords.jsonTable">Tabelle, Zeilen, sortieren, blättern</entry>
 	<entry key="keywords.beanTable">Bean</entry>
 	<entry key="keywords.jsonList">Liste, Karten, endlos</entry>

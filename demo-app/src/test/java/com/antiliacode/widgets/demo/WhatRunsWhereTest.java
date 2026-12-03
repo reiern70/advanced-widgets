@@ -55,8 +55,8 @@ class WhatRunsWhereTest
 			"whatRunsWhere:overlay:body:support");
 		assertEquals(Demos.all().size(), support.size());
 		tester.assertLabel("whatRunsWhere:overlay:body:support:0:link:name", "Address Book");
-		tester.assertLabel("whatRunsWhere:overlay:body:support:2:link:name", "JSON Grid");
-		tester.assertLabel("whatRunsWhere:overlay:body:support:2:react", "Yes");
+		tester.assertLabel("whatRunsWhere:overlay:body:support:3:link:name", "JSON Grid");
+		tester.assertLabel("whatRunsWhere:overlay:body:support:3:react", "Yes");
 		tester.assertLabel("whatRunsWhere:overlay:body:support:0:react", "No");
 		tester.assertLabel("whatRunsWhere:overlay:title", "What runs where");
 		assertTrue(tester.getLastRenderedPage().isPageStateless());

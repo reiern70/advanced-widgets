@@ -478,7 +478,11 @@ public class IslandsPage extends DemoPage
 				Set<String> keywords = new LinkedHashSet<>();
 				for (Locale language : BasePage.LANGUAGES)
 				{
-					keywords.addAll(HelpDesk.keywordsOfName(stringIn(demo.nameKey(), language)));
+					// what islands are is a topic of its own, which the name of a demo of them hides
+					if (!demo.page().equals(JsonTableIslandPage.class))
+					{
+						keywords.addAll(HelpDesk.keywordsOfName(stringIn(demo.nameKey(), language)));
+					}
 					keywords.addAll(HelpDesk.keywords(stringIn("keywords." + demo.id(),
 						language)));
 				}

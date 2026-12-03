@@ -115,6 +115,7 @@
 	&lt;version&gt;&lt;!-- the latest on Maven Central --&gt;&lt;/version&gt;
 &lt;/dependency&gt;</entry>
 	<entry key="keywords.contacts">contacts, address, example, application, people</entry>
+	<entry key="keywords.jsonTableIsland">grid islands, json grid islands, table islands</entry>
 	<entry key="keywords.jsonTable">table, grid, rows, sort, paging, csv</entry>
 	<entry key="keywords.beanTable">bean, java beans</entry>
 	<entry key="keywords.jsonList">list, cards, infinite</entry>

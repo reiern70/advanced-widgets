@@ -14,7 +14,8 @@
 
 /*
  * What the chat islands of the Islands demo share, in React and in Svelte: their props, as
- * IslandsPage.java renders them, the answer to a question, and the texts they show.
+ * IslandsPage.java renders them, the answer to a question, and the texts they show. The table
+ * islands take from it what is not of chats.
  */
 
 import { IslandCallError, type IslandCallErrorKind } from '@apache-wicket/islands';
@@ -112,15 +113,22 @@ export function waiting(pending: PendingQuestion[], messages: ChatMessage[]): Pe
 }
 
 /**
- * @returns what to tell the user of a call that failed: what the server said of a question it
- *          rejected, or the text of the kind, as what Wicket says of the others is for developers
+ * @returns what to tell the user of a call that failed: what the server said of what it rejected,
+ *          or the text of the kind, as what Wicket says of the others is for developers
  */
-export function failure(error: unknown, texts: ChatTexts): string {
+export function failures(error: unknown, texts: Pick<ChatTexts, 'errors'>): string[] {
 	if (!(error instanceof IslandCallError)) {
-		return texts.errors.error;
+		return [texts.errors.error];
 	}
-	return error.kind === 'invalid' && error.messages.length > 0 ? error.messages.join(' ')
-		: texts.errors[error.kind];
+	return error.kind === 'invalid' && error.messages.length > 0 ? [...error.messages]
+		: [texts.errors[error.kind]];
+}
+
+/**
+ * @returns the failures of a call as one text
+ */
+export function failure(error: unknown, texts: Pick<ChatTexts, 'errors'>): string {
+	return failures(error, texts).join(' ');
 }
 
 /**
