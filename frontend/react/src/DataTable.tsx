@@ -16,7 +16,8 @@ import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, use
 	type MouseEvent, type ReactNode } from 'react';
 
 import { CLEAR_SELECTION_ICON, DATA_TABLE_TEXTS, DynamicDataTable, localRows,
-	MovableColumns, pageLinks, ResizableColumns, selectionColumn, SELECTION_ACTIONS, SHOW_COLUMNS,
+	MovableColumns, pageLinks, ResizableColumns, selectionColumn, SELECTION_ACTIONS,
+	SELECTION_MIN_WIDTH, SHOW_COLUMNS,
 	type DataTableColumnDef, type DataTableData, type DataTableFilter,
 	type DataTablePush, type DataTableQuery, type DataTableRow, type DataTableRowActions,
 	type DataTableSort, type DataTableTexts, type LookPart, partClasses,
@@ -500,7 +501,9 @@ export const DataTable = forwardRef<DataTableHandle, DataTableProps>(function Da
 					{navigationPosition !== 'bottom' && navigation}
 					<tr className={css('table-headers')}>
 						{withSelection && (
-							<th className={css('table-selection')} data-resizable="false">
+							<th className={css('table-selection')} data-resizable="false"
+								data-min-width={visible.some((column) => column.minWidth) ?
+									SELECTION_MIN_WIDTH : undefined}>
 								<div className={css('table-header')}>
 									<span className={css('table-sort-title')}>
 										{selection === 'many' && <input type="checkbox"
