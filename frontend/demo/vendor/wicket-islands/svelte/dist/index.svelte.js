@@ -14,7 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { getContext, mount, unmount } from 'svelte';
+import { getContext, mount, onDestroy, unmount } from 'svelte';
 import { readable } from 'svelte/store';
 export { IslandCallError, cspNonce } from '@apache-wicket/islands';
 const BINDING = Symbol('wicket-islands-svelte');
@@ -137,6 +137,25 @@ export function islandQuery(name, payload) {
             updates.delete(rescope);
         };
     });
+}
+/**
+ * Calls the listener whenever the response to any request of the page marks one of the given
+ * names as stale (`invalidate(name)`), with the names among them that it marked, until the
+ * component is destroyed. For data the component loads itself rather than with
+ * {@link islandQuery}, such as a table with its own paging and sorting, or a map.
+ *
+ * ```svelte
+ * onIslandInvalidation(['rows'], () => table.reload());
+ * ```
+ */
+export function onIslandInvalidation(names, listener) {
+    const stop = islandContext('onIslandInvalidation').onInvalidate(invalidated => {
+        const matching = invalidated.filter(name => names.includes(name));
+        if (matching.length > 0) {
+            listener(matching);
+        }
+    });
+    onDestroy(stop);
 }
 /**
  * The value of a form island as a Svelte store. Setting it updates the hidden input Wicket submits

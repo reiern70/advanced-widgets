@@ -64,6 +64,17 @@ export interface IslandQueryState<R> {
  */
 export declare function islandQuery<R>(name: string, payload?: unknown): Readable<IslandQueryState<R>>;
 /**
+ * Calls the listener whenever the response to any request of the page marks one of the given
+ * names as stale (`invalidate(name)`), with the names among them that it marked, until the
+ * component is destroyed. For data the component loads itself rather than with
+ * {@link islandQuery}, such as a table with its own paging and sorting, or a map.
+ *
+ * ```svelte
+ * onIslandInvalidation(['rows'], () => table.reload());
+ * ```
+ */
+export declare function onIslandInvalidation(names: readonly string[], listener: (names: readonly string[]) => void): void;
+/**
  * The value of a form island as a Svelte store. Setting it updates the hidden input Wicket submits
  * with the form, and fires its input and change events.
  */
