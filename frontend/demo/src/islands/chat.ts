@@ -17,7 +17,7 @@
  * IslandsPage.java renders them, the answer to a question, and the texts they show.
  */
 
-import { IslandCallError, type IslandCallErrorKind } from 'wicket-islands';
+import { IslandCallError, type IslandCallErrorKind } from '@apache-wicket/islands';
 
 /** A link of an answer, to a demo or to a site. */
 export interface ChatLink {

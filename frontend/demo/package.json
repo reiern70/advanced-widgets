@@ -12,23 +12,23 @@
 		"@antilia/core": "1.0.0-SNAPSHOT",
 		"@antilia/react": "1.0.0-SNAPSHOT",
 		"@antilia/svelte": "1.0.0-SNAPSHOT",
+		"@apache-wicket/islands": "file:vendor/wicket-islands/runtime",
+		"@apache-wicket/islands-react": "file:vendor/wicket-islands/react",
+		"@apache-wicket/islands-svelte": "file:vendor/wicket-islands/svelte",
 		"@tanstack/react-query": "^5.0.0",
 		"ckeditor5": "49.1.0",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
-		"svelte": "^5.57.3",
-		"wicket-islands": "file:vendor/wicket-islands/runtime",
-		"wicket-islands-react": "file:vendor/wicket-islands/react",
-		"wicket-islands-svelte": "file:vendor/wicket-islands/svelte"
+		"svelte": "^5.57.3"
 	},
 	"devDependencies": {
+		"@apache-wicket/vite-plugin-islands": "file:vendor/wicket-islands/vite-plugin",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@types/react": "^19.3.0",
 		"@types/react-dom": "^19.3.0",
 		"@vitejs/plugin-react": "^6.3.0",
 		"svelte-check": "^4.7.8",
 		"typescript": "^7.0.2",
-		"vite": "^8.3.8",
-		"vite-plugin-wicket-islands": "file:vendor/wicket-islands/vite-plugin"
+		"vite": "^8.3.8"
 	}
 }

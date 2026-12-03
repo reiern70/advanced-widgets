@@ -2,9 +2,7 @@
 	"extends": "../tsconfig.base.json",
 	"compilerOptions": {
 		"jsx": "react-jsx",
-		"types": ["svelte"],
-		// the sources of Wicket Islands, in vendor, are checked too, and are not written for it
-		"noImplicitOverride": false
+		"types": ["svelte"]
 	},
 	"include": ["src"]
 }

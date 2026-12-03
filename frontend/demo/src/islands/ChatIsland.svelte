@@ -21,7 +21,7 @@
 	import { untrack } from 'svelte';
 
 	import { Button, lookOf, Scrollable, setLook } from '@antilia/svelte';
-	import { getIsland } from 'wicket-islands-svelte';
+	import { getIsland } from '@apache-wicket/islands-svelte';
 
 	import { ask, authorOf, failure, format, keepFocus, lookElement, newClientId, timeOf, waiting,
 		type ChatProps, type PendingQuestion } from './chat.js';

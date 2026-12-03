@@ -26,6 +26,9 @@
  * any application does. Its version goes beside it, for the demo to tell.
  */
 
+import { reactIslands } from '@apache-wicket/islands-react/vite';
+import { svelteIslands } from '@apache-wicket/islands-svelte/vite';
+import wicketIslands from '@apache-wicket/vite-plugin-islands';
 import react from '@vitejs/plugin-react';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -33,9 +36,6 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
-import wicketIslands from 'vite-plugin-wicket-islands';
-import { reactIslands } from 'wicket-islands-react/vite';
-import { svelteIslands } from 'wicket-islands-svelte/vite';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'dist', 'com', 'antiliacode', 'widgets', 'demo', 'frameworks');
@@ -114,7 +114,9 @@ await build({
 		__SVELTE_VERSION__: JSON.stringify(svelteVersion)
 	},
 	// the packages of the islands are linked from vendor: their imports resolve here
-	resolve: { dedupe: ['react', 'react-dom', 'svelte', 'wicket-islands', '@tanstack/react-query'] },
+	resolve: {
+		dedupe: ['react', 'react-dom', 'svelte', '@apache-wicket/islands', '@tanstack/react-query']
+	},
 	build: {
 		outDir: islandsOut,
 		emptyOutDir: false,

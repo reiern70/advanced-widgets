@@ -16,7 +16,7 @@ import { useEffect, useLayoutEffect, useRef, useState, version, type FormEvent,
 	type KeyboardEvent } from 'react';
 
 import { Button, LookProvider, lookOf, Scrollable, type ScrollableHandle } from '@antilia/react';
-import { useIsland } from 'wicket-islands-react';
+import { useIsland } from '@apache-wicket/islands-react';
 
 import { ask, authorOf, failure, format, keepFocus, lookElement, newClientId, timeOf, waiting,
 	type ChatProps, type PendingQuestion } from './chat.js';

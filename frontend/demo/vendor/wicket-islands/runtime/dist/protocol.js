@@ -14,26 +14,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 /**
- * Installs React Fast Refresh in a page Vite does not serve itself.
+ * The version of the protocol between the runtime and the Wicket Islands Java module: the markup
+ * of the host, the island state, the calls and their answers. The islands of separately built
+ * bundles share the runtime of the bundle that loaded first, so it also covers the contract
+ * between the runtime and the island modules, `IslandContext` and `IslandModule`: it
+ * changes with every change to them, additions included. It is the same number as
+ * `Island.PROTOCOL` on the server, and changes with it.
  */
-export const reactRefreshPreamble = `import RefreshRuntime from '/@react-refresh';
-RefreshRuntime.injectIntoGlobalHook(window);
-window.$RefreshReg$ = () => {};
-window.$RefreshSig$ = () => (type) => type;
-window.__vite_plugin_react_preamble_installed__ = true;
-`;
-
-/**
- * The options of the Wicket Islands Vite plugin for React islands: island modules export a plain
- * component, which keeps them eligible for Fast Refresh.
- *
- * ```js
- * wicketIslands({ islands: { 'treasure-board': 'src/TreasureBoard.tsx' }, ...reactIslands })
- * ```
- */
-export const reactIslands = {
-	adapter: 'wicket-islands-react',
-	devPreamble: reactRefreshPreamble
-};
+export const PROTOCOL = 1;
