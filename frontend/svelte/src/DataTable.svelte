@@ -186,6 +186,12 @@
 		shownRows = (more ? shownRows : 0) + loaded.rows.length;
 		const top = startOver;
 		startOver = false;
+		// the rows of the last page are gone
+		const last = Math.max(0, Math.ceil(loaded.itemCount / current.pageSize) - 1);
+		if (!more && !current.infinite && current.page > last && page === current.page &&
+			pageSize === current.pageSize && filter === current.filter) {
+			page = last;
+		}
 		itemCount = loaded.itemCount;
 		range = current.infinite ? { first: 0, count: shownRows } :
 			{ first, count: loaded.rows.length };
