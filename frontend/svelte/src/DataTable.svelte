@@ -20,13 +20,13 @@
   moved, resized, hidden and shown. Bound with bind:this, the component reloads the rows with
   reload(), repaints one with renderRow(key, data), tells the selected rows with selectedKeys()
   and deselects them all with clearSelection(), as the button of the count of the selected rows
-  in the navigation does.
+  in the navigation does, or some of them with deselect(keys).
 -->
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
 	import { CLEAR_SELECTION_ICON, DATA_TABLE_TEXTS, DynamicDataTable, localRows,
 		MovableColumns, pageLinks, ResizableColumns, selectionColumn, SELECTION_ACTIONS,
-		SHOW_COLUMNS, type DataTableColumnDef, type DataTableData,
+		SELECTION_MIN_WIDTH, SHOW_COLUMNS, type DataTableColumnDef, type DataTableData,
 		type DataTableFilter, type DataTablePush, type DataTableQuery, type DataTableRow,
 		type DataTableRowActions, type DataTableSort, type DataTableTexts, type LookPart,
 		partClasses,
@@ -521,7 +521,9 @@
 			{#if navigationPosition !== 'bottom'}{@render navigation()}{/if}
 			<tr class={css('table-headers')}>
 				{#if withSelection}
-					<th class={css('table-selection')} data-resizable="false">
+					<th class={css('table-selection')} data-resizable="false"
+						data-min-width={visible.some((column) => column.minWidth) ?
+							SELECTION_MIN_WIDTH : undefined}>
 						<div class={css('table-header')}>
 							<span class={css('table-sort-title')}>
 								{#if selection === 'many'}

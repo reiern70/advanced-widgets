@@ -165,6 +165,12 @@ export interface DataTableRows {
 export type DataTableFilter = (data: unknown, filter: string) => boolean;
 
 /**
+ * The narrowest the column of the selection checkboxes gets, in pixels, in a table with a minWidth
+ * on any of its columns: it takes the checkboxes. A table without one is as wide as its parent.
+ */
+export const SELECTION_MIN_WIDTH = 36;
+
+/**
  * How long a filter whose rows come from the server waits for the user to pause typing, in
  * milliseconds, as Wicket's FilterBehavior does: each key within it puts the request off again, so
  * a word typed quickly costs one request. A filter over rows the browser already has filters at
