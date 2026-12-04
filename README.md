@@ -70,12 +70,14 @@ demo is in `demo-app` and `frontend/demo`.
 ## Themes and looks
 
 A theme is a CSS class setting the `--antilia-theme-*` custom properties that the style sheets of
-all components read. `ThemeBehavior` puts one on an element, the page's body for instance, and
-every component inside it follows: `Theme.DEFAULT`, `BLUE`, `RED`, `DARK`, `BOOTSTRAP` and others,
-or a class of your own made with the theme editor of the demo. A look gives the shapes and the
-CSS classes of the parts: the components' own, Bootstrap's or daisyUI's (only the framework's
-style sheet, never a script; daisyUI's prebuilt one needs no build of Tailwind). Themes and looks
-switch by class only, so a strict Content Security Policy is no obstacle.
+all components read. `ThemeBehavior` puts one on an element, the page's body for instance, and every
+component inside it follows: `Theme.DEFAULT`, `BLUE`, `RED`, `DARK`, `BOOTSTRAP` and others, or a
+class of your own, made with the theme editor of the demo, which an `ITheme` of yours puts on as
+`ThemeBehavior` does the others, with its style sheet, and `ThemeChoice` lists among them. A look
+gives the shapes and the CSS classes of the parts: the components' own, Bootstrap's or daisyUI's
+(only the framework's style sheet, never a script; daisyUI's prebuilt one needs no build of
+Tailwind). Themes and looks switch by class only, so a strict Content Security Policy is no
+obstacle.
 
 ## Requirements
 

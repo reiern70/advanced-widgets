@@ -126,9 +126,10 @@ public interface ILook extends IClusterable
 	 * @param tag
 	 *            the tag of the element in the look
 	 * @param theme
-	 *            the theme of the element, {@code null} for none
+	 *            the theme of the element, {@code null} for none: it takes the theme of an
+	 *            element around it
 	 */
-	default void onComponentTag(ComponentTag tag, Theme theme)
+	default void onComponentTag(ComponentTag tag, ITheme theme)
 	{
 	}
 }

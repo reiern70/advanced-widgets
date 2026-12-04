@@ -62,6 +62,25 @@ What 10.11.0-RC15 has, and:
   (#192), because they were deleted or another list was given; it stayed on an empty page.
 - The column of the selection checkboxes of a `DataTable` of React and Svelte is no longer squeezed
   in a narrow table whose columns have a `minWidth` (#193).
+- An application's own theme (#188): `ITheme`, which `Theme` implements, is a CSS class setting the
+  `--antilia-theme-*` properties, whether it is dark, and what it renders in the page, its style
+  sheet for one, after `Theme.CSS`. `ThemeBehavior` puts it on a component as it does a `Theme`,
+  with a look or without, and `ThemeChoice` lists it among the others, with
+  `ThemeChoice(id, theme, themes)`, by the name the application gives `theme.<css class>`. A look
+  follows its color mode, Bootstrap's components dark in a dark one. The demo has a theme of its
+  own, teal, in its top bar and in the theme editor.
+
+**Upgrading:**
+
+- `ThemeChoice` is a `DropDownChoice<ITheme>`, its model an `IModel<ITheme>`, as `LookChoice`'s is
+  an `IModel<ILook>`. It sends the CSS class of the theme chosen, `antilia-theme-blue`, instead of
+  the name of the constant, `BLUE`, and its names are `theme.<css class>`,
+  `theme.antilia-theme-blue` for one, instead of `Theme.BLUE`: an application that gave the themes
+  names of its own renames their keys.
+- `ThemeBehavior`'s constructors take an `ITheme` or an `IModel<? extends ITheme>`, a `Theme` or an
+  `IModel<Theme>` as before: an application compiled against 10.11.0-RC15 is compiled again.
+- `ILook#onComponentTag(tag, theme)` takes an `ITheme`: a look of the application's own that
+  overrides it changes the type of its parameter.
 
 ## 10.11.0-RC15 (2026-12-01)
 
