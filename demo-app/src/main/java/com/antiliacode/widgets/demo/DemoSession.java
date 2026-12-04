@@ -28,9 +28,10 @@ import com.antiliacode.widgets.throttle.Throttle;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
- * The session of the demo application: remembers the theme, a {@link Theme} or a {@link DemoTheme}, and the {@link AjaxEngine} the
- * user chose for every page, the team of the modal demo, whether the visitor showed there is a
- * person, and the account of the administrator. It records nothing about the visitor.
+ * The session of the demo application: remembers the theme, a {@link Theme} or a {@link DemoTheme},
+ * and the {@link AjaxEngine} the user chose for every page, the team of the modal demo, whether the
+ * visitor showed there is a person, and the account of the administrator. It records nothing about
+ * the visitor.
  * <p>
  * The public pages are stateless, so a session is only kept once there is something to keep: a
  * choice or an account; the setters bind it. A visitor who only looks gets none.
