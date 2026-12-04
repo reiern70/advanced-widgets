@@ -36,6 +36,7 @@
 	let departure = $state(initial.departure);
 	let chosenLocale = $state(initial.calendarLocale);
 	let messages = $state<Message[]>([]);
+	let deadline = $state('');
 
 	const locale = $derived(calendarLocale(config, chosenLocale));
 	const choices = $derived(describe(config, { born, start, appointment, departure,
@@ -74,6 +75,16 @@
 				<DateTimePicker name="departure" bind:value={departure} {...config.dateTimeTexts}
 					{locale} />
 			</label>
+		</section>
+		<section>
+			<h3>{texts.boxTitle}</h3>
+			<div class="datepicker-demo__box">
+				<p>{texts.boxText}</p>
+				<label class="datepicker-demo__field">
+					{texts.deadline}
+					<DatePicker name="deadline" bind:value={deadline} {...config.dateTexts} {locale} />
+				</label>
+			</div>
 		</section>
 		<section>
 			<h3>{texts.localeTitle}</h3>

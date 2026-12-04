@@ -26,6 +26,9 @@
 	<entry key="calendarLocale">Kalender in</entry>
 	<entry key="calendarLocale.page">Die Sprache der Seite</entry>
 	<entry key="disabledTitle">Deaktiviert</entry>
+	<entry key="boxTitle">In einem Kasten, der scrollt</entry>
+	<entry key="boxText">Dieser Kasten scrollt und schneidet ab, was über ihn hinausgeht. Der Kalender öffnet sich über der ganzen Seite, in einer Ebene am Ende des Body, und folgt dem Feld, während der Kasten scrollt.</entry>
+	<entry key="deadline">Frist</entry>
 	<entry key="send">Senden</entry>
 	<entry key="nothing">nichts</entry>
 	<entry key="choices">Geboren {0}; Vertrag ab {1}; Termin {2}; Abreise {3}.</entry>

@@ -73,14 +73,14 @@ export function setHost(host?: Host): void {
 }
 
 /**
- * Calls a listener when an update of the page is about to remove an element, itself or one of its
- * ancestors.
+ * Calls a listener when an update of the page is about to remove a node, an element or the comment
+ * left in the place of one, itself or one of its ancestors.
  *
- * @param element the element
+ * @param element the node
  * @param listener called once at most
  * @returns stops listening
  */
-export function onRemoving(element: Element, listener: () => void): Unsubscribe {
+export function onRemoving(element: Node, listener: () => void): Unsubscribe {
 	let unsubscribe: Unsubscribe | undefined = undefined;
 	let done = false;
 	unsubscribe = getHost().onNodeRemoving((removed) => {

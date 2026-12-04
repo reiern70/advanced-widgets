@@ -43,7 +43,8 @@
  * popover takes the element of that id back then, and places itself again as its size changes.
  */
 
-import { LOOK_ATTRIBUTE, lookOf, partClasses, type Look, type LookPart } from './look.js';
+import { LOOK_ATTRIBUTE, lookOf, partClasses, THEME_PROPERTIES, type Look, type LookPart } from
+	'./look.js';
 
 /** A side of its trigger a popover opens on. */
 export type PopoverSide = 'top' | 'bottom' | 'left' | 'right';
@@ -134,10 +135,7 @@ export const POPOVER_ARROW_PROPERTY = '--antilia-popover-arrow';
 const MAX_WIDTH_PROPERTY = '--antilia-popover-max-width';
 
 /** The custom properties of the themes, which a popover takes from its trigger. */
-export const THEME_PROPERTIES = ['primary', 'primary-dark', 'on-primary', 'accent', 'text',
-	'surface', 'surface-alt', 'hover', 'selected', 'highlight', 'toolbar', 'border', 'progress',
-	'progress-dark', 'track', 'veil', 'color-scheme', 'success', 'error', 'warning', 'info']
-	.map((name) => '--antilia-theme-' + name);
+export { THEME_PROPERTIES };
 
 /** How far the popover stays from its trigger, beyond its arrow, and from the edges, in pixels. */
 const GAP = 10;

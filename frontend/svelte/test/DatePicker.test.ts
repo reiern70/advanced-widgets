@@ -28,8 +28,9 @@ function click(element: HTMLElement): void {
 	flushSync();
 }
 
-function day(container: HTMLElement, iso: string): HTMLButtonElement {
-	return container.querySelector(`button[data-value="${iso}"]`)!;
+/** A day of the open calendar, which is in the layer at the end of the body, not in the picker. */
+function day(iso: string): HTMLButtonElement {
+	return document.querySelector(`.antilia-layer button[data-value="${iso}"]`)!;
 }
 
 afterEach(cleanup);
@@ -50,7 +51,7 @@ describe('DatePicker', () => {
 		const { container } = render(Bound, { value: '2026-10-09' });
 
 		click(container.querySelector<HTMLButtonElement>('.antilia-datepicker-toggle')!);
-		click(day(container, '2026-10-20'));
+		click(day('2026-10-20'));
 		expect(container.querySelector('p')?.textContent).toBe('2026-10-20');
 		expect(field(container).value).toBe('20.10.2026');
 
