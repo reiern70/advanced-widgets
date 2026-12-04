@@ -18,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
-import java.nio.file.Path;
 
 import org.apache.wicket.RuntimeConfigurationType;
 import org.apache.wicket.util.tester.WicketTester;
@@ -88,9 +87,7 @@ class DevelopmentSwitchesTest
 	@Test
 	void theApplicationRunsInDeploymentUnlessToldOtherwise() throws Exception
 	{
-		String basedir = System.getProperty("basedir");
-		String webXml = Files.readString(Path.of(basedir != null ? basedir : ".",
-			"src/main/webapp/WEB-INF/web.xml"));
+		String webXml = Files.readString(Webapp.file("WEB-INF/web.xml"));
 
 		assertTrue(webXml.replaceAll("\\s+", "").contains("<context-param><param-name>" +
 			"configuration</param-name><param-value>deployment</param-value></context-param>"),

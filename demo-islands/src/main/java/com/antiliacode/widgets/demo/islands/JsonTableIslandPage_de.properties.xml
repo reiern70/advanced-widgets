@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<!--
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<properties>
+	<entry key="title">JSON-Grid-Inseln</entry>
+	<entry key="explanation">&lt;p&gt;Das JSON-Grid zweimal in dieser Wicket-Seite: einmal von React gezeichnet, einmal von Svelte. Es sind &lt;em&gt;Inseln&lt;/em&gt; (Wicket Islands, apache/wicket#1834, vorgeschlagen für Wicket 12): der Browser zeichnet sie, Wicket beantwortet ihre Aufrufe, und beide Seiten ändern dieselben tausend Benutzer.&lt;/p&gt;&lt;ol&gt;&lt;li&gt;&lt;strong&gt;Zeilen mit einem Aufruf ohne Seite.&lt;/strong&gt; Eine Tabelle holt ihre Zeilen mit &lt;code&gt;call('rows', { first, count, sort, filter })&lt;/code&gt;. Der Aufruf geht an einen Endpunkt der Anwendung, nicht an die Seite: er läuft außerhalb der Sperre der Seite, also blättern, sortieren und filtern beide Tabellen, während die Seite beschäftigt ist. Die Antwort sind Records, die für den Browser gemacht sind.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Aktionen mit Aufrufen der Seite.&lt;/strong&gt; &lt;em&gt;Neuer Benutzer&lt;/em&gt;, &lt;em&gt;Bearbeiten&lt;/em&gt; und &lt;em&gt;Löschen&lt;/em&gt; sind Formulare des Frameworks, und Speichern oder Löschen ist eine Ajax-Anfrage der Seite, die in derselben Antwort Wickets Bereich unten erneuert. Im Browser wird nichts geprüft: lass ein Feld leer, und Wicket weist das Promise mit seinen Meldungen zurück, in deiner Sprache, und das Formular zeigt sie.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Ein Aufruf öffnet einen Dialog von Wicket.&lt;/strong&gt; &lt;em&gt;In Wicket bearbeiten&lt;/em&gt;, im Formular einer Insel, ruft &lt;code&gt;call('edit', { key })&lt;/code&gt; auf: die Seite öffnet ihr eigenes Formular in ihrem eigenen Modal.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Wicket sagt den Inseln, was veraltet ist.&lt;/strong&gt; Speichere in Wickets Formular oder in einer der Inseln: der Server erklärt die Benutzer für veraltet, &lt;code&gt;IslandTargets.invalidate(target, "users")&lt;/code&gt;, und beide Tabellen laden die gezeigten Zeilen neu, auf ihrer Seite, sortiert, gefiltert und gerollt, wie sie sind.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Die Auswahl geht an Wicket.&lt;/strong&gt; Wähle Zeilen aus: die Insel ruft &lt;code&gt;select&lt;/code&gt; auf, und ein Bereich von Wicket nennt die Benutzer und zeigt den zuletzt ausgewählten.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Neuzeichnen überleben.&lt;/strong&gt; Blättere, sortiere, filtere, wähle aus, verschiebe oder verbreitere Spalten, dann &lt;em&gt;Container neu zeichnen&lt;/em&gt;: Wicket ersetzt das Markup um die Tabellen, und die Laufzeit zieht die lebenden Tabellen in ihre neuen Wirte um. &lt;em&gt;Inseln ersetzen&lt;/em&gt; setzt neue Komponenten an ihre Stelle: die Tabellen fangen von vorn an.&lt;/li&gt;&lt;/ol&gt;&lt;p&gt;Alle, die sich angemeldet haben, teilen die Benutzer: was du änderst, sehen die anderen.&lt;/p&gt;</entry>
+	<entry key="intro">Tausend Benutzer in einer Tabelle von React und in einer von Svelte. Ändere einen Benutzer in der einen oder in Wicket: die andere zieht nach.</entry>
+	<entry key="containerRendered">Der Container der Inseln, von Wicket gezeichnet um {0}</entry>
+	<entry key="serverTitle">Wicket, auf dem Server</entry>
+	<entry key="serverRendered">Gezeichnet um {0}</entry>
+	<entry key="selection.none">Niemand ausgewählt</entry>
+	<entry key="selection.some">{0} ausgewählt: {1}</entry>
+	<entry key="details.born">Geboren</entry>
+	<entry key="details.address">Adresse</entry>
+	<entry key="details.homePhone">Telefon privat</entry>
+	<entry key="details.cellPhone">Mobiltelefon</entry>
+	<entry key="noEvents">Noch nichts geändert.</entry>
+	<entry key="wicket.newUser">Neuer Benutzer, in Wicket</entry>
+	<entry key="form.newUser">Neuer Benutzer, in Wicket</entry>
+	<entry key="form.editUser">${firstName} ${lastName} bearbeiten, in Wicket</entry>
+	<entry key="rerender">Container neu zeichnen</entry>
+	<entry key="replace">Inseln ersetzen</entry>
+	<entry key="actionsHint">Neu zeichnen hält die Tabellen am Leben, mit Seite, Sortierung, Filter, Auswahl und Spalten; Ersetzen hängt neue ein.</entry>
+	<entry key="rerendered">die Inseln leben weiter</entry>
+	<entry key="replaced">neue Schlüssel, neu eingehängt</entry>
+	<entry key="via.wicket">Wicket</entry>
+	<entry key="log.form">sein Formular</entry>
+	<entry key="log.saved">{0} gespeichert, beide Tabellen benachrichtigt</entry>
+	<entry key="log.deleted">{0} gelöscht, beide Tabellen benachrichtigt</entry>
+	<entry key="log.opened">Wickets Formular für {0} geöffnet</entry>
+	<entry key="log.rejected">zurückgewiesen: {0} Felder falsch</entry>
+	<entry key="call.tooMany">Bitte höchstens {0} Benutzer auswählen.</entry>
+	<entry key="call.noFields">Es gibt keinen Benutzer zum Speichern.</entry>
+	<entry key="call.full">Die Demo behält höchstens {0} Benutzer: lösche zuerst einige.</entry>
+	<entry key="call.userGone">Diesen Benutzer gibt es nicht mehr.</entry>
+	<entry key="call.tooLong">'{0}' ist länger als {1} Zeichen.</entry>
+	<entry key="call.unknownCountry">Wähle ein Land.</entry>
+	<entry key="table.label">Tabelle in {0}</entry>
+	<entry key="table.life">Eingehängt um {0} · Props erneuert: {1}</entry>
+	<entry key="table.summary">{0} Benutzer, im Durchschnitt {1} Jahre alt</entry>
+	<entry key="table.editInWicket">In Wicket bearbeiten</entry>
+	<entry key="table.error.invalid">Wicket konnte das nicht annehmen.</entry>
+	<entry key="table.error.forbidden">Wicket erlaubt das nicht.</entry>
+	<entry key="table.error.expired">Die Seite ist abgelaufen: lade sie neu.</entry>
+	<entry key="table.error.error">Wicket konnte nicht antworten.</entry>
+	<entry key="table.error.network">Der Aufruf hat Wicket nicht erreicht: prüfe die Verbindung.</entry>
+</properties>

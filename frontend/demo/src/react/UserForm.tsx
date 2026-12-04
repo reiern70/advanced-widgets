@@ -22,10 +22,12 @@ import { FIELDS, fieldsOf, MAX_LENGTH, validate, type UserFields,
 import { Feedback } from './Feedback.js';
 
 /**
- * The form of a user, every field required, in the markup of the Wicket one.
+ * The form of a user, every field required, in the markup of the Wicket one. Given what the server
+ * rejected, it leaves the checking to the server and shows that instead.
  */
-export function UserForm({ texts, user, countries, onSave, onCancel }: { texts: UserFormTexts;
-	user: User | null; countries: Choice[]; onSave(fields: UserFields): void; onCancel(): void }) {
+export function UserForm({ texts, user, countries, rejected, onSave, onCancel }: {
+	texts: UserFormTexts; user: User | null; countries: Choice[]; rejected?: string[];
+	onSave(fields: UserFields): void; onCancel(): void }) {
 	const [fields, setFields] = useState(() => fieldsOf(user));
 	// a new user has no country until one is chosen, rather than the first of the list
 	const [choices] = useState(() => user?.country ? countries :
@@ -33,7 +35,7 @@ export function UserForm({ texts, user, countries, onSave, onCancel }: { texts: 
 	const [errors, setErrors] = useState<Partial<UserFields>>({});
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
-		const found = validate(texts, fields);
+		const found = rejected ? {} : validate(texts, fields);
 		setErrors(found);
 		if (!Object.keys(found).length) {
 			onSave(fields);
@@ -51,8 +53,8 @@ export function UserForm({ texts, user, countries, onSave, onCancel }: { texts: 
 	);
 	return (
 		<form className="user-edit" onSubmit={submit} noValidate>
-			<Feedback messages={FIELDS.filter((field) => errors[field])
-				.map((field) => ({ level: 'error', text: errors[field]! }))} />
+			<Feedback messages={(rejected ?? FIELDS.flatMap((field) => errors[field] ?? []))
+				.map((text) => ({ level: 'error', text }))} />
 			{input('firstName', 'given-name')}
 			{input('lastName', 'family-name')}
 			<label>

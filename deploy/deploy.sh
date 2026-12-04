@@ -1,6 +1,10 @@
 #!/bin/sh
 # Builds the demo application here and puts it online:
 #   deploy/deploy.sh ubuntu@<static-ip>
+# The site runs the WAR of demo-islands: the demo application with the demos of Wicket Islands,
+# built with the profile islands against our copy of Wicket with Islands, which
+# demo-islands/install-wicket.sh installs first, when the branch islands-10.x of apache/wicket has
+# moved on (WICKET_REPOSITORY and WICKET_REF, such as a local clone of Wicket, build another one).
 # The WAR is built on this machine, copied with the files of this folder to /opt/antilia-widgets
 # on the instance, and started there by start.sh, which checks .env first and refuses settings
 # that would open the site. The image running before is kept as antilia-widgets:previous, to go
@@ -15,8 +19,9 @@ ROOT=$(dirname "$DEPLOY")
 REMOTE=/opt/antilia-widgets
 
 cd "$ROOT"
-mvn -q -pl demo-app -am clean package -DskipTests
-WAR=$(ls -t demo-app/target/demo-app-*.war | head -n 1)
+demo-islands/install-wicket.sh
+mvn -q -Pislands -pl demo-islands -am clean package -DskipTests
+WAR=$(ls -t demo-islands/target/demo-islands-*.war | head -n 1)
 
 rsync -az --checksum "$WAR" "$TARGET:$REMOTE/ROOT.war"
 rsync -az "$DEPLOY/Dockerfile" "$DEPLOY/.dockerignore" "$DEPLOY/compose.yaml" \

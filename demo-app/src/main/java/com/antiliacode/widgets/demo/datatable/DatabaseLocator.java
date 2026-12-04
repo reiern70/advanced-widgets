@@ -18,7 +18,7 @@ package com.antiliacode.widgets.demo.datatable;
  */
 public final class DatabaseLocator
 {
-	private static final UsersDatabase LARGE = new UsersDatabase(1000);
+	private static volatile UsersDatabase large = new UsersDatabase(1000);
 
 	private DatabaseLocator()
 	{
@@ -29,6 +29,15 @@ public final class DatabaseLocator
 	 */
 	public static UsersDatabase getLargeDatabase()
 	{
-		return LARGE;
+		return large;
+	}
+
+	/**
+	 * Starts again with a thousand new users, for the tests that count the users every visitor
+	 * shares after changing them, such as those of the table islands in demo-islands.
+	 */
+	public static void reset()
+	{
+		large = new UsersDatabase(1000);
 	}
 }

@@ -32,6 +32,7 @@ import org.apache.wicket.request.Response;
 import org.apache.wicket.request.component.IRequestablePage;
 import org.apache.wicket.request.cycle.IRequestCycleListener;
 import org.apache.wicket.request.cycle.RequestCycle;
+import org.apache.wicket.resource.loader.ClassStringResourceLoader;
 import org.apache.wicket.settings.StoreSettings;
 import org.apache.wicket.util.string.Strings;
 
@@ -278,6 +279,15 @@ public class WicketApplication extends WebApplication
 		// CKEditor as the demo brings it, the browser build of ckeditor5 under the GPL, with the
 		// license key of the application: the components hold no code of CKEditor
 		CKEditorLibrary.set(this, CKEditorAssets.library());
+
+		// the demos of the modules on the class path, such as those of Wicket Islands: their texts,
+		// in the bundle of the module's class, and their pages
+		for (DemoModule module : DemoModule.all())
+		{
+			getResourceSettings().getStringResourceLoaders()
+				.add(new ClassStringResourceLoader(module.getClass()));
+			module.init(this);
+		}
 
 		mountPage("address-book", ContactsPage.class);
 		mountPage("dynamic-data-table", DynamicDataTablePage.class);
