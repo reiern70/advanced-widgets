@@ -21,7 +21,6 @@ import org.apache.wicket.csp.CSPDirective;
 import org.apache.wicket.csp.CSPDirectiveSrcValue;
 import org.apache.wicket.csp.FixedCSPValue;
 import org.apache.wicket.Session;
-import org.apache.wicket.islands.IslandSettings;
 import org.apache.wicket.markup.html.WebPage;
 import org.apache.wicket.markup.html.form.upload.resource.FileUploadResourceReference;
 import org.apache.wicket.pageStore.IPageStore;
@@ -33,6 +32,7 @@ import org.apache.wicket.request.Request;
 import org.apache.wicket.request.Response;
 import org.apache.wicket.request.component.IRequestablePage;
 import org.apache.wicket.request.resource.ResourceReference;
+import org.apache.wicket.resource.loader.ClassStringResourceLoader;
 import org.apache.wicket.settings.JavaScriptLibrarySettings;
 import org.apache.wicket.settings.StoreSettings;
 import org.apache.wicket.util.lang.Bytes;
@@ -69,9 +69,6 @@ import com.antiliacode.widgets.demo.error.AccessDeniedPage;
 import com.antiliacode.widgets.demo.error.InternalErrorPage;
 import com.antiliacode.widgets.demo.error.NotFoundPage;
 import com.antiliacode.widgets.demo.error.PageExpiredPage;
-import com.antiliacode.widgets.demo.islands.IslandsPage;
-import com.antiliacode.widgets.demo.islands.JsonTableIslandPage;
-import com.antiliacode.widgets.demo.islands.UsersEndpoints;
 import com.antiliacode.widgets.demo.list.JsonListPage;
 import com.antiliacode.widgets.demo.looks.LooksPage;
 import com.antiliacode.widgets.demo.breadcrumb.BreadcrumbsPage;
@@ -288,13 +285,16 @@ public class WicketApplication extends WebApplication
 		// license key of the application: the components hold no code of CKEditor
 		CKEditorLibrary.set(this, CKEditorAssets.library());
 
-		// Wicket Islands, for the demos of islands: it serves the modules build.mjs of frontend/demo
-		// builds, and the rows the table islands load
-		UsersEndpoints.register(IslandSettings.install(this).getPagelessEndpoints());
+		// the demos of the modules on the class path, such as those of Wicket Islands: their texts,
+		// in the bundle of the module's class, and their pages
+		for (DemoModule module : DemoModule.all())
+		{
+			getResourceSettings().getStringResourceLoaders()
+				.add(new ClassStringResourceLoader(module.getClass()));
+			module.init(this);
+		}
 
 		mountPage("address-book", ContactsPage.class);
-		mountPage("islands", IslandsPage.class);
-		mountPage(JsonTableIslandPage.PATH, JsonTableIslandPage.class);
 		mountPage("dynamic-data-table", DynamicDataTablePage.class);
 		mountPage("bean-dynamic-data-table", BeanDynamicDataTablePage.class);
 		mountPage("json-infinite-list", JsonListPage.class);

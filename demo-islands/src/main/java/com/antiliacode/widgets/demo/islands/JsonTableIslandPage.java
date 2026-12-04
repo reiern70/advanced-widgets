@@ -98,10 +98,10 @@ public class JsonTableIslandPage extends DemoPage implements IUsersTableHost
 	/** Where the page is mounted. */
 	public static final String PATH = "jsonTableIsland";
 
-	/** The type of the React table, as build.mjs of frontend/demo names its module. */
+	/** The type of the React table, as build.mjs of frontend/islands names its module. */
 	public static final String REACT_TABLE = "table-react";
 
-	/** The type of the Svelte table, as build.mjs of frontend/demo names its module. */
+	/** The type of the Svelte table, as build.mjs of frontend/islands names its module. */
 	public static final String SVELTE_TABLE = "table-svelte";
 
 	/** The height of the rows of a table, in pixels. */

@@ -7,6 +7,7 @@ unchanged, as `npm pack` makes them of `wicket-experimental/wicket-islands/npm` 
 branch `islands`, with its own version.
 
 They are the work of The Apache Software Foundation, under the Apache License, Version 2.0, as the
-`LICENSE` and `NOTICE` of each say. The Islands demo builds its chats with them; they go once Wicket
-publishes them. Pack them again whenever the Wicket the demo runs on moves on, after
-`npm ci --ignore-scripts` and `npm run build`.
+`LICENSE` and `NOTICE` of each say. The islands of demo-islands, built from `frontend/islands`, are
+made with them; they go once Wicket publishes them. Pack them again whenever the branch
+`demo-islands/install-wicket.sh` installs moves on, after `npm ci --ignore-scripts` and
+`npm run build`.

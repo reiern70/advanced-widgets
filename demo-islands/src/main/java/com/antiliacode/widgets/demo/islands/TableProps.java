@@ -22,7 +22,7 @@ import com.antiliacode.widgets.demo.datatable.UserFields;
 /**
  * The props of a table island, what the browser gets of the page: Wicket Islands writes them as JSON
  * into the markup of the island, where {@code TableProps} of
- * {@code frontend/demo/src/islands/table.ts} reads them. The rows are not among them: the island
+ * {@code frontend/islands/src/table.ts} reads them. The rows are not among them: the island
  * asks for those it shows.
  *
  * @param texts

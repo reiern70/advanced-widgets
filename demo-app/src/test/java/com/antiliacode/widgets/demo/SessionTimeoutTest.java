@@ -15,7 +15,6 @@ package com.antiliacode.widgets.demo;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.io.File;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -33,7 +32,7 @@ class SessionTimeoutTest
 	{
 		Document webXml = DocumentBuilderFactory.newInstance()
 			.newDocumentBuilder()
-			.parse(new File("src/main/webapp/WEB-INF/web.xml"));
+			.parse(Webapp.file("WEB-INF/web.xml").toFile());
 		String minutes = webXml.getElementsByTagName("session-timeout").item(0).getTextContent();
 
 		assertEquals(5, WicketApplication.SESSION_TIMEOUT.toMinutes());

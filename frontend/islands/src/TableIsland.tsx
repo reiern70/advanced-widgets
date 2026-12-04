@@ -18,12 +18,12 @@ import { Button, DataTable, FILTER_DELAY, LookProvider, lookOf,
 	type DataTableHandle } from '@antilia/react';
 import { useIsland, useIslandInvalidation, useIslandQuery } from '@apache-wicket/islands-react';
 
-import { loadChoices, type Choice } from '../data.js';
-import { interpolate, type UserFields } from '../json-list.js';
-import { download } from '../json-table.js';
-import { Dialog } from '../react/Dialog.js';
-import { Feedback, type Message } from '../react/Feedback.js';
-import { UserForm } from '../react/UserForm.js';
+import { loadChoices, type Choice } from '../../demo/src/data.js';
+import { interpolate, type UserFields } from '../../demo/src/json-list.js';
+import { download } from '../../demo/src/json-table.js';
+import { Dialog } from '../../demo/src/react/Dialog.js';
+import { Feedback, type Message } from '../../demo/src/react/Feedback.js';
+import { UserForm } from '../../demo/src/react/UserForm.js';
 import { failure, failures, format, lookElement, timeOf } from './chat.js';
 import { IslandUsers, USERS, type TableProps, type UsersSummary } from './table.js';
 

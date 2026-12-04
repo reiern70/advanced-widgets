@@ -20,9 +20,9 @@
 import type { DataTableColumnDef, DataTableQuery, DataTableRow } from '@antilia/core';
 import type { IslandCallErrorKind } from '@apache-wicket/islands';
 
-import type { User, UserRows } from '../data.js';
-import type { UserFields } from '../json-list.js';
-import type { JsonTableTexts } from '../json-table.js';
+import type { User, UserRows } from '../../demo/src/data.js';
+import type { UserFields } from '../../demo/src/json-list.js';
+import type { JsonTableTexts } from '../../demo/src/json-table.js';
 import type { Call } from './chat.js';
 
 /** The texts of a table island, in the language of the page. */

@@ -23,13 +23,13 @@
 	import { Button, DataTable, FILTER_DELAY, lookOf, setLook } from '@antilia/svelte';
 	import { getIsland, islandQuery, onIslandInvalidation } from '@apache-wicket/islands-svelte';
 
-	import { loadChoices, type Choice } from '../data.js';
-	import { interpolate, type UserFields } from '../json-list.js';
-	import { download } from '../json-table.js';
-	import Dialog from '../svelte/Dialog.svelte';
-	import Feedback from '../svelte/Feedback.svelte';
-	import type { Message } from '../svelte/feedback.js';
-	import UserForm from '../svelte/UserForm.svelte';
+	import { loadChoices, type Choice } from '../../demo/src/data.js';
+	import { interpolate, type UserFields } from '../../demo/src/json-list.js';
+	import { download } from '../../demo/src/json-table.js';
+	import Dialog from '../../demo/src/svelte/Dialog.svelte';
+	import Feedback from '../../demo/src/svelte/Feedback.svelte';
+	import type { Message } from '../../demo/src/svelte/feedback.js';
+	import UserForm from '../../demo/src/svelte/UserForm.svelte';
 	import { failure, failures, format, lookElement, timeOf } from './chat.js';
 	import { IslandUsers, USERS, type TableProps, type UsersSummary } from './table.js';
 

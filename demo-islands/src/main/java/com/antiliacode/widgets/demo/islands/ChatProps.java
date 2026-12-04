@@ -23,7 +23,7 @@ import com.antiliacode.widgets.demo.islands.Conversation.Link;
 
 /**
  * The props of a chat island, what the browser gets of the page: Wicket Islands writes them as JSON
- * into the markup of the island, where {@code ChatProps} of {@code frontend/demo/src/islands/chat.ts}
+ * into the markup of the island, where {@code ChatProps} of {@code frontend/islands/src/chat.ts}
  * reads them.
  *
  * @param texts

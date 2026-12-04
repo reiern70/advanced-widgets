@@ -84,10 +84,10 @@ public class IslandsPage extends DemoPage
 	/** What the user types to see a call fail. */
 	public static final String FAIL = "/error";
 
-	/** The type of the React chat, as build.mjs of frontend/demo names its module. */
+	/** The type of the React chat, as build.mjs of frontend/islands names its module. */
 	public static final String REACT_CHAT = "chat-react";
 
-	/** The type of the Svelte chat, as build.mjs of frontend/demo names its module. */
+	/** The type of the Svelte chat, as build.mjs of frontend/islands names its module. */
 	public static final String SVELTE_CHAT = "chat-svelte";
 
 	/**

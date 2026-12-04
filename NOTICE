@@ -28,8 +28,8 @@ from the npm package ckeditor5, Copyright CKSource Holding sp. z o.o., under the
 License, version 2 or later: its license, LICENSE.md and COPYING.GPL, is served beside it, under
 com/antiliacode/widgets/demo/ckeditor/ckeditor5.
 
-The Islands demo of demo-app is built with Wicket Islands, whose npm packages are in
-frontend/demo/vendor/wicket-islands, from Apache Wicket (https://wicket.apache.org), Copyright The
-Apache Software Foundation, under the Apache License, Version 2.0. Its modules bundle React, Copyright
-Meta Platforms, Svelte, Copyright Svelte contributors, TanStack Query, Copyright Tanner Linsley, and
-what they need, all under the MIT License: META-INF/wicket-islands/THIRD-PARTY-LICENSES.md.
+The demos of Wicket Islands, in demo-islands, are built with Wicket Islands, whose npm packages are
+in frontend/islands/vendor/wicket-islands, from Apache Wicket (https://wicket.apache.org), Copyright
+The Apache Software Foundation, under the Apache License, Version 2.0. Their modules bundle React,
+Copyright Meta Platforms, Svelte, Copyright Svelte contributors, TanStack Query, Copyright Tanner
+Linsley, and what they need, all under the MIT License: META-INF/wicket-islands/THIRD-PARTY-LICENSES.md.

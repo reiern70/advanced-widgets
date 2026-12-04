@@ -14,6 +14,7 @@
 package com.antiliacode.widgets.demo;
 
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -33,8 +34,6 @@ import com.antiliacode.widgets.demo.desktop.DesktopPage;
 import com.antiliacode.widgets.demo.doublesubmit.DoubleSubmitPage;
 import com.antiliacode.widgets.demo.download.DownloadsPage;
 import com.antiliacode.widgets.demo.dropdown.DropdownPage;
-import com.antiliacode.widgets.demo.islands.IslandsPage;
-import com.antiliacode.widgets.demo.islands.JsonTableIslandPage;
 import com.antiliacode.widgets.demo.list.JsonListPage;
 import com.antiliacode.widgets.demo.menu.MenusPage;
 import com.antiliacode.widgets.demo.looks.LooksPage;
@@ -57,7 +56,8 @@ import com.antiliacode.widgets.demo.upload.UploadPage;
 
 /**
  * The demo pages, in the order the home page lists them and the previous and next links of a demo
- * follow.
+ * follow, with those of the {@link DemoModule}s on the class path, such as the demos of Wicket
+ * Islands in demo-islands.
  */
 public final class Demos
 {
@@ -111,10 +111,8 @@ public final class Demos
 		}
 	}
 
-	private static final List<Demo> ALL = List.of(
+	private static final List<Demo> ALL = withModules(List.of(
 		new Demo("contacts", "examples", ContactsPage.class, false),
-		new Demo("islands", "examples", IslandsPage.class, false),
-		new Demo("jsonTableIsland", "examples", JsonTableIslandPage.class, false),
 		new Demo("jsonTable", "data", DynamicDataTablePage.class, true),
 		new Demo("beanTable", "data", BeanDynamicDataTablePage.class, false),
 		new Demo("jsonList", "data", JsonListPage.class, true),
@@ -146,10 +144,39 @@ public final class Demos
 		new Demo("modalDialog", "layout", ModalDialogPage.class, true),
 		new Demo("desktop", "layout", DesktopPage.class, true),
 		new Demo("themeEditor", "themes", ThemeEditorPage.class, false),
-		new Demo("looks", "themes", LooksPage.class, false));
+		new Demo("looks", "themes", LooksPage.class, false)));
 
 	private Demos()
 	{
+	}
+
+	/**
+	 * Adds the demos of the {@link DemoModule}s on the class path, each after the last demo of its
+	 * category, or at the end in a category of its own.
+	 *
+	 * @param demos
+	 *            the demos of this module
+	 * @return all demos, in order
+	 */
+	static List<Demo> withModules(List<Demo> demos)
+	{
+		List<Demo> all = new ArrayList<>(demos);
+		for (DemoModule module : DemoModule.all())
+		{
+			for (Demo demo : module.demos())
+			{
+				int last = -1;
+				for (int i = 0; i < all.size(); i++)
+				{
+					if (all.get(i).category().equals(demo.category()))
+					{
+						last = i;
+					}
+				}
+				all.add(last >= 0 ? last + 1 : all.size(), demo);
+			}
+		}
+		return List.copyOf(all);
 	}
 
 	/**

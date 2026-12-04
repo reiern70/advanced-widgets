@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<!--
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<properties>
+	<entry key="demo.islands">Islas</entry>
+	<entry key="demo.islands.description">Un chat en React y otro en Svelte, islas dentro de una página de Wicket, a los que contesta Wicket en el servidor: una promesa por llamada, islas que sobreviven a los nuevos dibujados de Wicket, props como datos JSON.</entry>
+	<entry key="demo.jsonTableIsland">Islas con grid JSON</entry>
+	<entry key="demo.jsonTableIsland.description">El grid JSON en React y en Svelte, islas dentro de una página de Wicket: filas con una llamada fuera del bloqueo de la página, edición en la isla o en un diálogo de Wicket, de la que se enteran las otras tablas, y la selección mostrada por Wicket.</entry>
+</properties>

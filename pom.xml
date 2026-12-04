@@ -68,12 +68,15 @@
 		<revision>1.0.0-SNAPSHOT</revision>
 		<!-- whether Central publishes a release once validated, see the profile release -->
 		<central.autoPublish>false</central.autoPublish>
+		<!-- Wicket 11.0.0, from Maven Central -->
+		<wicket.version>11.0.0</wicket.version>
 		<!--
-		  Wicket 11 with Wicket Islands ported to it, until this is on Wicket 12, where Islands stays
-		  (apache/wicket#1834): the branch islands-11.x of apache/wicket, built and installed, see
-		  .github/workflows/build.yml
+		  Our own copy of Wicket 11 with Wicket Islands (apache/wicket#1834), which Wicket has only from
+		  version 12 on: the branch islands-11.x of apache/wicket, installed under this version by
+		  demo-islands/install-wicket.sh. Only demo-islands, in the profile islands, builds against it;
+		  the library and the releases stay on the Wicket above.
 		-->
-		<wicket.version>11.1.0-SNAPSHOT</wicket.version>
+		<wicket.islands.version>11.1.0-islands-SNAPSHOT</wicket.islands.version>
 		<slf4j.version>2.0.20</slf4j.version>
 		<!--
 		  Jetty 12 with its Jakarta EE 11 environment (ee11, Servlet 6.1), the one Wicket 11 is built
@@ -142,13 +145,6 @@
 			<dependency>
 				<groupId>org.apache.wicket</groupId>
 				<artifactId>wicket-native-websocket-tester</artifactId>
-				<version>${wicket.version}</version>
-			</dependency>
-
-			<!-- WICKET ISLANDS, experimental -->
-			<dependency>
-				<groupId>org.apache.wicket.experimental.wicket11</groupId>
-				<artifactId>wicket-islands</artifactId>
 				<version>${wicket.version}</version>
 			</dependency>
 
@@ -362,6 +358,17 @@
 	</build>
 
 	<profiles>
+		<!--
+		  The demos of Wicket Islands, in demo-islands, built against our copy of Wicket with Islands
+		  (see wicket.islands.version): a WAR of the demo application with them, which the site runs.
+		  Experimental: the default build, and so the releases, leave it out.
+		-->
+		<profile>
+			<id>islands</id>
+			<modules>
+				<module>demo-islands</module>
+			</modules>
+		</profile>
 		<!--
 		  No coverage without tests: with -DskipTests or -Dmaven.test.skip=true, JaCoCo would check
 		  and report the target/jacoco.exec of an earlier run, a partial one too (-Dtest=...), and
