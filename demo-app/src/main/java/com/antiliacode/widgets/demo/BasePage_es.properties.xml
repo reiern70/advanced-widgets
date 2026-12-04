@@ -15,6 +15,7 @@
 -->
 <properties>
 	<entry key="theme">Tema</entry>
+	<entry key="theme.demo-theme-teal">Verde azulado (propio de la demo)</entry>
 	<entry key="look">Aspecto</entry>
 	<entry key="look.bootstrap color:antilia size:antilia">Bootstrap + Antilia</entry>
 	<entry key="language">Idioma</entry>

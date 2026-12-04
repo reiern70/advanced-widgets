@@ -52,7 +52,7 @@ public enum Look implements ILook
 		}
 
 		@Override
-		public void onComponentTag(ComponentTag tag, Theme theme)
+		public void onComponentTag(ComponentTag tag, ITheme theme)
 		{
 			if (theme != null)
 			{

@@ -51,6 +51,7 @@ import com.antiliacode.widgets.theme.Look;
 import com.antiliacode.widgets.theme.LookAspect;
 import com.antiliacode.widgets.theme.LookChoice;
 import com.antiliacode.widgets.theme.Looks;
+import com.antiliacode.widgets.theme.ITheme;
 import com.antiliacode.widgets.theme.Theme;
 import com.antiliacode.widgets.theme.ThemeBehavior;
 import com.antiliacode.widgets.theme.ThemeChoice;
@@ -65,11 +66,11 @@ import com.antiliacode.widgets.veil.PageLoadingVeilBehavior;
  * {@link Notifications} showing the feedback messages of the page, and the dialog telling what runs
  * where, which the link in the footer opens in the browser. Until its scripts have run, the page is
  * veiled ({@link PageLoadingVeilBehavior}). Nothing of it keeps a page, so the public pages are
- * stateless. The whole page is in the session's {@link Theme}, its own colors
- * included, and in its look; in the Bootstrap look or a Bootstrap theme the page has the style
- * sheet of Bootstrap, never its script, and in the daisyUI look that of daisyUI. Both name their
- * components alike, btn or table for example, so a page has only one of them: in the daisyUI look
- * a Bootstrap theme finds no Bootstrap, and the components take the colors they fall back to.
+ * stateless. The whole page is in the session's theme, a {@link Theme} or a {@link DemoTheme}, its
+ * own colors included, and in its look; in the Bootstrap look or a Bootstrap theme the page has the
+ * style sheet of Bootstrap, never its script, and in the daisyUI look that of daisyUI. Both name
+ * their components alike, btn or table for example, so a page has only one of them: in the daisyUI
+ * look a Bootstrap theme finds no Bootstrap, and the components take the colors they fall back to.
  */
 public abstract class BasePage extends WebPage
 {
@@ -192,7 +193,7 @@ public abstract class BasePage extends WebPage
 	/**
 	 * @return the theme of the session, which every page is in
 	 */
-	protected final IModel<Theme> getThemeModel()
+	protected final IModel<ITheme> getThemeModel()
 	{
 		return LambdaModel.of(() -> DemoSession.get().getTheme(),
 			theme -> DemoSession.get().setTheme(theme));
@@ -216,9 +217,19 @@ public abstract class BasePage extends WebPage
 		return choice;
 	}
 
+	/**
+	 * @return the themes to choose from: those of the components, then the demo's own
+	 */
+	protected static List<ITheme> getThemes()
+	{
+		List<ITheme> themes = new ArrayList<>(List.of(Theme.values()));
+		themes.addAll(List.of(DemoTheme.values()));
+		return themes;
+	}
+
 	private ThemeChoice newThemeChoice(String id)
 	{
-		ThemeChoice choice = new ThemeChoice(id, getThemeModel())
+		ThemeChoice choice = new ThemeChoice(id, getThemeModel(), getThemes())
 		{
 			private static final long serialVersionUID = 1L;
 
@@ -359,7 +370,15 @@ public abstract class BasePage extends WebPage
 		};
 	}
 
-	/**
+		/**
+	 * @return whether the theme takes its colors from Bootstrap, which the page then brings
+	 */
+	private static boolean isBootstrap(ITheme theme)
+	{
+		return theme instanceof Theme builtIn && builtIn.isBootstrap();
+	}
+
+/**
 	 * @return the style sheets of the frameworks of CSS the page has: Bootstrap's in the Bootstrap
 	 *         look or a Bootstrap theme, daisyUI's in the daisyUI look, never both, as they name
 	 *         their components alike
@@ -372,7 +391,7 @@ public abstract class BasePage extends WebPage
 		{
 			frameworks.add(DaisyUiResourceReference.INSTANCE);
 		}
-		else if (looks.contains(Look.BOOTSTRAP) || DemoSession.get().getTheme().isBootstrap())
+		else if (looks.contains(Look.BOOTSTRAP) || isBootstrap(DemoSession.get().getTheme()))
 		{
 			frameworks.add(BootstrapResourceReference.INSTANCE);
 		}

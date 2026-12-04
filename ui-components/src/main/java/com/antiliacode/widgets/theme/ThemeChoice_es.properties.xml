@@ -14,16 +14,16 @@
   limitations under the License.
 -->
 <properties>
-	<entry key="Theme.DEFAULT">Predeterminado (naranja)</entry>
-	<entry key="Theme.BLUE">Azul</entry>
-	<entry key="Theme.RED">Rojo</entry>
-	<entry key="Theme.GREY">Gris</entry>
-	<entry key="Theme.GREEN">Verde</entry>
-	<entry key="Theme.NAVY">Azul marino</entry>
-	<entry key="Theme.LIGHT_BLUE">Azul claro</entry>
-	<entry key="Theme.MAGENTA">Magenta</entry>
-	<entry key="Theme.ROSE">Rosa</entry>
-	<entry key="Theme.DARK">Oscuro</entry>
-	<entry key="Theme.BOOTSTRAP">Bootstrap</entry>
-	<entry key="Theme.BOOTSTRAP_DARK">Bootstrap (oscuro)</entry>
+	<entry key="theme.antilia-theme-default">Predeterminado (naranja)</entry>
+	<entry key="theme.antilia-theme-blue">Azul</entry>
+	<entry key="theme.antilia-theme-red">Rojo</entry>
+	<entry key="theme.antilia-theme-grey">Gris</entry>
+	<entry key="theme.antilia-theme-green">Verde</entry>
+	<entry key="theme.antilia-theme-navy">Azul marino</entry>
+	<entry key="theme.antilia-theme-light-blue">Azul claro</entry>
+	<entry key="theme.antilia-theme-magenta">Magenta</entry>
+	<entry key="theme.antilia-theme-rose">Rosa</entry>
+	<entry key="theme.antilia-theme-dark">Oscuro</entry>
+	<entry key="theme.antilia-theme-bootstrap">Bootstrap</entry>
+	<entry key="theme.antilia-theme-bootstrap-dark">Bootstrap (oscuro)</entry>
 </properties>

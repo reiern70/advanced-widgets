@@ -24,15 +24,16 @@ import org.slf4j.LoggerFactory;
 import com.antiliacode.widgets.demo.account.Role;
 import com.antiliacode.widgets.demo.account.SignedInUsers;
 import com.antiliacode.widgets.demo.modal.TeamStore;
+import com.antiliacode.widgets.theme.ITheme;
 import com.antiliacode.widgets.theme.Theme;
 import com.antiliacode.widgets.throttle.Throttle;
 
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
- * The session of the demo application: remembers the {@link Theme} the user chose for every page,
- * the team of the modal demo and the account the user signed in with.
- * It records nothing about the visitor.
+ * The session of the demo application: remembers the theme the user chose for every page, a
+ * {@link Theme} or a {@link DemoTheme}, the team of the modal demo and the account the user signed
+ * in with. It records nothing about the visitor.
  * <p>
  * The public pages are stateless, so a session is only kept once there is something to keep: a
  * choice or an account; the setters bind it. A visitor who only looks gets none.
@@ -43,7 +44,7 @@ public class DemoSession extends WebSession
 
 	private static final Logger LOG = LoggerFactory.getLogger(DemoSession.class);
 
-	private Theme theme = Theme.DEFAULT;
+	private ITheme theme = Theme.DEFAULT;
 
 	private TeamStore team;
 
@@ -79,7 +80,7 @@ public class DemoSession extends WebSession
 	/**
 	 * @return the theme of every page
 	 */
-	public Theme getTheme()
+	public ITheme getTheme()
 	{
 		return theme;
 	}
@@ -88,7 +89,7 @@ public class DemoSession extends WebSession
 	 * @param theme
 	 *            the theme of every page
 	 */
-	public void setTheme(Theme theme)
+	public void setTheme(ITheme theme)
 	{
 		this.theme = Args.notNull(theme, "theme");
 		keep();
