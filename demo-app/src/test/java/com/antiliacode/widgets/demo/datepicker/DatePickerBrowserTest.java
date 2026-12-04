@@ -23,6 +23,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebElement;
 
@@ -155,6 +156,51 @@ class DatePickerBrowserTest extends FrameworkAppsTestCase
 		}
 	}
 
+	@ParameterizedTest
+	@MethodSource("com.antiliacode.widgets.demo.frameworks.FrameworkAppsTestCase#wicketAndFrameworks")
+	void opensTheCalendarOfABoxThatScrollsAboveIt(SeleniumBrowser browser, String framework)
+	{
+		openDemo(browser, framework);
+		WebElement box = app().findElement(By.cssSelector(".datepicker-demo__box"));
+		((JavascriptExecutor)driver).executeScript("arguments[0].scrollTop = " +
+			"arguments[0].scrollHeight", box);
+
+		toggle("deadline").click();
+		wait.until(d -> popup("deadline").isDisplayed());
+		// in the layer at the end of the body, not cut off by the box
+		assertTrue(popup("deadline").findElements(By.xpath("ancestor::*[contains(@class," +
+			"'antilia-layer')]")).size() > 0);
+		assertTrue(shownWhole(popup("deadline")), "the box cuts the calendar off");
+		assertTrue(popup("deadline").getRect().getY() >= field("deadline").getRect().getY() +
+			field("deadline").getRect().getHeight());
+
+		// it follows the field as the box scrolls
+		int top = popup("deadline").getRect().getY();
+		((JavascriptExecutor)driver).executeScript("arguments[0].scrollTop -= 20", box);
+		wait.until(d -> popup("deadline").getRect().getY() > top);
+
+		String today = LocalDate.now().toString();
+		popup("deadline").findElement(By.cssSelector("button[data-value='" + today + "']"))
+			.click();
+		wait.until(d -> today.equals(input("deadline").getDomProperty("value")));
+		assertFalse(popup("deadline").isDisplayed());
+		assertEquals(wrapper("deadline"), popup("deadline").findElement(By.xpath("..")));
+		assertNoErrors();
+	}
+
+	/**
+	 * @return whether the middle of an element and the middle of its bottom are not covered or
+	 *         cut off: the element is at those points
+	 */
+	private boolean shownWhole(WebElement element)
+	{
+		return (Boolean)((JavascriptExecutor)driver).executeScript("var e = arguments[0], " +
+			"r = e.getBoundingClientRect(), x = r.left + r.width / 2;" +
+			"return [r.top + r.height / 2, r.bottom - 5].every(function (y) {" +
+			"var at = document.elementFromPoint(x, y); return at === e || e.contains(at); });",
+			element);
+	}
+
 	private void openDemo(SeleniumBrowser browser, String framework)
 	{
 		open(browser, framework, "date-picker");
@@ -187,8 +233,12 @@ class DatePickerBrowserTest extends FrameworkAppsTestCase
 		return wrapper(name).findElement(By.cssSelector(".antilia-datepicker-toggle"));
 	}
 
+	/**
+	 * @return the calendar of a picker, by the id its button names: in the layer at the end of the
+	 *         body while open, in the wrapper of the picker when closed
+	 */
 	private WebElement popup(String name)
 	{
-		return wrapper(name).findElement(By.cssSelector(".antilia-datepicker-popup"));
+		return driver.findElement(By.id(toggle(name).getDomAttribute("aria-controls")));
 	}
 }

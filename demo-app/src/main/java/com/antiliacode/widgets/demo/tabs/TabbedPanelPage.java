@@ -214,7 +214,24 @@ public class TabbedPanelPage extends DemoPage
 			@Override
 			protected Component newPanel(String id)
 			{
-				return new Fragment(id, "welcomePanel", TabbedPanelPage.this);
+				Fragment panel = new Fragment(id, "welcomePanel", TabbedPanelPage.this);
+				// rendered in the panel, the dialog is shown above the row of tabs all the same
+				Modal dialog = new Modal("panelDialog");
+				panel.add(dialog);
+				panel.add(new AjaxLink<Void>("openPanelDialog")
+				{
+					private static final long serialVersionUID = 1L;
+
+					@Override
+					public void onClick(AjaxRequestTarget target)
+					{
+						dialog.open(new ResourceModel("panelDialogTitle"),
+							new Label(Modal.BODY_ID, new ResourceModel("panelDialogBody")), target,
+							IModalButtonFactory.close(new ResourceModel("panelDialogClose")));
+					}
+				}.add(new ButtonBehavior(ButtonBehavior.Variant.SECONDARY,
+					ButtonBehavior.Size.SMALL)));
+				return panel;
 			}
 		}.setIcon(WELCOME_ICON));
 		DOCUMENTS.forEach(document -> documents.addTab(new DocumentTab(document.copy())));

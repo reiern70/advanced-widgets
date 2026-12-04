@@ -26,6 +26,7 @@ import java.util.Locale;
 
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
@@ -108,6 +109,39 @@ class TabbedPanelBrowserTest extends FrameworkAppsTestCase
 		wait.until(d -> titles(documents()).equals(List.of("Welcome", "todo.txt")));
 		assertEquals("todo.txt", selected(documents()), "the next one is selected");
 		wait.until(d -> status().equals("The server forgot notes.txt, closed."));
+		assertNoErrors();
+	}
+
+	@ParameterizedTest
+	@EnumSource(SeleniumBrowser.class)
+	void showsADialogOfAPanelAboveTheRowOfTabs(SeleniumBrowser browser)
+	{
+		openTabs(browser, "wicket");
+		WebElement welcome = panel(documents(), "Welcome");
+		welcome.findElement(By.cssSelector(".tabs-demo__panel-dialog")).click();
+		WebElement dialog = wait.until(d -> d.findElement(By.cssSelector(
+			".antilia-layer .modal-dialog")));
+		assertEquals("A dialog of the panel", dialog.findElement(By.cssSelector(
+			".modal-dialog-title")).getText());
+		// rendered in the panel, it is shown in the layer, its overlay over the row of tabs
+		assertTrue(welcome.findElements(By.cssSelector(".modal-dialog")).isEmpty());
+		WebElement list = documents().findElement(By.cssSelector(".antilia-tabs-list"));
+		assertTrue((Boolean)((JavascriptExecutor)driver).executeScript("var r = arguments[0]" +
+			".getBoundingClientRect(), at = document.elementFromPoint(r.left + 10, r.top + " +
+			"r.height / 2); return !!at.closest('.modal-dialog-overlay');", list));
+		screenshot("panel-dialog");
+
+		dialog.findElement(By.cssSelector(".modal-dialog-footer button, " +
+			".modal-dialog-footer a")).click();
+		wait.until(d -> d.findElements(By.cssSelector(
+			".antilia-layer .modal-dialog")).isEmpty());
+		// closed, the Modal is back in the panel, where the link opens it again
+		assertTrue(driver.findElements(By.cssSelector(".antilia-layer .dialog-theme-default"))
+			.isEmpty());
+		panel(documents(), "Welcome").findElement(By.cssSelector(".tabs-demo__panel-dialog"))
+			.click();
+		wait.until(d -> d.findElement(By.cssSelector(".antilia-layer .modal-dialog"))
+			.isDisplayed());
 		assertNoErrors();
 	}
 

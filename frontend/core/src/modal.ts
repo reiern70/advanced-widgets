@@ -30,6 +30,7 @@
  * scrolls with the slim scroll bars of the core.
  */
 
+import { Layer } from './layer.js';
 import { lookOf, toggleParts, type Look } from './look.js';
 import { Scrollbar, SCROLLBAR_WRAPPER_CLASS, type ScrollbarHandle } from './scrollbar.js';
 
@@ -533,14 +534,16 @@ export class ModalDialog {
 	}
 
 	/**
-	 * Brings the focus back into the dialog on top when it went elsewhere.
+	 * Brings the focus back into the dialog on top when it went elsewhere: not to an element in the
+	 * layer whose place is in the dialog (see Layer.contains).
 	 */
 	private pullFocus(): void {
 		if (!this.isOnTop()) {
 			return;
 		}
 		const active = document.activeElement;
-		if (active !== this.dialog && !this.dialog.contains(active)) {
+		// the calendar of a date picker in the dialog is in it, though shown in the layer
+		if (active !== this.dialog && !Layer.contains(this.dialog, active)) {
 			this.firstFocusable().focus();
 		}
 	}

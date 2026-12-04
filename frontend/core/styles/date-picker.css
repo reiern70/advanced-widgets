@@ -192,6 +192,13 @@
 	right: 0;
 }
 
+/* while open, in the layer at the end of the body, fixed to the window where the script places it */
+.antilia-datepicker-popup.antilia-datepicker-raised {
+	position: fixed;
+	right: auto;
+	bottom: auto;
+}
+
 .antilia-datepicker-popup button {
 	font: inherit;
 	color: inherit;

@@ -657,6 +657,15 @@ export interface Look {
 /** The attribute naming the look of an element and of everything inside it. */
 export const LOOK_ATTRIBUTE = 'data-antilia-look';
 
+/**
+ * The custom properties of the themes, which an element shown out of the elements around its
+ * place, at the end of the body, takes from them: a popover from its trigger, a dialog or a
+ * calendar in the layer (layer.ts) from its place.
+ */
+export const THEME_PROPERTIES = ['primary', 'primary-dark', 'on-primary', 'accent', 'text',
+	'surface', 'surface-alt', 'hover', 'selected', 'highlight', 'toolbar', 'border', 'progress',
+	'progress-dark', 'track', 'veil', 'color-scheme', 'success', 'error', 'warning', 'info'].map((name) => '--antilia-theme-' + name);
+
 function column(name: string, index: 1 | 2 | 3): Look {
 	return Object.freeze({
 		name,

@@ -26,6 +26,9 @@
 	<entry key="calendarLocale">Calendars in</entry>
 	<entry key="calendarLocale.page">The language of the page</entry>
 	<entry key="disabledTitle">Disabled</entry>
+	<entry key="boxTitle">In a box that scrolls</entry>
+	<entry key="boxText">This box scrolls and cuts off what overflows it. The calendar opens above the whole page, in a layer at the end of the body, and follows the field as the box scrolls.</entry>
+	<entry key="deadline">Deadline</entry>
 	<entry key="send">Send</entry>
 	<entry key="nothing">nothing</entry>
 	<entry key="choices">Born {0}; contract from {1}; appointment {2}; departure {3}.</entry>

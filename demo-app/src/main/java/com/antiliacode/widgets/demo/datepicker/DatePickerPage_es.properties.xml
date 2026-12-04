@@ -26,6 +26,9 @@
 	<entry key="calendarLocale">Calendarios en</entry>
 	<entry key="calendarLocale.page">El idioma de la página</entry>
 	<entry key="disabledTitle">Deshabilitado</entry>
+	<entry key="boxTitle">En una caja que se desplaza</entry>
+	<entry key="boxText">Esta caja se desplaza y recorta lo que se sale de ella. El calendario se abre por encima de toda la página, en una capa al final del body, y sigue al campo mientras la caja se desplaza.</entry>
+	<entry key="deadline">Fecha límite</entry>
 	<entry key="send">Enviar</entry>
 	<entry key="nothing">nada</entry>
 	<entry key="choices">Nacimiento {0}; contrato desde {1}; cita {2}; salida {3}.</entry>

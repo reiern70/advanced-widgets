@@ -20,6 +20,10 @@
 	<entry key="documents">Dokumente</entry>
 	<entry key="welcome">Willkommen</entry>
 	<entry key="welcomeText">Dieser Tab lässt sich nicht schließen. Die anderen sind Dokumente: Schreiben Sie in eines, und der Server erfährt es und markiert seinen Tab; speichern Sie es, und die Markierung verschwindet. Schließen Sie ein Dokument mit Änderungen, werden Sie zuerst gefragt.</entry>
+	<entry key="panelDialog">Einen Dialog aus diesem Panel öffnen</entry>
+	<entry key="panelDialogTitle">Ein Dialog des Panels</entry>
+	<entry key="panelDialogBody">Dieser Dialog wird im Panel des Tabs gerendert, dessen Kasten die Reihe der Tabs über ihn zeichnen würde. Solange er offen ist, wird er in einer Ebene am Ende des Body gezeigt, über der ganzen Seite.</entry>
+	<entry key="panelDialogClose">Schließen</entry>
 	<entry key="newDocument">Neues Dokument</entry>
 	<entry key="save">Speichern</entry>
 	<entry key="about">Über dieses Dokument</entry>
