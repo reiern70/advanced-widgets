@@ -23,10 +23,15 @@ import org.apache.wicket.model.Model;
 import org.apache.wicket.util.lang.Args;
 
 /**
- * Applies a {@link Theme} to a component and everything inside it, by adding the theme's CSS
- * class to the component's tag and contributing {@link Theme#CSS}; and an {@link ILook}, if given,
- * by adding the class {@code antilia-look-<name>} of each look it is made of and the attribute
- * {@code data-antilia-look}, and rendering what the look needs.
+ * Applies a theme, a {@link Theme} or an application's own {@link ITheme}, to a component and
+ * everything inside it, by adding {@link Theme#MARKER_CSS_CLASS} and the theme's CSS class to the
+ * component's tag, and rendering {@link Theme#CSS} and then what the theme needs; and an
+ * {@link ILook}, if given, by adding the class {@code antilia-look-<name>} of each look it is made
+ * of and the attribute {@code data-antilia-look}, and rendering what the look needs.
+ * <p>
+ * Without a theme, the behavior still renders {@link Theme#CSS}, and the look, given the theme
+ * {@code null}: the component takes the theme of an element around it, or the classes of one the
+ * application puts on it.
  * <p>
  * The theme and the look are read from models each time the component renders, so re-rendering
  * the component, for example via Ajax, switches them.
@@ -43,7 +48,7 @@ public class ThemeBehavior extends Behavior
 	/** The start of the class naming a look an element is in: antilia-look-bootstrap, ... */
 	public static final String LOOK_CLASS_PREFIX = "antilia-look-";
 
-	private final IModel<Theme> theme;
+	private final IModel<? extends ITheme> theme;
 
 	private final IModel<? extends ILook> look;
 
@@ -51,7 +56,7 @@ public class ThemeBehavior extends Behavior
 	 * @param theme
 	 *            the theme
 	 */
-	public ThemeBehavior(Theme theme)
+	public ThemeBehavior(ITheme theme)
 	{
 		this(Model.of(Args.notNull(theme, "theme")));
 	}
@@ -62,7 +67,7 @@ public class ThemeBehavior extends Behavior
 	 * @param look
 	 *            the look
 	 */
-	public ThemeBehavior(Theme theme, ILook look)
+	public ThemeBehavior(ITheme theme, ILook look)
 	{
 		this(Model.of(Args.notNull(theme, "theme")), Model.of(Args.notNull(look, "look")));
 	}
@@ -71,7 +76,7 @@ public class ThemeBehavior extends Behavior
 	 * @param theme
 	 *            the theme, none if the model holds {@code null}
 	 */
-	public ThemeBehavior(IModel<Theme> theme)
+	public ThemeBehavior(IModel<? extends ITheme> theme)
 	{
 		this(theme, null);
 	}
@@ -83,10 +88,18 @@ public class ThemeBehavior extends Behavior
 	 *            the look, none if {@code null} or if the model holds {@code null}: then the
 	 *            components inside are in the look of those around
 	 */
-	public ThemeBehavior(IModel<Theme> theme, IModel<? extends ILook> look)
+	public ThemeBehavior(IModel<? extends ITheme> theme, IModel<? extends ILook> look)
 	{
 		this.theme = Args.notNull(theme, "theme");
 		this.look = look;
+	}
+
+	/**
+	 * @return the theme the behavior puts on the component, {@code null} for none
+	 */
+	public ITheme getTheme()
+	{
+		return theme.getObject();
 	}
 
 	/**
@@ -100,14 +113,11 @@ public class ThemeBehavior extends Behavior
 	@Override
 	public void onComponentTag(Component component, ComponentTag tag)
 	{
-		Theme current = theme.getObject();
+		ITheme current = getTheme();
 		if (current != null)
 		{
 			tag.append("class", Theme.MARKER_CSS_CLASS + " " + current.getCssClass(), " ");
-			if (current.isBootstrap())
-			{
-				tag.put(Theme.BOOTSTRAP_MODE_ATTRIBUTE, current.isDark() ? "dark" : "light");
-			}
+			current.onComponentTag(tag);
 		}
 		ILook currentLook = getLook();
 		if (currentLook != null)
@@ -126,6 +136,11 @@ public class ThemeBehavior extends Behavior
 	public void renderHead(Component component, IHeaderResponse response)
 	{
 		response.render(CssHeaderItem.forReference(Theme.CSS));
+		ITheme current = getTheme();
+		if (current != null)
+		{
+			current.renderHead(response);
+		}
 		ILook currentLook = getLook();
 		if (currentLook != null)
 		{

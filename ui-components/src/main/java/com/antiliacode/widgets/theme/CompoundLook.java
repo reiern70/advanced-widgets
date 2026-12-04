@@ -142,7 +142,7 @@ public final class CompoundLook implements ILook
 	}
 
 	@Override
-	public void onComponentTag(ComponentTag tag, Theme theme)
+	public void onComponentTag(ComponentTag tag, ITheme theme)
 	{
 		getLooks().forEach(look -> look.onComponentTag(tag, theme));
 	}

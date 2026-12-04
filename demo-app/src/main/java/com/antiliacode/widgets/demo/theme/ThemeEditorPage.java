@@ -51,7 +51,7 @@ public class ThemeEditorPage extends DemoPage
 		// the theme the pickers start from: the page's, as in the top bar
 		Form<Void> start = new Form<>("start");
 		add(start);
-		start.add(new ThemeChoice("theme", getThemeModel())
+		start.add(new ThemeChoice("theme", getThemeModel(), getThemes())
 		{
 			private static final long serialVersionUID = 1L;
 
