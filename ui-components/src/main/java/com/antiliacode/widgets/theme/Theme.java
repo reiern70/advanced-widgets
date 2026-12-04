@@ -13,6 +13,7 @@
  */
 package com.antiliacode.widgets.theme;
 
+import org.apache.wicket.markup.ComponentTag;
 import org.apache.wicket.request.resource.CssResourceReference;
 import org.apache.wicket.request.resource.ResourceReference;
 
@@ -26,8 +27,8 @@ import org.apache.wicket.request.resource.ResourceReference;
  * it, so one theme on the page styles them all alike. Themes are switched by class only, so they
  * work under a strict Content Security Policy.
  * <p>
- * An application can define a theme of its own as a CSS class setting the same properties; the
- * properties are listed in {@link #CSS}. An element in such a theme carries that class and
+ * An application can have a theme of its own, a CSS class setting the same properties, listed in
+ * {@link #CSS}, by implementing {@link ITheme}. An element in a theme carries its class and
  * {@link #MARKER_CSS_CLASS}, which components use for the parts they style only inside a theme,
  * such as the header of a modal dialog.
  * <p>
@@ -37,7 +38,7 @@ import org.apache.wicket.request.resource.ResourceReference;
  *
  * @since 11.0.0
  */
-public enum Theme
+public enum Theme implements ITheme
 {
 	/** Wicket orange: orange headers on white and light orange rows. */
 	DEFAULT("antilia-theme-default"),
@@ -109,17 +110,13 @@ public enum Theme
 		this.dark = dark;
 	}
 
-	/**
-	 * @return the CSS class applying the theme
-	 */
+	@Override
 	public String getCssClass()
 	{
 		return cssClass;
 	}
 
-	/**
-	 * @return whether the theme is dark: light text on dark surfaces
-	 */
+	@Override
 	public boolean isDark()
 	{
 		return dark;
@@ -131,5 +128,18 @@ public enum Theme
 	public boolean isBootstrap()
 	{
 		return this == BOOTSTRAP || this == BOOTSTRAP_DARK;
+	}
+
+	/**
+	 * Puts Bootstrap's components in the color mode of a theme of Bootstrap's colors, with
+	 * {@link #BOOTSTRAP_MODE_ATTRIBUTE}.
+	 */
+	@Override
+	public void onComponentTag(ComponentTag tag)
+	{
+		if (isBootstrap())
+		{
+			tag.put(BOOTSTRAP_MODE_ATTRIBUTE, isDark() ? "dark" : "light");
+		}
 	}
 }
