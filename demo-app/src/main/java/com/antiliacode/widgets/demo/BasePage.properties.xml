@@ -15,6 +15,7 @@
 -->
 <properties>
 	<entry key="theme">Theme</entry>
+	<entry key="theme.demo-theme-teal">Teal (the demo's own)</entry>
 	<entry key="look">Look</entry>
 	<entry key="look.bootstrap color:antilia size:antilia">Bootstrap + Antilia</entry>
 	<entry key="language">Language</entry>
