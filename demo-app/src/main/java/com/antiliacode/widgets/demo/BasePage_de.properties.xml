@@ -15,6 +15,7 @@
 -->
 <properties>
 	<entry key="theme">Farbschema</entry>
+	<entry key="theme.demo-theme-teal">Petrol (eigenes der Demo)</entry>
 	<entry key="look">Aussehen</entry>
 	<entry key="look.bootstrap color:antilia size:antilia">Bootstrap + Antilia</entry>
 	<entry key="language">Sprache</entry>

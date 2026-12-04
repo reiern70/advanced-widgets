@@ -21,13 +21,14 @@ import org.apache.wicket.util.lang.Args;
 
 import com.antiliacode.widgets.demo.account.Role;
 import com.antiliacode.widgets.demo.modal.TeamStore;
+import com.antiliacode.widgets.theme.ITheme;
 import com.antiliacode.widgets.theme.Theme;
 import com.antiliacode.widgets.throttle.Throttle;
 
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
- * The session of the demo application: remembers the {@link Theme} and the {@link AjaxEngine} the
+ * The session of the demo application: remembers the theme, a {@link Theme} or a {@link DemoTheme}, and the {@link AjaxEngine} the
  * user chose for every page, the team of the modal demo, whether the visitor showed there is a
  * person, and the account of the administrator. It records nothing about the visitor.
  * <p>
@@ -39,7 +40,7 @@ public class DemoSession extends WebSession
 	private static final long serialVersionUID = 1L;
 
 
-	private Theme theme = Theme.DEFAULT;
+	private ITheme theme = Theme.DEFAULT;
 
 	private AjaxEngine ajaxEngine = AjaxEngine.DEFAULT;
 
@@ -74,7 +75,7 @@ public class DemoSession extends WebSession
 	/**
 	 * @return the theme of every page
 	 */
-	public Theme getTheme()
+	public ITheme getTheme()
 	{
 		return theme;
 	}
@@ -83,7 +84,7 @@ public class DemoSession extends WebSession
 	 * @param theme
 	 *            the theme of every page
 	 */
-	public void setTheme(Theme theme)
+	public void setTheme(ITheme theme)
 	{
 		this.theme = Args.notNull(theme, "theme");
 		keep();
