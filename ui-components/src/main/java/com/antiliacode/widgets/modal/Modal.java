@@ -65,12 +65,28 @@ import com.github.openjson.JSONObject;
  * <li>the dialog fits its content, or comes in a {@link Size} ({@link #setSize(Size)}) or a width
  * of its own ({@link #setWidth(String)});</li>
  * <li>a {@link Modal} in the body of another opens over it, nested, and takes the keys and the
- * focus until it closes.</li>
+ * focus until it closes;</li>
+ * <li>while open, the dialog is shown in a layer at the end of the body of the page, above the
+ * whole page, wherever the Modal is rendered: no element around it, such as a panel of a
+ * {@link com.antiliacode.widgets.tabs.TabbedPanel} making a stacking context, covers it or cuts
+ * it off.</li>
  * </ul>
  * Unlike in {@link ModalDialog}, Escape, the close button, the focus trap, dragging and folding
  * are on by default; a click around the dialog closes it only when told to. The user closing the
  * dialog calls {@link #onCloseRequest(AjaxRequestTarget)}, which closes it if the server's
  * {@link #canClose(AjaxRequestTarget)} lets it too.
+ * <p>
+ * The element of the Modal, with its markup id, its classes and the overlay, moves into the layer
+ * when the dialog opens, and comes back to its place just before an Ajax update replaces it, so
+ * that the closed Modal is rendered where it was; when an update replaces an element around its
+ * place, it leaves the layer with it. In the layer it takes the look and the theme of the elements
+ * around its place, their language and the font of their text; other rules of the page's style
+ * sheets reaching it through those elements do not reach it there. A Modal inside a form stays
+ * where it is, as the fields of its dialog have to stay in the form to be posted with it: put it
+ * outside the form, and give its content a form of its own. In the browser,
+ * {@code Wicket.Layer.container} names the layer: an element, its id, or a function giving it; by
+ * default a {@code <div class="antilia-layer">} the script makes at the end of the body; and
+ * {@code null} leaves the dialogs where they are rendered, as before 11.0.0-RC12.
  * <p>
  * The dialog has the classes of {@link ModalDialog}'s default theme without its
  * {@link org.apache.wicket.extensions.ajax.markup.html.modal.theme.DefaultTheme}: its own style

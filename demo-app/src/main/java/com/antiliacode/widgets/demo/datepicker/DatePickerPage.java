@@ -77,6 +77,9 @@ public class DatePickerPage extends DemoPage
 
 	private LocalDate disabled = LocalDate.of(2026, 1, 1);
 
+	/** The date in the box that scrolls, whose calendar opens above the box. */
+	private LocalDate deadline;
+
 	private String calendarLocale = PAGE_LOCALE;
 
 	/**
@@ -120,6 +123,8 @@ public class DatePickerPage extends DemoPage
 			new PropertyModel<>(this, "departure")), "departure", choices));
 		form.add(new DatePicker("disabled", new PropertyModel<>(this, "disabled"))
 			.setEnabled(false));
+		form.add(new DatePicker("deadline", new PropertyModel<>(this, "deadline"))
+			.setLabel(new ResourceModel("deadline")));
 
 		Dropdown<String> locales = new Dropdown<>("calendarLocale",
 			new PropertyModel<>(this, "calendarLocale"), LOCALES, new LocaleRenderer());
@@ -195,7 +200,7 @@ public class DatePickerPage extends DemoPage
 	{
 		JSONObject texts = FrameworkTabs.texts(this, "dates", "datesAndTimes", "localeTitle",
 			"born", "start", "appointment", "departure", "calendarLocale", "disabledTitle", "send",
-			"nothing", "choices", "sent");
+			"nothing", "choices", "sent", "boxTitle", "boxText", "deadline");
 		JSONArray locales = new JSONArray();
 		LocaleRenderer renderer = new LocaleRenderer();
 		LOCALES.forEach(tag -> locales.put(new JSONObject().put("value", tag)

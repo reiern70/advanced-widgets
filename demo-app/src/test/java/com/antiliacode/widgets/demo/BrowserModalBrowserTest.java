@@ -14,6 +14,7 @@
 package com.antiliacode.widgets.demo;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
@@ -61,11 +62,15 @@ class BrowserModalBrowserTest extends FrameworkAppsTestCase
 		// the focus goes into the dialog
 		wait.until(d -> (Boolean)((org.openqa.selenium.JavascriptExecutor)d).executeScript(
 			"return document.getElementById(arguments[0]).contains(document.activeElement);", id));
+		// shown in the layer at the end of the body, above the whole page
+		assertFalse(driver.findElements(By.cssSelector(".antilia-layer #" + id)).isEmpty());
 	}
 
 	private void waitClosed(String id)
 	{
 		wait.until(d -> !dialog(id).isDisplayed());
+		// closed, it is back in its place
+		assertTrue(driver.findElements(By.cssSelector(".antilia-layer #" + id)).isEmpty());
 	}
 
 	@ParameterizedTest

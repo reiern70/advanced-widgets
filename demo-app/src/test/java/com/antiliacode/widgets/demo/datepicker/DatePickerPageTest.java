@@ -52,10 +52,10 @@ class DatePickerPageTest
 	}
 
 	@Test
-	void rendersFivePickersInTheLocaleOfTheSession()
+	void rendersSixPickersInTheLocaleOfTheSession()
 	{
 		String page = tester.getLastResponseAsString();
-		assertEquals(5, page.split(Pattern.quote("Wicket.DatePicker.attach("), -1).length - 1);
+		assertEquals(6, page.split(Pattern.quote("Wicket.DatePicker.attach("), -1).length - 1);
 		tester.assertContains(Pattern.quote("\"locale\":\"en-US\",\"firstDayOfWeek\":0"));
 		tester.assertContains(Pattern.quote("\"max\":\"" + LocalDate.now() + "\""));
 		tester.assertContains(Pattern.quote("\"minuteStep\":15"));
@@ -83,7 +83,7 @@ class DatePickerPageTest
 
 		tester.assertComponentOnAjaxResponse("themed:form");
 		String response = tester.getLastResponseAsString();
-		assertEquals(5, response.split(Pattern.quote("\"locale\":\"de-DE\",\"firstDayOfWeek\":1"),
+		assertEquals(6, response.split(Pattern.quote("\"locale\":\"de-DE\",\"firstDayOfWeek\":1"),
 			-1).length - 1, response);
 		// the texts stay in the language of the session
 		tester.assertContains(Pattern.quote("\"today\":\"Today\""));

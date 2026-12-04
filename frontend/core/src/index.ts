@@ -138,6 +138,8 @@ export { insertAt, moveBy, Palette, palette, PALETTE_FILTER_THRESHOLD,
 	PALETTE_MATCHERS } from './palette.js';
 export type { PaletteChoice, PaletteMatch, PaletteMatcher, PaletteOptions,
 	PaletteTexts } from './palette.js';
+export { Layer, LAYER_CARRIER_CLASS, LAYER_CLASS } from './layer.js';
+export type { LayerContainer, RaisedElement, RaiseOptions } from './layer.js';
 export { Popover, popoverClasses, POPOVER_ARROW_PROPERTY, POPOVER_CLASSES, POPOVER_DESIGNS, POPOVER_PLACEMENTS,
 	POPOVER_VARIANTS, POPOVER_X_PROPERTY, POPOVER_Y_PROPERTY, THEME_PROPERTIES } from './popover.js';
 export type { PopoverDesign, PopoverOptions, PopoverPlacement, PopoverSide,

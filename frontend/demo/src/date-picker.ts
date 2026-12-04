@@ -14,7 +14,7 @@
 
 /*
  * The date picker demo: a birthday and the start of a contract, an appointment and a departure,
- * the locale of the calendars and a disabled picker.
+ * the locale of the calendars, a disabled picker and a date in a box that scrolls.
  */
 
 import { parseIso, type DatePickerOptions } from '@antilia/core';
@@ -32,6 +32,10 @@ export interface DatePickerDemoTexts extends DropdownTexts {
 	departure: string;
 	calendarLocale: string;
 	disabledTitle: string;
+	/** The box that scrolls, its text and the date in it. */
+	boxTitle: string;
+	boxText: string;
+	deadline: string;
 	send: string;
 	nothing: string;
 	/** What is chosen: {0} the birthday, {1} the start, {2} the appointment, {3} the departure. */

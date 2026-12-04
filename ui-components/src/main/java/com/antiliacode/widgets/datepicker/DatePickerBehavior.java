@@ -56,7 +56,14 @@ import com.github.openjson.JSONObject;
  * The calendar is used with the mouse, touch or the keyboard: the arrow keys move by a day or a
  * week, Page Up and Page Down by a month, with Shift by a year, Enter chooses and Escape closes; its
  * title shows the months of the year, and then the years, to choose from. The script needs no
- * inline style, so the picker works under a strict Content Security Policy. {@link DatePicker} and
+ * inline style, so the picker works under a strict Content Security Policy.
+ * <p>
+ * While open, the calendar is shown in a layer at the end of the body of the page, the one of
+ * {@link com.antiliacode.widgets.modal.Modal}, under the field or above it where there is no room
+ * below, and follows the field as the page or a box around it scrolls: a box that scrolls or hides
+ * what overflows, such as a side panel with
+ * {@link com.antiliacode.widgets.scrollbar.ScrollbarBehavior}, does not cut it off. It keeps its
+ * id, {@code <input id>-calendar}, and goes back next to the field when it closes. {@link DatePicker} and
  * {@link DateTimePicker} are the form components with this behavior.
  *
  * @since 11.0.0

@@ -29,6 +29,7 @@ export function DatePickerDemo({ config }: { config: DatePickerConfig }) {
 	const { texts, bounds } = config;
 	const [values, setValues] = useState<DatePickerValues>(config.values);
 	const [messages, setMessages] = useState<Message[]>([]);
+	const [deadline, setDeadline] = useState('');
 
 	const set = (key: keyof DatePickerValues) => (value: string) =>
 		setValues((current) => ({ ...current, [key]: value }));
@@ -70,6 +71,17 @@ export function DatePickerDemo({ config }: { config: DatePickerConfig }) {
 						<DateTimePicker name="departure" value={values.departure}
 							onChange={set('departure')} {...dateTime} />
 					</label>
+				</section>
+				<section>
+					<h3>{texts.boxTitle}</h3>
+					<div className="datepicker-demo__box">
+						<p>{texts.boxText}</p>
+						<label className="datepicker-demo__field">
+							{texts.deadline}{' '}
+							<DatePicker name="deadline" value={deadline} onChange={setDeadline}
+								{...date} />
+						</label>
+					</div>
 				</section>
 				<section>
 					<h3>{texts.localeTitle}</h3>

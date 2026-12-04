@@ -34,9 +34,17 @@
  *
  * A framework rendering the input renders the wrapper too, so that the picker never moves an
  * element the framework owns: <div class="antilia-datepicker"><input>...</div>.
+ *
+ * While open, the calendar is shown in the layer at the end of the body (see Layer), fixed to the
+ * window under the field, or above it when there is no room below, and follows the field as the
+ * page or a box around it scrolls and as the window resizes: neither a box that scrolls or hides
+ * what overflows nor an element making a stacking context cuts it off or covers it. It keeps its
+ * id there, and goes back into the wrapper when it closes. Without a layer it opens in the
+ * wrapper, as before.
  */
 
 import { onRemoving, type Unsubscribe } from './host.js';
+import { Layer, type RaisedElement } from './layer.js';
 import { lookOf, partClasses, toggleParts, type Look, type LookPart } from './look.js';
 
 /**
@@ -121,6 +129,12 @@ const YEARS_SHOWN = 12;
 
 /** The columns of the months and years views, which the up and down keys skip. */
 const COLUMNS = 3;
+
+/** The class of the calendar while it is in the layer, fixed to the window. */
+const RAISED_CLASS = 'antilia-datepicker-raised';
+
+/** How far the calendar is from the field, in pixels. */
+const GAP = 4;
 
 /** The date pickers by their wrapper. */
 const instances = new WeakMap<Element, DatePicker>();
@@ -465,6 +479,12 @@ export class DatePicker {
 
 	private stopWatchingRemoval: Unsubscribe | null = null;
 
+	/** The calendar in the layer, while it is open there. */
+	private raised: RaisedElement | null = null;
+
+	/** Places the calendar in the layer again, as the page scrolls or the window resizes. */
+	private readonly follow = () => this.place();
+
 	/**
 	 * @param input the input
 	 * @param options the texts, the locale and the dates taken
@@ -793,7 +813,8 @@ export class DatePicker {
 			this.listen(form, 'reset', () => setTimeout(() => this.update()));
 		}
 		const outside = (event: Event) => {
-			if (this.isOpen() && !this.wrapper.contains(event.target as Node)) {
+			const target = event.target as Node;
+			if (this.isOpen() && !this.wrapper.contains(target) && !this.popup.contains(target)) {
 				this.close(false);
 			}
 		};
@@ -802,9 +823,10 @@ export class DatePicker {
 	}
 
 	/**
-	 * Stops listening, leaving the elements in place.
+	 * Stops listening, leaving the elements in place: the calendar back in the wrapper.
 	 */
 	private detach(): void {
+		this.lower();
 		this.listeners.forEach(([target, type, listener]) => {
 			target.removeEventListener(type, listener);
 		});
@@ -851,17 +873,67 @@ export class DatePicker {
 		this.popup.hidden = false;
 		this.toggle.setAttribute('aria-expanded', 'true');
 		this.wrapper.classList.add('antilia-datepicker-open');
-		this.render(true);
+		this.raise();
+		this.render(false);
 		this.renderTime();
-		// open upwards when there is no room below but there is above, and to the left at the edge
-		this.wrapper.classList.remove('antilia-datepicker-up', 'antilia-datepicker-end');
-		const box = this.popup.getBoundingClientRect();
-		const field = this.wrapper.getBoundingClientRect();
-		if (box.bottom > window.innerHeight && field.top > box.height) {
-			this.wrapper.classList.add('antilia-datepicker-up');
+		this.place();
+		// focused once placed, so that the page does not scroll to where it was before
+		this.body.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+	}
+
+	/**
+	 * Shows the open calendar in the layer at the end of the body, if the page has one.
+	 */
+	private raise(): void {
+		this.raised = Layer.raise(this.popup);
+		if (this.raised) {
+			this.popup.classList.add(RAISED_CLASS);
+			window.addEventListener('scroll', this.follow, true);
+			window.addEventListener('resize', this.follow);
 		}
-		if (box.right > document.documentElement.clientWidth && field.right > box.width) {
-			this.wrapper.classList.add('antilia-datepicker-end');
+	}
+
+	/**
+	 * Puts the calendar back into the wrapper, if it is in the layer.
+	 */
+	private lower(): void {
+		const raised = this.raised;
+		if (!raised) {
+			return;
+		}
+		this.raised = null;
+		window.removeEventListener('scroll', this.follow, true);
+		window.removeEventListener('resize', this.follow);
+		raised.lower();
+		this.popup.classList.remove(RAISED_CLASS);
+		this.popup.style.removeProperty('top');
+		this.popup.style.removeProperty('left');
+	}
+
+	/**
+	 * Places the open calendar under the field, or above it when there is no room below but there
+	 * is above, and from its left edge, or its right one at the edge of the window. In the layer,
+	 * it is fixed to the window there.
+	 */
+	place(): void {
+		if (!this.isOpen()) {
+			return;
+		}
+		this.wrapper.classList.remove('antilia-datepicker-up', 'antilia-datepicker-end');
+		const field = this.wrapper.getBoundingClientRect();
+		const box = this.popup.getBoundingClientRect();
+		const width = this.raised ? this.popup.offsetWidth : box.width;
+		const height = this.raised ? this.popup.offsetHeight : box.height;
+		const bottom = this.raised ? field.bottom + GAP + height : box.bottom;
+		const right = this.raised ? field.left + width : box.right;
+		const up = bottom > window.innerHeight && field.top > height;
+		const end = right > document.documentElement.clientWidth && field.right > width;
+		this.wrapper.classList.toggle('antilia-datepicker-up', up);
+		this.wrapper.classList.toggle('antilia-datepicker-end', end);
+		if (this.raised) {
+			this.popup.style.top = Math.round(up ? field.top - GAP - height : field.bottom + GAP) +
+				'px';
+			this.popup.style.left = Math.round(end ? field.right - width : field.left) + 'px';
 		}
 	}
 
@@ -873,6 +945,7 @@ export class DatePicker {
 			return;
 		}
 		this.popup.hidden = true;
+		this.lower();
 		this.toggle.setAttribute('aria-expanded', 'false');
 		this.wrapper.classList.remove('antilia-datepicker-open', 'antilia-datepicker-up',
 			'antilia-datepicker-end');
@@ -944,6 +1017,10 @@ export class DatePicker {
 			const first = year - mod(year - 1, YEARS_SHOWN);
 			this.title.textContent = `${first} – ${first + YEARS_SHOWN - 1}`;
 			this.body.appendChild(this.renderYears(first));
+		}
+		// in the layer, a calendar of another height is placed again, before it takes the focus
+		if (this.raised) {
+			this.place();
 		}
 		const target = this.body.querySelector<HTMLButtonElement>('button[tabindex="0"]');
 		if (focus && target) {

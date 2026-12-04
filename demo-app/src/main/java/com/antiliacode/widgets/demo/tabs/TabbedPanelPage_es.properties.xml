@@ -20,6 +20,10 @@
 	<entry key="documents">Documentos</entry>
 	<entry key="welcome">Bienvenida</entry>
 	<entry key="welcomeText">Esta pestaña no se puede cerrar. Las demás son documentos: escriba en uno y el servidor se entera y marca su pestaña; guárdelo y la marca se va. Cierre un documento con cambios y se le preguntará antes.</entry>
+	<entry key="panelDialog">Abrir un diálogo desde este panel</entry>
+	<entry key="panelDialogTitle">Un diálogo del panel</entry>
+	<entry key="panelDialogBody">Este diálogo se dibuja en el panel de la pestaña, cuya caja pintaría la fila de pestañas por encima de él. Mientras está abierto, se muestra en una capa al final del body, por encima de toda la página.</entry>
+	<entry key="panelDialogClose">Cerrar</entry>
 	<entry key="newDocument">Nuevo documento</entry>
 	<entry key="save">Guardar</entry>
 	<entry key="about">Sobre este documento</entry>
