@@ -218,7 +218,8 @@ class NotificationsBrowserTest extends FrameworkAppsTestCase
 	{
 		open(browser, framework);
 		// the dark theme, chosen in the top bar, which renders the page anew
-		js("var s = document.querySelector('select[name=theme]'); s.value = 'DARK';" +
+		js("var s = document.querySelector('select[name=theme]');" +
+			"s.value = 'antilia-theme-dark';" +
 			"s.dispatchEvent(new Event('change', {bubbles: true}));");
 		wait.until(d -> String.valueOf(d.findElement(By.tagName("body")).getDomAttribute("class"))
 			.contains("antilia-theme-dark") && SeleniumBrowser.isReady(d));
