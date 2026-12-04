@@ -35,6 +35,10 @@
 	<entry key="category.realTime">Tiempo real</entry>
 	<entry key="demo.contacts">Agenda de contactos</entry>
 	<entry key="demo.contacts.description">Una aplicación realista hecha solo con estos componentes: 2.500 contactos buscados por facetas con recuentos en vivo, barras de búsqueda, un panel dividido y una tabla JSON que se ordena, pagina, reorganiza y exporta a CSV.</entry>
+	<entry key="demo.islands">Islas</entry>
+	<entry key="demo.islands.description">Un chat en React y otro en Svelte, islas dentro de una página de Wicket, a los que contesta Wicket en el servidor: una promesa por llamada, islas que sobreviven a los nuevos dibujados de Wicket, props como datos JSON.</entry>
+	<entry key="demo.jsonTableIsland">Islas con grid JSON</entry>
+	<entry key="demo.jsonTableIsland.description">El grid JSON en React y en Svelte, islas dentro de una página de Wicket: filas con una llamada fuera del bloqueo de la página, edición en la isla o en un diálogo de Wicket, de la que se enteran las otras tablas, y la selección mostrada por Wicket.</entry>
 	<entry key="demo.jsonTable">Grid JSON</entry>
 	<entry key="demo.jsonTable.description">Una tabla de datos cuyas filas dibuja el navegador a partir de JSON y plantillas HTML por columna en lugar de componentes de Wicket: un componente ligero que ordena, pagina, edita en un modal y redibuja las filas que un websocket envía en vivo. La misma tabla en React y Svelte.</entry>
 	<entry key="demo.beanTable">Grid Bean</entry>

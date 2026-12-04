@@ -2,15 +2,16 @@
 # machine: the Java modules with their tests, and the frontend with its own, which the Maven build
 # runs with the Node it installs.
 #
-# The project depends on Wicket 11.0.0, from Maven Central. Run by hand (Actions, Build, Run
-# workflow) with a branch or tag of apache/wicket, master for example, the workflow first builds the
-# Wicket modules the project uses from it, installs them into the Maven repository and builds the
-# project against their version. The cache keeps that repository, with the commit Wicket was built
-# from, so Wicket is built again only when its branch moves on; it is saved even when the tests
-# fail. Its keys start with maven-central-: the caches before held the jars of the staging
-# repository of Wicket 11.0.0, which differ from those on Central and which Maven would not
-# download again. When the build fails, its errors are also given as annotations of the run, which
-# show on the pull request and are readable through the API without downloading the log.
+# The project depends on Wicket 11 with Wicket Islands ported to it, the branch islands-11.x of
+# apache/wicket, until it is on Wicket 12, where Islands stays. The workflow first builds the Wicket
+# modules the project uses from that branch, installs them into the Maven repository and builds the
+# project against their version; run by hand (Actions, Build, Run workflow), it does so with another
+# branch or tag of apache/wicket, master for example. The cache keeps that repository, with the
+# commit Wicket was built from, so Wicket is built again only when its branch moves on; it is saved
+# even when the tests fail. Its keys start with maven-central-: the caches before held the jars of
+# the staging repository of Wicket 11.0.0, which differ from those on Central and which Maven would
+# not download again. When the build fails, its errors are also given as annotations of the run,
+# which show on the pull request and are readable through the API without downloading the log.
 #
 # The actions are pinned by the commit of their release, the version in a comment, so that a tag
 # moved later cannot change what runs here; Dependabot (.github/dependabot.yml) proposes the new
@@ -25,7 +26,7 @@ on:
   workflow_dispatch:
     inputs:
       wicket-ref:
-        description: A branch or tag of apache/wicket to build and test against; the pom's Wicket when empty
+        description: A branch or tag of apache/wicket to build and test against; islands-11.x when empty
         default: ''
 
 permissions:
@@ -41,7 +42,7 @@ jobs:
     timeout-minutes: 60
     env:
       WICKET_REPOSITORY: https://github.com/apache/wicket.git
-      WICKET_REF: ${{ inputs.wicket-ref }}
+      WICKET_REF: ${{ inputs.wicket-ref || 'islands-11.x' }}
       # read by every mvn run (Maven 3.9+)
       MAVEN_ARGS: --batch-mode --errors --no-transfer-progress
     steps:
@@ -90,7 +91,7 @@ jobs:
             git clone --quiet --depth 1 --branch "$WICKET_REF" "$WICKET_REPOSITORY" "$RUNNER_TEMP/wicket"
             # the modules the project uses, and those they need (-am)
             mvn -f "$RUNNER_TEMP/wicket/pom.xml" install -DskipTests --also-make \
-              --projects wicket-core,wicket-extensions,wicket-tester,wicket-native-websocket/wicket-native-websocket-core,wicket-native-websocket/wicket-native-websocket-javax,wicket-native-websocket/wicket-native-websocket-tester \
+              --projects wicket-core,wicket-extensions,wicket-tester,wicket-native-websocket/wicket-native-websocket-core,wicket-native-websocket/wicket-native-websocket-javax,wicket-native-websocket/wicket-native-websocket-tester,wicket-experimental/wicket-islands \
               -Dmaven.javadoc.skip=true -Dmaven.source.skip=true -Djacoco.skip=true -Djapicmp.skip=true -Drat.skip=true
             version=$(mvn -q -f "$RUNNER_TEMP/wicket/pom.xml" help:evaluate -Dexpression=project.version -DforceStdout)
             echo "$COMMIT $version" > "$built"

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<!--
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<properties>
+	<entry key="title">JSON Grid Islands</entry>
+	<entry key="explanation">&lt;p&gt;The JSON grid twice inside this Wicket page: once rendered by React, once by Svelte. They are &lt;em&gt;islands&lt;/em&gt; (Wicket Islands, apache/wicket#1834, proposed for Wicket 12): the browser renders them, Wicket answers their calls, and both sides change the same thousand users.&lt;/p&gt;&lt;ol&gt;&lt;li&gt;&lt;strong&gt;Rows by a page-less call.&lt;/strong&gt; A table asks for its rows with &lt;code&gt;call('rows', { first, count, sort, filter })&lt;/code&gt;. It goes to an endpoint of the application, not to the page: it runs outside the lock of the page, so both tables page, sort and filter while the page is busy. What it answers are records made for the browser.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Actions by calls of the page.&lt;/strong&gt; &lt;em&gt;New user&lt;/em&gt;, &lt;em&gt;Edit&lt;/em&gt; and &lt;em&gt;Delete&lt;/em&gt; are forms of the framework, and saving or deleting is an Ajax request of the page, which updates Wicket's panel below in the same response. Nothing is checked in the browser: leave a field empty and Wicket rejects the promise with its messages, in your language, which the form shows.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;A call opens a dialog of Wicket.&lt;/strong&gt; &lt;em&gt;Edit in Wicket&lt;/em&gt;, in the form of an island, calls &lt;code&gt;call('edit', { key })&lt;/code&gt;: the page opens its own form in its own modal.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Wicket tells the islands what is stale.&lt;/strong&gt; Save in Wicket's form, or in either island: the server marks the users as stale, &lt;code&gt;IslandTargets.invalidate(target, "users")&lt;/code&gt;, and both tables load the rows they show again, on their page, sorted, filtered and scrolled as they are.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;The selection goes to Wicket.&lt;/strong&gt; Select rows: the island calls &lt;code&gt;select&lt;/code&gt;, and a Wicket panel names the users and shows the one selected last.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Living through a re-render.&lt;/strong&gt; Page, sort, filter, select, move or widen columns, then &lt;em&gt;Re-render the container&lt;/em&gt;: Wicket replaces the markup around the tables, and the runtime moves the living tables into their new hosts. &lt;em&gt;Replace the islands&lt;/em&gt; puts new components in their place: the tables start over.&lt;/li&gt;&lt;/ol&gt;&lt;p&gt;You change a copy of the users of your own, which nobody else sees.&lt;/p&gt;</entry>
+	<entry key="intro">One thousand users in a table of React and in one of Svelte. Change a user in one, or in Wicket: the other follows.</entry>
+	<entry key="containerRendered">The container of the islands, rendered by Wicket at {0}</entry>
+	<entry key="serverTitle">Wicket, on the server</entry>
+	<entry key="serverRendered">Rendered at {0}</entry>
+	<entry key="selection.none">Nobody selected</entry>
+	<entry key="selection.some">{0} selected: {1}</entry>
+	<entry key="details.born">Born</entry>
+	<entry key="details.address">Address</entry>
+	<entry key="details.homePhone">Home phone</entry>
+	<entry key="details.cellPhone">Cell phone</entry>
+	<entry key="noEvents">Nothing changed yet.</entry>
+	<entry key="wicket.newUser">New user, in Wicket</entry>
+	<entry key="form.newUser">New user, in Wicket</entry>
+	<entry key="form.editUser">Edit ${firstName} ${lastName}, in Wicket</entry>
+	<entry key="rerender">Re-render the container</entry>
+	<entry key="replace">Replace the islands</entry>
+	<entry key="actionsHint">Re-rendering keeps the tables living, with their page, sort, filter, selection and columns; replacing them mounts new ones.</entry>
+	<entry key="rerendered">the islands live on</entry>
+	<entry key="replaced">new keys, mounted anew</entry>
+	<entry key="via.wicket">Wicket</entry>
+	<entry key="log.form">its form</entry>
+	<entry key="log.saved">{0} saved, both tables told</entry>
+	<entry key="log.deleted">{0} deleted, both tables told</entry>
+	<entry key="log.opened">the form of Wicket opened for {0}</entry>
+	<entry key="log.rejected">rejected: {0} fields wrong</entry>
+	<entry key="call.tooMany">Select up to {0} users, please.</entry>
+	<entry key="call.noFields">There is no user to save.</entry>
+	<entry key="call.full">The demo keeps at most {0} users: delete some first.</entry>
+	<entry key="call.userGone">That user no longer exists.</entry>
+	<entry key="call.tooLong">'{0}' is longer than {1} characters.</entry>
+	<entry key="call.unknownCountry">Choose a country.</entry>
+	<entry key="table.label">Table in {0}</entry>
+	<entry key="table.life">Mounted at {0} · props updated: {1}</entry>
+	<entry key="table.summary">{0} users, {1} years old on average</entry>
+	<entry key="table.editInWicket">Edit in Wicket</entry>
+	<entry key="table.error.invalid">Wicket could not take that.</entry>
+	<entry key="table.error.forbidden">Wicket does not allow that.</entry>
+	<entry key="table.error.expired">The page has expired: reload it.</entry>
+	<entry key="table.error.error">Wicket could not answer.</entry>
+	<entry key="table.error.network">The call did not reach Wicket: check the connection.</entry>
+</properties>

@@ -33,6 +33,8 @@ import com.antiliacode.widgets.demo.desktop.DesktopPage;
 import com.antiliacode.widgets.demo.doublesubmit.DoubleSubmitPage;
 import com.antiliacode.widgets.demo.download.DownloadsPage;
 import com.antiliacode.widgets.demo.dropdown.DropdownPage;
+import com.antiliacode.widgets.demo.islands.IslandsPage;
+import com.antiliacode.widgets.demo.islands.JsonTableIslandPage;
 import com.antiliacode.widgets.demo.list.JsonListPage;
 import com.antiliacode.widgets.demo.menu.MenusPage;
 import com.antiliacode.widgets.demo.looks.LooksPage;
@@ -111,6 +113,8 @@ public final class Demos
 
 	private static final List<Demo> ALL = List.of(
 		new Demo("contacts", "examples", ContactsPage.class, false),
+		new Demo("islands", "examples", IslandsPage.class, false),
+		new Demo("jsonTableIsland", "examples", JsonTableIslandPage.class, false),
 		new Demo("jsonTable", "data", DynamicDataTablePage.class, true),
 		new Demo("beanTable", "data", BeanDynamicDataTablePage.class, false),
 		new Demo("jsonList", "data", JsonListPage.class, true),

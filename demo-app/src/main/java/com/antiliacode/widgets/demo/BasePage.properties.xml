@@ -35,6 +35,10 @@
 	<entry key="category.realTime">Real-time</entry>
 	<entry key="demo.contacts">Address Book</entry>
 	<entry key="demo.contacts.description">A realistic application built only from these widgets: 2,500 contacts searched by facets with live counts, find bars, a split panel and a JSON grid you can sort, page, rearrange and export as CSV.</entry>
+	<entry key="demo.islands">Islands</entry>
+	<entry key="demo.islands.description">A chat in React and one in Svelte, islands inside a Wicket page, both answered by Wicket on the server: a promise per call, islands that live through Wicket's re-renders, props as JSON data.</entry>
+	<entry key="demo.jsonTableIsland">JSON Grid Islands</entry>
+	<entry key="demo.jsonTableIsland.description">The JSON grid in React and in Svelte, islands inside a Wicket page: rows by a call outside the lock of the page, edits in the island or in a Wicket dialog, each telling the other tables, and the selection shown by Wicket.</entry>
 	<entry key="demo.jsonTable">JSON Grid</entry>
 	<entry key="demo.jsonTable.description">A data grid whose rows are rendered in the browser from JSON and per-column HTML templates instead of Wicket components: one light component that sorts, pages, edits in a modal and repaints rows pushed live over a websocket. The same grid in React and Svelte.</entry>
 	<entry key="demo.beanTable">Bean Grid</entry>

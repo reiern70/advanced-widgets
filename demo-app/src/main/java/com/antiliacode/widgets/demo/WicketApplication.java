@@ -21,6 +21,7 @@ import org.apache.wicket.csp.CSPDirective;
 import org.apache.wicket.csp.CSPDirectiveSrcValue;
 import org.apache.wicket.csp.FixedCSPValue;
 import org.apache.wicket.Session;
+import org.apache.wicket.islands.IslandSettings;
 import org.apache.wicket.markup.html.WebPage;
 import org.apache.wicket.markup.html.form.upload.resource.FileUploadResourceReference;
 import org.apache.wicket.pageStore.IPageStore;
@@ -68,6 +69,9 @@ import com.antiliacode.widgets.demo.error.AccessDeniedPage;
 import com.antiliacode.widgets.demo.error.InternalErrorPage;
 import com.antiliacode.widgets.demo.error.NotFoundPage;
 import com.antiliacode.widgets.demo.error.PageExpiredPage;
+import com.antiliacode.widgets.demo.islands.IslandsPage;
+import com.antiliacode.widgets.demo.islands.JsonTableIslandPage;
+import com.antiliacode.widgets.demo.islands.UsersEndpoints;
 import com.antiliacode.widgets.demo.list.JsonListPage;
 import com.antiliacode.widgets.demo.looks.LooksPage;
 import com.antiliacode.widgets.demo.breadcrumb.BreadcrumbsPage;
@@ -284,7 +288,13 @@ public class WicketApplication extends WebApplication
 		// license key of the application: the components hold no code of CKEditor
 		CKEditorLibrary.set(this, CKEditorAssets.library());
 
+		// Wicket Islands, for the demos of islands: it serves the modules build.mjs of frontend/demo
+		// builds, and the rows the table islands load
+		UsersEndpoints.register(IslandSettings.install(this).getPagelessEndpoints());
+
 		mountPage("address-book", ContactsPage.class);
+		mountPage("islands", IslandsPage.class);
+		mountPage(JsonTableIslandPage.PATH, JsonTableIslandPage.class);
 		mountPage("dynamic-data-table", DynamicDataTablePage.class);
 		mountPage("bean-dynamic-data-table", BeanDynamicDataTablePage.class);
 		mountPage("json-infinite-list", JsonListPage.class);
