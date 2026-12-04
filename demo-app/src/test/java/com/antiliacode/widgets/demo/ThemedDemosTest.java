@@ -64,6 +64,38 @@ class ThemedDemosTest extends WicketTestCase
 		assertTrue(bodyClass().contains(Theme.DARK.getCssClass()), page.getSimpleName());
 	}
 
+	@ParameterizedTest
+	@ValueSource(classes = { HomePage.class, ThemeEditorPage.class })
+	void theDemosOwnThemeIsChosenAsThoseOfTheComponents(Class<? extends Page> page)
+	{
+		tester.startPage(page);
+		String teal = "value=\"demo-theme-teal\">Teal \\(the demo&#039;s own\\)<";
+		tester.assertContains("<option " + teal);
+		tester.assertContainsNot("DemoTheme.*\\.css");
+
+		choose("settings:theme", Theme.values().length);
+
+		assertEquals(DemoTheme.TEAL, DemoSession.get().getTheme());
+		tester.startPage(page);
+		assertTrue(bodyClass().contains("antilia-theme demo-theme-teal"), bodyClass());
+		tester.assertContains("DemoTheme.*\\.css");
+		if (page == ThemeEditorPage.class)
+		{
+			tester.assertContains("<option selected=\"selected\" " + teal);
+		}
+	}
+
+	@Test
+	void theDemosOwnThemeSetsEveryPropertyOfATheme() throws Exception
+	{
+		String css = new String(DemoTheme.class.getResourceAsStream("DemoTheme.css").readAllBytes(),
+			"UTF-8");
+		for (String property : ThemeEditorPanel.PROPERTIES)
+		{
+			assertTrue(css.contains("--antilia-theme-" + property + ":"), property);
+		}
+	}
+
 	@Test
 	void theLookChosenAppliesToTheWholePageWithTheStyleSheetOfBootstrap()
 	{

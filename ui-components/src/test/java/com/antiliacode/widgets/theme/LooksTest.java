@@ -272,7 +272,7 @@ class LooksTest extends WicketTestCase
 	{
 		private static final long serialVersionUID = 1L;
 
-		LookedPage(IModel<Theme> theme, IModel<? extends ILook> look)
+		LookedPage(IModel<? extends ITheme> theme, IModel<? extends ILook> look)
 		{
 			WebMarkupContainer themed = new WebMarkupContainer("themed");
 			themed.add(new ThemeBehavior(theme, look));
