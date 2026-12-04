@@ -1,0 +1,59 @@
+<!--
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html xmlns:wicket="http://wicket.apache.org">
+<body>
+<wicket:extend>
+<div class="islands">
+	<p class="islands__intro"><wicket:message key="intro"/></p>
+	<div wicket:id="islands" class="islands__container">
+		<p class="islands__rendered" wicket:id="containerRendered">[the container, rendered by Wicket at]</p>
+		<div class="islands__chats">
+			<div wicket:id="react" class="islands__island"></div>
+			<div wicket:id="svelte" class="islands__island"></div>
+		</div>
+	</div>
+	<section wicket:id="server" class="islands__server" wicket:message="aria-label:serverTitle">
+		<header class="islands__server-head">
+			<h2 class="islands__server-title"><wicket:message key="serverTitle"/></h2>
+			<span class="islands__rendered" wicket:id="serverRendered">[rendered by Wicket at]</span>
+		</header>
+		<p class="islands__count" wicket:id="count">[questions answered]</p>
+		<p class="islands__none" wicket:id="noEvents"><wicket:message key="noEvents"/></p>
+		<ol class="islands__events">
+			<li class="islands__event" wicket:id="events">
+				<time class="islands__event-time" wicket:id="time">[10:32:05]</time>
+				<span class="islands__event-who" wicket:id="who">[React]</span>
+				<span class="islands__event-what" wicket:id="what">[the question]</span>
+				<span class="islands__event-outcome" wicket:id="outcome">[the topic]</span>
+			</li>
+		</ol>
+		<form wicket:id="form" class="islands__form">
+			<label class="islands__form-label" for="islands-question"><wicket:message key="askLabel"/></label>
+			<div class="islands__form-row">
+				<input type="text" id="islands-question" class="islands__form-input" wicket:id="question" wicket:message="placeholder:askPlaceholder"/>
+				<button type="submit" wicket:id="ask"><wicket:message key="askButton"/></button>
+			</div>
+			<p class="islands__form-message" role="alert" wicket:id="formMessage">[why the question was refused]</p>
+		</form>
+		<div class="islands__actions">
+			<a href="#" wicket:id="rerender"><wicket:message key="rerender"/></a>
+			<a href="#" wicket:id="replace"><wicket:message key="replace"/></a>
+			<a href="#" wicket:id="clear"><wicket:message key="clear"/></a>
+		</div>
+		<p class="islands__hint"><wicket:message key="actionsHint"/></p>
+	</section>
+</div>
+</wicket:extend>
+</body>
+</html>

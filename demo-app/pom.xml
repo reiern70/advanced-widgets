@@ -283,9 +283,29 @@
 					</execution>
 				</executions>
 			</plugin>
+			<!--
+			  The classes beside the WAR too, as demo-app-<version>-classes.jar, and the tests as a
+			  test-jar: demo-islands builds on them, laying its demos over this WAR, and runs these
+			  tests again with them.
+			-->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-war-plugin</artifactId>
+				<configuration>
+					<attachClasses>true</attachClasses>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>test-jar</id>
+						<goals>
+							<goal>test-jar</goal>
+						</goals>
+					</execution>
+				</executions>
 			</plugin>
 			<!-- the administrator's password, for the tests: see TestAccounts -->
 			<plugin>

@@ -24,6 +24,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.antiliacode.widgets.demo.datatable.DynamicDataTablePage;
 import com.antiliacode.widgets.demo.tree.TreePage;
 
 /**
@@ -55,7 +56,11 @@ class WhatRunsWhereTest
 			"whatRunsWhere:overlay:body:support");
 		assertEquals(Demos.all().size(), support.size());
 		tester.assertLabel("whatRunsWhere:overlay:body:support:0:link:name", "Address Book");
-		tester.assertLabel("whatRunsWhere:overlay:body:support:1:react", "Yes");
+		// after the demos of examples, whose number the modules on the class path change
+		String jsonGrid = "whatRunsWhere:overlay:body:support:" +
+			Demos.all().indexOf(Demos.of(DynamicDataTablePage.class).orElseThrow());
+		tester.assertLabel(jsonGrid + ":link:name", "JSON Grid");
+		tester.assertLabel(jsonGrid + ":react", "Yes");
 		tester.assertLabel("whatRunsWhere:overlay:body:support:0:react", "No");
 		tester.assertLabel("whatRunsWhere:overlay:title", "What runs where");
 		assertTrue(tester.getLastRenderedPage().isPageStateless());

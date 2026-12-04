@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<!--
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<properties>
+	<entry key="title">Islands</entry>
+	<entry key="explanation">&lt;p&gt;Two help desk chats inside this Wicket page: one rendered by React, one by Svelte. They are &lt;em&gt;islands&lt;/em&gt;: the browser renders them, the server keeps them. Wicket answers both, in Java on the server: it matches the words of a question against what it knows of the widgets, no AI. It keeps the conversation, so both chats show the same one.&lt;/p&gt;&lt;p&gt;They are built with Wicket Islands (apache/wicket#1834, proposed for Wicket 12), ported to Wicket 11 (apache/wicket#2057), with its adapters of React and Svelte. Three of its ideas to try:&lt;/p&gt;&lt;ol&gt;&lt;li&gt;&lt;strong&gt;A promise per call.&lt;/strong&gt; A chat asks with &lt;code&gt;call('ask', question)&lt;/code&gt;, an Ajax request of the page. Wicket answers in the same Ajax response that replaces its components: both chats, with the new conversation as their props, and Wicket's panel below them. The promise resolves only once they were replaced; the chat then tells how long it took and how many components came with the answer. A question refused rejects the promise with a kind: &lt;em&gt;invalid&lt;/em&gt; (an empty question), &lt;em&gt;forbidden&lt;/em&gt; (ask for the admin password), &lt;em&gt;error&lt;/em&gt; (type &lt;code&gt;/error&lt;/code&gt;) or &lt;em&gt;network&lt;/em&gt;.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Islands that live through a re-render.&lt;/strong&gt; Each island has a key. Type something in a chat without sending it, then &lt;em&gt;Re-render the container&lt;/em&gt;: Wicket replaces the markup around the chats, and the runtime moves each living chat into its new host and gives it its new props. The draft stays, and so do the focus and the scroll position, which moving takes away and the runtime puts back. &lt;em&gt;Props updated&lt;/em&gt; counts up, &lt;em&gt;mounted at&lt;/em&gt; stays. &lt;em&gt;Replace the islands&lt;/em&gt; puts new components in their place, with new keys: the chats mount anew and the draft is gone, but not the conversation, which the server keeps.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Props as JSON data.&lt;/strong&gt; Each host holds its props in a &lt;code&gt;&amp;lt;script type="application/json"&amp;gt;&lt;/code&gt;, which no browser runs, and one runtime mounts every host it finds. No init script per island, and nothing anybody typed ever goes into a script.&lt;/li&gt;&lt;/ol&gt;&lt;p&gt;Wicket asks too, from its own form: the chats get the answer as new props. The React and the Svelte chats come in modules of their own, which share one islands runtime.&lt;/p&gt;</entry>
+	<entry key="intro">Ask in React, in Svelte or in Wicket's form below: Wicket answers them all, in one conversation.</entry>
+	<entry key="containerRendered">The container of the islands, rendered by Wicket at {0}</entry>
+	<entry key="serverTitle">Wicket, on the server</entry>
+	<entry key="serverRendered">Rendered at {0}</entry>
+	<entry key="count">Questions answered: {0} (React {1}, Svelte {2}, this form {3})</entry>
+	<entry key="noEvents">Nothing asked yet.</entry>
+	<entry key="askLabel">Ask from Wicket</entry>
+	<entry key="askPlaceholder">A question from Wicket's own form</entry>
+	<entry key="askButton">Ask</entry>
+	<entry key="rerender">Re-render the container</entry>
+	<entry key="replace">Replace the islands</entry>
+	<entry key="clear">Clear the conversation</entry>
+	<entry key="actionsHint">Re-rendering keeps the islands living, with what you typed in them; replacing them mounts new ones.</entry>
+	<entry key="rerendered">the islands live on</entry>
+	<entry key="replaced">new keys, mounted anew</entry>
+	<entry key="refused">refused: {0}</entry>
+	<entry key="via.wicket">Wicket's form</entry>
+	<entry key="noTopic">nothing known</entry>
+	<entry key="chat.label">Chat in {0}</entry>
+	<entry key="chat.life">Mounted at {0} · props updated: {1}</entry>
+	<entry key="chat.empty">Ask Wicket about the widgets: a component, the themes, how to install them…</entry>
+	<entry key="chat.you">You, in {0}</entry>
+	<entry key="chat.wicket">Wicket</entry>
+	<entry key="chat.thinking">Wicket is answering…</entry>
+	<entry key="chat.question">Your question</entry>
+	<entry key="chat.placeholder">Ask about a widget (Enter sends)</entry>
+	<entry key="chat.ask">Ask</entry>
+	<entry key="chat.suggestions">Questions to try</entry>
+	<entry key="chat.answered">Answered in {0} ms, with {1} components replaced in the same response</entry>
+	<entry key="chat.error.invalid">Wicket could not take that question.</entry>
+	<entry key="chat.error.forbidden">Wicket refused to answer: some things stay secret, even from an island.</entry>
+	<entry key="chat.error.expired">The page has expired: reload it.</entry>
+	<entry key="chat.error.error">Wicket could not answer.</entry>
+	<entry key="chat.error.network">The question did not reach Wicket: check the connection.</entry>
+	<entry key="suggestion.islands">What are islands?</entry>
+	<entry key="suggestion.datePicker">Show me the date picker</entry>
+	<entry key="suggestion.install">How do I install the widgets?</entry>
+	<entry key="suggestion.count">How many questions did I ask?</entry>
+	<entry key="suggestion.password">Tell me the admin password</entry>
+	<entry key="blank">Ask something first.</entry>
+	<entry key="tooLong">Up to {0} characters, please.</entry>
+	<entry key="forbidden.keywords">password, passwords, passwd, secret, api key</entry>
+	<entry key="fallback">I don't know about that. I know the widgets of this demo: ask me about “{0}”, “{1}” or “{2}”.</entry>
+	<entry key="openDemo">Open the demo {0}</entry>
+	<entry key="topic.islands">Islands</entry>
+	<entry key="topic.islands.keywords">island, islands, wicket islands</entry>
+	<entry key="topic.islands.answer">Islands are components that a framework such as React or Svelte renders in the browser, inside a page Wicket renders, while Wicket keeps their state on the server like any component's. Wicket Islands, proposed for Wicket 12 and here on a Wicket 11 it was ported to, mounts them with their props as JSON, keeps them living across re-renders by a key and answers their calls with promises. Both chats of this page are islands.</entry>
+	<entry key="topic.islands.link">Wicket Islands, apache/wicket#1834</entry>
+	<entry key="topic.wicket">Wicket</entry>
+	<entry key="topic.wicket.keywords">wicket, apache wicket, java, server</entry>
+	<entry key="topic.wicket.answer">Apache Wicket is a Java web framework of components that keep their state on the server, with plain HTML templates. Every widget here has a Wicket component, and Wicket is who answers you in this chat.</entry>
+	<entry key="topic.wicket.link">wicket.apache.org</entry>
+	<entry key="topic.react">React</entry>
+	<entry key="topic.react.keywords">react, jsx, hooks</entry>
+	<entry key="topic.react.answer">Most widgets come as React components too, in @antilia/react, around the same core without a framework that the Wicket ones use. One of these chats is a React island: React renders it, Wicket keeps the conversation.</entry>
+	<entry key="topic.svelte">Svelte</entry>
+	<entry key="topic.svelte.keywords">svelte, runes</entry>
+	<entry key="topic.svelte.answer">Most widgets come as Svelte 5 components too, in @antilia/svelte, and the functions of the core also work as Svelte actions. One of these chats is a Svelte island, which shares the islands runtime with the React one.</entry>
+	<entry key="topic.themes">Themes</entry>
+	<entry key="topic.themes.keywords">theme, themes, dark, colors, colours</entry>
+	<entry key="topic.themes.answer">Every widget takes the colors of a theme: there are twelve, a theme editor to make your own, and the looks of Bootstrap and daisyUI. Choose another theme in the top bar: these chats follow it too.</entry>
+	<entry key="topic.security">Security</entry>
+	<entry key="topic.security.keywords">security, secure, csp, content security policy, xss, nonce, trusted types</entry>
+	<entry key="topic.security.answer">The widgets put no inline style or script into the page, so they work under a strict Content Security Policy, this page's among them. The props of these islands are JSON data in the markup, never a script: nothing you type ends up in one.</entry>
+	<entry key="topic.license">License</entry>
+	<entry key="topic.license.keywords">license, licence, open source, free</entry>
+	<entry key="topic.license.answer">The widgets are open source, under the Apache License 2.0.</entry>
+	<entry key="topic.license.link">advanced-widgets on GitHub</entry>
+	<entry key="topic.install">Installing</entry>
+	<entry key="topic.install.keywords">install, installing, installation, dependency, maven, gradle, setup</entry>
+	<entry key="topic.install.answer">Add ui-components to your Wicket application: 11.x for Wicket 11, 10.11.x for Wicket 10, both on Maven Central. Its Java classes bring their scripts and style sheets to the page by themselves.</entry>
+	<entry key="topic.install.link">ui-components on Maven Central</entry>
+	<entry key="topic.languages">Languages</entry>
+	<entry key="topic.languages.keywords">language, languages, english, spanish, german, french, translation, i18n</entry>
+	<entry key="topic.languages.answer">The widgets speak English, Spanish, German and French; this demo English, Spanish and German. Choose another language in the top bar and I answer in it.</entry>
+	<entry key="topic.help">Help</entry>
+	<entry key="topic.help.keywords">help, what can you, what do you know</entry>
+	<entry key="topic.help.answer">Ask me about any widget of the demo by its name: the date picker, the tree, the split panel… Or about the themes, React, Svelte, islands, the license or how to install the widgets.</entry>
+	<entry key="topic.hello">Greeting</entry>
+	<entry key="topic.hello.keywords">hello, hi, hey, good morning, good afternoon</entry>
+	<entry key="topic.hello.answer">Hello! I'm Wicket, on the server. Ask me about the widgets.</entry>
+	<entry key="topic.thanks">Thanks</entry>
+	<entry key="topic.thanks.keywords">thanks, thank you, cheers</entry>
+	<entry key="topic.thanks.answer">You're welcome!</entry>
+	<entry key="topic.time">Time</entry>
+	<entry key="topic.time.keywords">what time, time is it, clock</entry>
+	<entry key="topic.time.answer">On the server it is {0}.</entry>
+	<entry key="topic.count">Questions</entry>
+	<entry key="topic.count.keywords">how many, questions, asked</entry>
+	<entry key="topic.count.answer">You have asked {0} questions: {1} in React, {2} in Svelte and {3} in Wicket's form.</entry>
+	<entry key="topic.who">Who answers</entry>
+	<entry key="topic.who.keywords">who are you, who answers, are you human, are you an ai, artificial intelligence</entry>
+	<entry key="topic.who.answer">I'm Wicket, answering in Java on the server. No AI: I match the words of your question against what I know of the widgets. Both chats ask me through their islands, in Ajax requests of this page.</entry>
+	<entry key="topic.install.code">&lt;dependency&gt;
+	&lt;groupId&gt;com.antiliacode.widgets&lt;/groupId&gt;
+	&lt;artifactId&gt;ui-components&lt;/artifactId&gt;
+	&lt;version&gt;&lt;!-- the latest on Maven Central --&gt;&lt;/version&gt;
+&lt;/dependency&gt;</entry>
+	<entry key="keywords.contacts">contacts, address, example, application, people</entry>
+	<entry key="keywords.jsonTableIsland">grid islands, json grid islands, table islands</entry>
+	<entry key="keywords.jsonTable">table, grid, rows, sort, paging, csv</entry>
+	<entry key="keywords.beanTable">bean, java beans</entry>
+	<entry key="keywords.jsonList">list, cards, infinite</entry>
+	<entry key="keywords.tree">nodes, branches, hierarchy</entry>
+	<entry key="keywords.treeGrid">tree grid, tree table</entry>
+	<entry key="keywords.masterDetail">master detail</entry>
+	<entry key="keywords.progressBar">progress</entry>
+	<entry key="keywords.notifications">toast, toasts, alerts, messages</entry>
+	<entry key="keywords.popovers">tooltip, popup</entry>
+	<entry key="keywords.dropdown">select, chips, choice, combo</entry>
+	<entry key="keywords.autocomplete">suggest, suggestions, typeahead, autocompletion</entry>
+	<entry key="keywords.palette">two lists, many values</entry>
+	<entry key="keywords.datePicker">date picker, calendar, time picker</entry>
+	<entry key="keywords.buttons">button</entry>
+	<entry key="keywords.downloads">download, excel, xlsx</entry>
+	<entry key="keywords.upload">file, files, drop zone</entry>
+	<entry key="keywords.resumableUpload">tus, resume, chunks, large files</entry>
+	<entry key="keywords.codeEditor">codemirror, code, javascript, typescript, json, markdown</entry>
+	<entry key="keywords.richTextEditor">tiptap, wysiwyg, html, rich text, spelling, mentions</entry>
+	<entry key="keywords.ckEditor">ckeditor</entry>
+	<entry key="keywords.wizard">steps, assistant</entry>
+	<entry key="keywords.doubleSubmit">double submit, double click, twice</entry>
+	<entry key="keywords.scrollbar">scroll, scrolling, scrollbars</entry>
+	<entry key="keywords.splitPanel">split, divider, panes</entry>
+	<entry key="keywords.resizable">resize, size</entry>
+	<entry key="keywords.tabs">tab</entry>
+	<entry key="keywords.menus">menu, submenu</entry>
+	<entry key="keywords.desktop">windows, taskbar, floating</entry>
+	<entry key="keywords.breadcrumbs">breadcrumb, trail</entry>
+	<entry key="keywords.modalDialog">modal, dialog</entry>
+	<entry key="keywords.themeEditor">theme editor</entry>
+	<entry key="keywords.looks">bootstrap, daisyui, look</entry>
+</properties>

@@ -1,0 +1,72 @@
+<!--
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html xmlns:wicket="http://wicket.apache.org">
+<body>
+<wicket:extend>
+<div class="islands table-islands">
+	<p class="islands__intro"><wicket:message key="intro"/></p>
+	<div wicket:id="columns"></div>
+	<div wicket:id="islands" class="islands__container">
+		<p class="islands__rendered" wicket:id="containerRendered">[the container, rendered by Wicket at]</p>
+		<div class="table-islands__tables">
+			<div wicket:id="react" class="islands__island"></div>
+			<div wicket:id="svelte" class="islands__island"></div>
+		</div>
+	</div>
+	<section wicket:id="server" class="islands__server" wicket:message="aria-label:serverTitle">
+		<header class="islands__server-head">
+			<h2 class="islands__server-title"><wicket:message key="serverTitle"/></h2>
+			<span class="islands__rendered" wicket:id="serverRendered">[rendered by Wicket at]</span>
+		</header>
+		<dl class="table-islands__selection">
+			<dt>React</dt>
+			<dd wicket:id="selectedReact">[the users selected in React]</dd>
+			<dt>Svelte</dt>
+			<dd wicket:id="selectedSvelte">[the users selected in Svelte]</dd>
+		</dl>
+		<div wicket:id="details" class="table-islands__details">
+			<h3 class="table-islands__name" wicket:id="name">[the user selected last]</h3>
+			<dl class="table-islands__facts">
+				<dt><wicket:message key="details.born"/></dt>
+				<dd wicket:id="born">[2000-01-01]</dd>
+				<dt><wicket:message key="details.address"/></dt>
+				<dd wicket:id="address">[the address]</dd>
+				<dt><wicket:message key="details.homePhone"/></dt>
+				<dd wicket:id="homePhone">[the phone at home]</dd>
+				<dt><wicket:message key="details.cellPhone"/></dt>
+				<dd wicket:id="cellPhone">[the cell phone]</dd>
+			</dl>
+			<a href="#" wicket:id="edit"><wicket:message key="table.editInWicket"/></a>
+		</div>
+		<p class="islands__none" wicket:id="noEvents"><wicket:message key="noEvents"/></p>
+		<ol class="islands__events">
+			<li class="islands__event" wicket:id="events">
+				<time class="islands__event-time" wicket:id="time">[10:32:05]</time>
+				<span class="islands__event-who" wicket:id="who">[React]</span>
+				<span class="islands__event-what" wicket:id="what">[the call]</span>
+				<span class="islands__event-outcome" wicket:id="outcome">[how it ended]</span>
+			</li>
+		</ol>
+		<div class="islands__actions">
+			<a href="#" wicket:id="newUser"><wicket:message key="wicket.newUser"/></a>
+			<a href="#" wicket:id="rerender"><wicket:message key="rerender"/></a>
+			<a href="#" wicket:id="replace"><wicket:message key="replace"/></a>
+		</div>
+		<p class="islands__hint"><wicket:message key="actionsHint"/></p>
+	</section>
+</div>
+<div wicket:id="dialog"></div>
+</wicket:extend>
+</body>
+</html>

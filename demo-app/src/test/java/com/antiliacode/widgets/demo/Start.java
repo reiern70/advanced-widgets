@@ -99,7 +99,7 @@ public class Start
 		WebAppContext bb = new WebAppContext();
 		bb.setServer(server);
 		bb.setContextPath("/");
-		bb.setWar("src/main/webapp");
+		Webapp.serve(bb);
 
 		// Wicket's native websockets (JSR-356), with org.apache.wicket:wicket-native-websocket-javax
 		JakartaWebSocketServletContainerInitializer.configure(bb,

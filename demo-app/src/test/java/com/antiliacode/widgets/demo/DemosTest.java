@@ -64,9 +64,7 @@ class DemosTest
 	@MethodSource("demos")
 	void hasAScreenshot(Demo demo)
 	{
-		String basedir = System.getProperty("basedir");
-		File image = new File((basedir != null ? basedir + "/" : "") + "src/main/webapp/" +
-			demo.imagePath());
+		File image = Webapp.file(demo.imagePath()).toFile();
 		assertTrue(image.isFile(), image + " is missing");
 	}
 }

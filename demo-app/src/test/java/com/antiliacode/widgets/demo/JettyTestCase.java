@@ -50,8 +50,7 @@ public abstract class JettyTestCase
 		web.setContextPath("/");
 		// the browser tests send files without the captcha, as production runs otherwise
 		web.setInitParameter(UploadGate.OPEN_PARAMETER, "true");
-		String basedir = System.getProperty("basedir");
-		web.setWar((basedir != null ? basedir + "/" : "") + "src/main/webapp");
+		Webapp.serve(web);
 		JakartaWebSocketServletContainerInitializer.configure(web,
 			(servletContext, container) -> container.addEndpoint(new WicketServerEndpointConfig()));
 		configure(web);

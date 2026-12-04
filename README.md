@@ -504,6 +504,27 @@ import { Dropdown } from '@antilia/react';
 	options={[{ value: 'ar', label: 'Argentina' }, { value: 'es', label: 'Spain' }]} />
 ```
 
+## The demos of Wicket Islands
+
+Two demos show React and Svelte components as islands inside Wicket pages, with
+[Wicket Islands](https://github.com/apache/wicket/pull/1834), which Wicket has only from version 12
+on: a chat at `/islands` and the JSON grid at `/jsonTableIsland`. They are experimental, in a module
+of their own, `demo-islands`, built against our own copy of Wicket 11 with Islands, the branch
+`islands-11.x` of apache/wicket, under the version `11.1.0-islands-SNAPSHOT`. Only the profile
+`islands` builds the module, so the default build and the release candidates stay on Wicket 11.0.0
+from Maven Central and hold nothing of Islands.
+
+```sh
+demo-islands/install-wicket.sh                       # our Wicket, when its branch moved on
+mvn install -Pislands -DskipTests                    # once, from the root
+mvn jetty:run -Pislands -pl demo-islands -Dantilia-widgets.admin.password=<a password>
+```
+
+`install-wicket.sh` takes another repository and branch too, such as a local clone of Wicket:
+`demo-islands/install-wicket.sh ~/wicket islands-11.x`. The WAR of `demo-islands` is demo-app's
+with these demos, which come in through `DemoModule`; the site runs it. `mvn verify -Pislands -pl
+demo-islands` runs its tests and those of demo-app again, against it.
+
 ## Tests
 
 `mvn verify` runs the Java and the frontend tests. The browser tests drive the demo in Chrome and
@@ -526,7 +547,8 @@ GitHub Actions builds and tests every pull request and push to `master`, against
 |---|---|
 | `ui-components` | The Wicket components (`com.antiliacode.widgets.*`), with the scripts and style sheets built from `frontend/core` |
 | `demo-app` | The demo application, a WAR: the pages of every component, the sign-in and the administration |
-| `frontend` | The TypeScript core, the React and Svelte packages and the React and Svelte pages of the demo |
+| `demo-islands` | The demos of Wicket Islands, laid over the demo application in a WAR of their own, built only with `-Pislands` |
+| `frontend` | The TypeScript core, the React and Svelte packages, the React and Svelte pages of the demo and its islands (`frontend/islands`) |
 | `deploy` | How the demo site runs: Docker and Caddy on Amazon Lightsail, see [`deploy/README.md`](deploy/README.md) |
 
 ## Problems and ideas

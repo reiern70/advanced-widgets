@@ -32,6 +32,7 @@ import com.antiliacode.widgets.dynamicdatatable.IDynamicColumn;
 import com.antiliacode.widgets.dynamicdatatable.ISortableDynamicColumn;
 import com.antiliacode.widgets.dynamicdatatable.JacksonJsonSerializer;
 import com.antiliacode.widgets.dynamicdatatable.JsonBasedDynamicDataTable;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.github.openjson.JSONArray;
 import com.github.openjson.JSONObject;
 
@@ -63,31 +64,7 @@ public final class JsonTableApps
 	 */
 	public static JSONObject config(Component component, JsonBasedDynamicDataTable<User, Long> table)
 	{
-		JSONArray columns = new JSONArray();
-		for (IDynamicColumn<User> column : table.getColumns())
-		{
-			if ("selection".equals(column.getId()))
-			{
-				continue;
-			}
-			JSONObject json = new JSONObject()
-				.put("id", column.getId() != null ? column.getId() : "column" + columns.length())
-				.put("header", header(table, column))
-				.put("template", column.getTemplate(table))
-				.put("movable", table.isMovable(column))
-				.put("resizable", column.isResizable())
-				.put("hideable", table.isHideable(column))
-				.put("visible", table.isColumnVisible(column));
-			if (column.getCssClass() != null)
-			{
-				json.put("cssClass", column.getCssClass());
-			}
-			if (column instanceof ISortableDynamicColumn<?, ?> sortable && sortable.isSortable())
-			{
-				json.put("sort", String.valueOf(sortable.getSortProperty()));
-			}
-			columns.put(json);
-		}
+		JSONArray columns = new JSONArray(JacksonJsonSerializer.INSTANCE.toJson(columns(table)));
 		return new JSONObject()
 			.put("texts", texts(component))
 			.put("columns", columns)
@@ -100,6 +77,72 @@ public final class JsonTableApps
 				.put("value", DynamicTableOptionsPanel.defaultHeight(BodyHeightUnits.PIXELS))
 				.put("unit", "px"))
 			.put("pushMillis", 3000);
+	}
+
+	/**
+	 * A column of the apps' grids, {@code DataTableColumnDef} in the browser. What a column does not
+	 * have is left out of its JSON.
+	 *
+	 * @param id
+	 *            its id
+	 * @param header
+	 *            its header, in the language of the session
+	 * @param template
+	 *            the template of its cells
+	 * @param cssClass
+	 *            the CSS class of its cells, {@code null} for none
+	 * @param sort
+	 *            the property it sorts by, {@code null} for none
+	 * @param movable
+	 *            whether the user moves it
+	 * @param resizable
+	 *            whether the user resizes it
+	 * @param hideable
+	 *            whether the user hides and shows it
+	 * @param visible
+	 *            whether it is shown at first
+	 */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	public record Column(String id, String header, String template, String cssClass, String sort,
+		boolean movable, boolean resizable, boolean hideable, boolean visible, Integer minWidth)
+	{
+		/**
+		 * @param width
+		 *            the narrowest the column gets in a narrow table, in pixels, {@code null} for
+		 *            as narrow as it takes
+		 * @return this column with the width
+		 */
+		public Column withMinWidth(Integer width)
+		{
+			return new Column(id, header, template, cssClass, sort, movable, resizable, hideable,
+				visible, width);
+		}
+	}
+
+	/**
+	 * @param table
+	 *            the Wicket grid whose columns the apps' grids show
+	 * @return the columns of the table but its selection column, which the apps' tables have of
+	 *         their own
+	 */
+	public static List<Column> columns(JsonBasedDynamicDataTable<User, Long> table)
+	{
+		List<Column> columns = new ArrayList<>();
+		for (IDynamicColumn<User> column : table.getColumns())
+		{
+			if ("selection".equals(column.getId()))
+			{
+				continue;
+			}
+			columns.add(new Column(
+				column.getId() != null ? column.getId() : "column" + columns.size(),
+				header(table, column), column.getTemplate(table), column.getCssClass(),
+				column instanceof ISortableDynamicColumn<?, ?> sortable && sortable.isSortable()
+					? String.valueOf(sortable.getSortProperty()) : null,
+				table.isMovable(column), column.isResizable(), table.isHideable(column),
+				table.isColumnVisible(column), null));
+		}
+		return columns;
 	}
 
 	/**
@@ -138,7 +181,13 @@ public final class JsonTableApps
 		return text != null ? text : "";
 	}
 
-	private static JSONObject texts(Component component)
+	/**
+	 * @param component
+	 *            the component the texts are read for
+	 * @return the texts of the apps' grids, of the form of a user and, under {@code table}, of the
+	 *         table, in the language of the session
+	 */
+	public static JSONObject texts(Component component)
 	{
 		JSONObject texts = new JSONObject();
 		for (String key : new String[] { "filter.placeholder", "newUser", "editUser", "delete",

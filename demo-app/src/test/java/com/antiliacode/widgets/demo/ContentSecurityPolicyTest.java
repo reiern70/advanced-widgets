@@ -18,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -91,9 +90,7 @@ class ContentSecurityPolicyTest
 			// the slow script of the browser tests, which production never has
 			assertFalse(document.contains(SlowScript.PATH), document);
 		}
-		String basedir = System.getProperty("basedir");
-		String webXml = Files.readString(Path.of(basedir != null ? basedir : ".",
-			"src/main/webapp/WEB-INF/web.xml"));
+		String webXml = Files.readString(Webapp.file("WEB-INF/web.xml"));
 		assertFalse(webXml.contains(SlowScript.PARAMETER), webXml);
 	}
 }

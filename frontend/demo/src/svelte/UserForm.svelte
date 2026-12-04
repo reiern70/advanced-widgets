@@ -22,20 +22,21 @@
 	import Feedback from './Feedback.svelte';
 	import type { Message } from './feedback.js';
 
-	let { texts, user, countries, onsave, oncancel }: { texts: UserFormTexts; user: User | null;
-		countries: Choice[]; onsave: (fields: UserFields) => void; oncancel: () => void } = $props();
+	let { texts, user, countries, rejected, onsave, oncancel }: { texts: UserFormTexts;
+		user: User | null; countries: Choice[]; rejected?: string[];
+		onsave: (fields: UserFields) => void; oncancel: () => void } = $props();
 
 	let fields = $state(untrack(() => fieldsOf(user)));
 	// a new user has no country until one is chosen, rather than the first of the list
 	const choices = untrack(() => user?.country ? countries :
 		[{ value: '', label: texts.chooseOne }, ...countries]);
 	let errors = $state<Partial<UserFields>>({});
-	const messages = $derived<Message[]>(FIELDS.filter((field) => errors[field])
-		.map((field) => ({ level: 'error', text: errors[field]! })));
+	const messages = $derived<Message[]>((rejected ?? FIELDS.flatMap((field) => errors[field] ?? []))
+		.map((text) => ({ level: 'error', text })));
 
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
-		errors = validate(texts, fields);
+		errors = rejected ? {} : validate(texts, fields);
 		if (!Object.keys(errors).length) {
 			onsave($state.snapshot(fields));
 		}
