@@ -31,3 +31,9 @@ has. The demo application brings the browser build of CKEditor 5 (https://ckedit
 from the npm package ckeditor5, Copyright CKSource Holding sp. z o.o., under the GNU General Public
 License, version 2 or later: its license, LICENSE.md and COPYING.GPL, is served beside it, under
 com/antiliacode/widgets/demo/ckeditor/ckeditor5.
+
+The demos of Wicket Islands, in demo-islands, are built with Wicket Islands, whose npm packages are
+in frontend/islands/vendor/wicket-islands, from Apache Wicket (https://wicket.apache.org), Copyright
+The Apache Software Foundation, under the Apache License, Version 2.0. Their modules bundle React,
+Copyright Meta Platforms, Svelte, Copyright Svelte contributors, TanStack Query, Copyright Tanner
+Linsley, and what they need, all under the MIT License: META-INF/wicket-islands/THIRD-PARTY-LICENSES.md.

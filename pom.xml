@@ -69,6 +69,13 @@
 		<!-- whether Central publishes a release once validated, see the profile release -->
 		<central.autoPublish>false</central.autoPublish>
 		<wicket.version>10.11.0</wicket.version>
+		<!--
+		  Our own copy of Wicket 10 with Wicket Islands (apache/wicket#1834), which Wicket has only from
+		  version 12 on: the branch islands-10.x of apache/wicket, installed under this version by
+		  demo-islands/install-wicket.sh. Only demo-islands, in the profile islands, builds against it;
+		  the library and the releases stay on the Wicket above.
+		-->
+		<wicket.islands.version>10.13.0-islands-SNAPSHOT</wicket.islands.version>
 		<slf4j.version>2.0.20</slf4j.version>
 		<!--
 		  Jetty 12 with its Jakarta EE 10 environment (ee10, Servlet 6), as in deploy/Dockerfile, for
@@ -350,6 +357,17 @@
 	</build>
 
 	<profiles>
+		<!--
+		  The demos of Wicket Islands, in demo-islands, built against our copy of Wicket with Islands
+		  (see wicket.islands.version): a WAR of the demo application with them, which the site runs.
+		  Experimental: the default build, and so the releases, leave it out.
+		-->
+		<profile>
+			<id>islands</id>
+			<modules>
+				<module>demo-islands</module>
+			</modules>
+		</profile>
 		<!--
 		  No coverage without tests: with -DskipTests or -Dmaven.test.skip=true, JaCoCo would check
 		  and report the target/jacoco.exec of an earlier run, a partial one too (-Dtest=...), and

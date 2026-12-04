@@ -93,7 +93,8 @@ public abstract class BasePage extends WebPage
 		Look.BOOTSTRAP.with(LookAspect.COLOR, Look.ANTILIA).with(LookAspect.SIZE, Look.ANTILIA),
 		Look.DAISYUI);
 
-	private static final List<Locale> LANGUAGES = List.of(Locale.ENGLISH, Locale.GERMAN,
+	/** The languages of the site, which the top bar offers. */
+	public static final List<Locale> LANGUAGES = List.of(Locale.ENGLISH, Locale.GERMAN,
 		Locale.of("es"));
 
 	/** The markup id of the dialog telling what runs where, which a link opens from any page. */

@@ -36,7 +36,7 @@ import com.antiliacode.widgets.demo.account.CaptchaToken;
  * Signs in over HTTP, as a browser does, for the tests of a server: the only way to a session,
  * which a visitor who only looks never gets.
  */
-final class HttpSignIn
+public final class HttpSignIn
 {
 	private static final Pattern INPUT = Pattern.compile("<input[^>]*>");
 
@@ -47,7 +47,7 @@ final class HttpSignIn
 	/**
 	 * @return the cookie of a session signed in as user, {@code JSESSIONID=...}
 	 */
-	static String cookie(int localPort) throws Exception
+	public static String cookie(int localPort) throws Exception
 	{
 		List<String> cookies = signIn(localPort).headers().allValues("Set-Cookie");
 		return cookies.stream().filter(cookie -> cookie.startsWith("JSESSIONID="))

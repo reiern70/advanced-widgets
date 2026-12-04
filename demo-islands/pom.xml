@@ -1,0 +1,305 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<!--
+  The demos of Wicket Islands (apache/wicket#1834), which Wicket has only from version 12 on, built
+  against our own copy of Wicket with Islands: see wicket.islands.version in the parent and
+  install-wicket.sh. Experimental: only the profile islands builds this module, so the default build
+  and the releases stay on the Wicket of Maven Central.
+
+  The WAR is demo-app's with these demos: its classes, demo-app's and those of every dependency, with
+  Wicket in our version, and demo-app's web application with this one's laid over it. The demos come
+  in through com.antiliacode.widgets.demo.DemoModule. The tests are this module's and demo-app's,
+  which run again here, with the islands on the home page.
+
+  mvn -Pislands -pl demo-islands -am verify      builds and tests it
+  mvn -Pislands -pl demo-islands jetty:run       runs it, once demo-app is installed
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+	<modelVersion>4.0.0</modelVersion>
+
+	<parent>
+		<groupId>com.antiliacode.widgets</groupId>
+		<artifactId>antilia-widgets-parent</artifactId>
+		<version>${revision}</version>
+	</parent>
+
+	<artifactId>demo-islands</artifactId>
+	<packaging>war</packaging>
+	<name>Advanced Widgets Demo with Wicket Islands</name>
+
+	<properties>
+		<!-- every Wicket module in our version with Islands, demo-app's and the library's included -->
+		<wicket.version>${wicket.islands.version}</wicket.version>
+		<wicket.configuration>development</wicket.configuration>
+		<antilia-widgets.sign-in-as>admin</antilia-widgets.sign-in-as>
+		<frontend.directory>${project.basedir}/../frontend</frontend.directory>
+		<demo-app.directory>${project.basedir}/../demo-app</demo-app.directory>
+		<!-- the classes of this module, the browser tests skipped without -Pselenium, as demo-app -->
+		<jacoco.minimum.lines>0.75</jacoco.minimum.lines>
+		<jacoco.minimum.branches>0.65</jacoco.minimum.branches>
+		<!-- never released -->
+		<maven.source.skip>true</maven.source.skip>
+		<maven.javadoc.skip>true</maven.javadoc.skip>
+		<gpg.skip>true</gpg.skip>
+		<maven.deploy.skip>true</maven.deploy.skip>
+	</properties>
+
+	<dependencies>
+		<!-- the demo application: its classes, and its WAR, laid under this one -->
+		<dependency>
+			<groupId>com.antiliacode.widgets</groupId>
+			<artifactId>demo-app</artifactId>
+			<version>${project.version}</version>
+			<classifier>classes</classifier>
+		</dependency>
+		<dependency>
+			<groupId>com.antiliacode.widgets</groupId>
+			<artifactId>demo-app</artifactId>
+			<version>${project.version}</version>
+			<type>war</type>
+			<scope>runtime</scope>
+		</dependency>
+
+		<dependency>
+			<groupId>org.apache.wicket.experimental.wicket10</groupId>
+			<artifactId>wicket-islands</artifactId>
+			<version>${wicket.version}</version>
+		</dependency>
+
+		<dependency>
+			<groupId>jakarta.servlet</groupId>
+			<artifactId>jakarta.servlet-api</artifactId>
+			<scope>provided</scope>
+		</dependency>
+
+		<!-- the tests of demo-app, run here too, and what they use -->
+		<dependency>
+			<groupId>com.antiliacode.widgets</groupId>
+			<artifactId>demo-app</artifactId>
+			<version>${project.version}</version>
+			<type>test-jar</type>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.junit.jupiter</groupId>
+			<artifactId>junit-jupiter-engine</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.junit.jupiter</groupId>
+			<artifactId>junit-jupiter-params</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.seleniumhq.selenium</groupId>
+			<artifactId>selenium-java</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.wicket</groupId>
+			<artifactId>wicket-tester</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.wicket</groupId>
+			<artifactId>wicket-native-websocket-tester</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.eclipse.jetty</groupId>
+			<artifactId>jetty-server</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.eclipse.jetty.ee10</groupId>
+			<artifactId>jetty-ee10-webapp</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.eclipse.jetty</groupId>
+			<artifactId>jetty-jmx</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.eclipse.jetty.ee10.websocket</groupId>
+			<artifactId>jetty-ee10-websocket-jakarta-server</artifactId>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<resources>
+			<resource>
+				<filtering>false</filtering>
+				<directory>src/main/resources</directory>
+			</resource>
+			<resource>
+				<filtering>false</filtering>
+				<directory>src/main/java</directory>
+				<includes>
+					<include>**</include>
+				</includes>
+				<excludes>
+					<exclude>**/*.java</exclude>
+				</excludes>
+			</resource>
+			<!-- the islands' modules, built from frontend/islands into META-INF/wicket-islands -->
+			<resource>
+				<filtering>false</filtering>
+				<directory>${frontend.directory}/islands/dist</directory>
+			</resource>
+		</resources>
+		<testResources>
+			<testResource>
+				<filtering>false</filtering>
+				<directory>src/test/java</directory>
+				<includes>
+					<include>**</include>
+				</includes>
+				<excludes>
+					<exclude>**/*.java</exclude>
+				</excludes>
+			</testResource>
+		</testResources>
+		<plugins>
+			<!--
+			  Builds the islands from frontend/islands, with the Node and the packages ui-components
+			  installed and built; so build this module together with ui-components (-am).
+			-->
+			<plugin>
+				<groupId>com.github.eirslett</groupId>
+				<artifactId>frontend-maven-plugin</artifactId>
+				<version>2.0.2</version>
+				<configuration>
+					<workingDirectory>${frontend.directory}</workingDirectory>
+					<installDirectory>${frontend.directory}</installDirectory>
+				</configuration>
+				<executions>
+					<execution>
+						<id>install-node-and-npm</id>
+						<phase>generate-resources</phase>
+						<goals>
+							<goal>install-node-and-npm</goal>
+						</goals>
+						<configuration>
+							<nodeVersion>v24.15.0</nodeVersion>
+							<npmVersion>11.12.1</npmVersion>
+						</configuration>
+					</execution>
+					<execution>
+						<id>npm-build-islands</id>
+						<phase>generate-resources</phase>
+						<goals>
+							<goal>npm</goal>
+						</goals>
+						<configuration>
+							<arguments>run build:islands</arguments>
+						</configuration>
+					</execution>
+					<execution>
+						<id>npm-test-islands</id>
+						<phase>test</phase>
+						<goals>
+							<goal>npm</goal>
+						</goals>
+						<configuration>
+							<arguments>run test:islands</arguments>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<!--
+			  demo-app's web application under this one, without its libraries and classes: those
+			  come from the dependencies, with Wicket in our version.
+			-->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-war-plugin</artifactId>
+				<configuration>
+					<overlays>
+						<overlay>
+							<groupId>com.antiliacode.widgets</groupId>
+							<artifactId>demo-app</artifactId>
+							<excludes>
+								<exclude>WEB-INF/lib/**</exclude>
+								<exclude>WEB-INF/classes/**</exclude>
+								<exclude>META-INF/maven/**</exclude>
+							</excludes>
+						</overlay>
+					</overlays>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<!-- demo-app's tests too, against this WAR -->
+					<dependenciesToScan>
+						<dependency>com.antiliacode.widgets:demo-app</dependency>
+					</dependenciesToScan>
+					<systemPropertyVariables>
+						<antilia-widgets.admin.password>admin-test-password</antilia-widgets.admin.password>
+						<antilia-widgets.stats-folder>${project.build.directory}/stats</antilia-widgets.stats-folder>
+						<!-- this web application over demo-app's, as in the WAR: see Webapp of demo-app -->
+						<antilia-widgets.webapps>${project.basedir}/src/main/webapp,${demo-app.directory}/src/main/webapp</antilia-widgets.webapps>
+					</systemPropertyVariables>
+				</configuration>
+			</plugin>
+			<!-- jetty:run, as demo-app's -->
+			<plugin>
+				<groupId>org.eclipse.jetty.ee10</groupId>
+				<artifactId>jetty-ee10-maven-plugin</artifactId>
+				<configuration>
+					<systemProperties>
+						<wicket.configuration>${wicket.configuration}</wicket.configuration>
+						<antilia-widgets.sign-in-as>${antilia-widgets.sign-in-as}</antilia-widgets.sign-in-as>
+					</systemProperties>
+					<jettyProperties>
+						<jetty.base>${demo-app.directory}</jetty.base>
+					</jettyProperties>
+					<jettyXmls>
+						<jettyXml>${demo-app.directory}/src/test/jetty/jetty.xml</jettyXml>
+						<jettyXml>${demo-app.directory}/src/test/jetty/jetty-ssl.xml</jettyXml>
+						<jettyXml>${demo-app.directory}/src/test/jetty/jetty-http.xml</jettyXml>
+						<jettyXml>${demo-app.directory}/src/test/jetty/jetty-https.xml</jettyXml>
+					</jettyXmls>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+
+	<profiles>
+		<profile>
+			<!-- Runs the browser tests, which need Chrome and Firefox installed. -->
+			<id>selenium</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-surefire-plugin</artifactId>
+						<configuration>
+							<systemPropertyVariables>
+								<wicket.selenium>true</wicket.selenium>
+							</systemPropertyVariables>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
+</project>

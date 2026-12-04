@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<!--
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<properties>
+	<entry key="title">Islas con grid JSON</entry>
+	<entry key="explanation">&lt;p&gt;El grid JSON dos veces dentro de esta página de Wicket: una dibujado por React y otra por Svelte. Son &lt;em&gt;islas&lt;/em&gt; (Wicket Islands, apache/wicket#1834, propuesto para Wicket 12): el navegador las dibuja, Wicket contesta a sus llamadas, y ambos lados cambian los mismos mil usuarios.&lt;/p&gt;&lt;ol&gt;&lt;li&gt;&lt;strong&gt;Filas con una llamada sin página.&lt;/strong&gt; Una tabla pide sus filas con &lt;code&gt;call('rows', { first, count, sort, filter })&lt;/code&gt;. La llamada va a un punto de la aplicación, no a la página: se ejecuta fuera del bloqueo de la página, así que las dos tablas paginan, ordenan y filtran mientras la página está ocupada. Lo que contesta son records hechos para el navegador.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Acciones con llamadas de la página.&lt;/strong&gt; &lt;em&gt;Nuevo usuario&lt;/em&gt;, &lt;em&gt;Editar&lt;/em&gt; y &lt;em&gt;Borrar&lt;/em&gt; son formularios del framework, y guardar o borrar es una petición Ajax de la página, que actualiza en la misma respuesta el panel de Wicket de abajo. En el navegador no se comprueba nada: deja un campo vacío y Wicket rechaza la promesa con sus mensajes, en tu idioma, y el formulario los muestra.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Una llamada abre un diálogo de Wicket.&lt;/strong&gt; &lt;em&gt;Editar en Wicket&lt;/em&gt;, en el formulario de una isla, llama a &lt;code&gt;call('edit', { key })&lt;/code&gt;: la página abre su propio formulario en su propio modal.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Wicket dice a las islas qué está anticuado.&lt;/strong&gt; Guarda en el formulario de Wicket o en cualquiera de las islas: el servidor marca los usuarios como anticuados, &lt;code&gt;IslandTargets.invalidate(target, "users")&lt;/code&gt;, y las dos tablas vuelven a cargar las filas que muestran, en su página, ordenadas, filtradas y desplazadas como están.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;La selección va a Wicket.&lt;/strong&gt; Selecciona filas: la isla llama a &lt;code&gt;select&lt;/code&gt;, y un panel de Wicket nombra a los usuarios y muestra el último seleccionado.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Sobrevivir a un nuevo dibujado.&lt;/strong&gt; Pagina, ordena, filtra, selecciona, mueve o ensancha columnas, y luego &lt;em&gt;Volver a dibujar el contenedor&lt;/em&gt;: Wicket sustituye el marcado alrededor de las tablas, y el runtime traslada las tablas vivas a sus nuevos anfitriones. &lt;em&gt;Sustituir las islas&lt;/em&gt; pone componentes nuevos en su lugar: las tablas empiezan de cero.&lt;/li&gt;&lt;/ol&gt;&lt;p&gt;Los usuarios los comparten todos los que iniciaron sesión: lo que cambies lo ven los demás.&lt;/p&gt;</entry>
+	<entry key="intro">Mil usuarios en una tabla de React y en otra de Svelte. Cambia un usuario en una, o en Wicket: la otra se pone al día.</entry>
+	<entry key="containerRendered">El contenedor de las islas, dibujado por Wicket a las {0}</entry>
+	<entry key="serverTitle">Wicket, en el servidor</entry>
+	<entry key="serverRendered">Dibujado a las {0}</entry>
+	<entry key="selection.none">Nadie seleccionado</entry>
+	<entry key="selection.some">{0} seleccionados: {1}</entry>
+	<entry key="details.born">Nacimiento</entry>
+	<entry key="details.address">Dirección</entry>
+	<entry key="details.homePhone">Teléfono fijo</entry>
+	<entry key="details.cellPhone">Móvil</entry>
+	<entry key="noEvents">Todavía no ha cambiado nada.</entry>
+	<entry key="wicket.newUser">Nuevo usuario, en Wicket</entry>
+	<entry key="form.newUser">Nuevo usuario, en Wicket</entry>
+	<entry key="form.editUser">Editar a ${firstName} ${lastName}, en Wicket</entry>
+	<entry key="rerender">Volver a dibujar el contenedor</entry>
+	<entry key="replace">Sustituir las islas</entry>
+	<entry key="actionsHint">Volver a dibujar mantiene vivas las tablas, con su página, orden, filtro, selección y columnas; sustituirlas monta otras nuevas.</entry>
+	<entry key="rerendered">las islas siguen vivas</entry>
+	<entry key="replaced">claves nuevas, montadas de nuevo</entry>
+	<entry key="via.wicket">Wicket</entry>
+	<entry key="log.form">su formulario</entry>
+	<entry key="log.saved">{0}: guardado, las dos tablas avisadas</entry>
+	<entry key="log.deleted">{0}: borrado, las dos tablas avisadas</entry>
+	<entry key="log.opened">el formulario de Wicket abierto para {0}</entry>
+	<entry key="log.rejected">rechazado: {0} campos mal</entry>
+	<entry key="call.tooMany">Selecciona como mucho {0} usuarios.</entry>
+	<entry key="call.noFields">No hay usuario que guardar.</entry>
+	<entry key="call.full">La demo guarda como mucho {0} usuarios: borra algunos primero.</entry>
+	<entry key="call.userGone">Ese usuario ya no existe.</entry>
+	<entry key="call.tooLong">'{0}' tiene más de {1} caracteres.</entry>
+	<entry key="call.unknownCountry">Elige un país.</entry>
+	<entry key="table.label">Tabla en {0}</entry>
+	<entry key="table.life">Montada a las {0} · props actualizadas: {1}</entry>
+	<entry key="table.summary">{0} usuarios, {1} años de media</entry>
+	<entry key="table.editInWicket">Editar en Wicket</entry>
+	<entry key="table.error.invalid">Wicket no pudo aceptar eso.</entry>
+	<entry key="table.error.forbidden">Wicket no permite eso.</entry>
+	<entry key="table.error.expired">La página ha caducado: vuelve a cargarla.</entry>
+	<entry key="table.error.error">Wicket no pudo contestar.</entry>
+	<entry key="table.error.network">La llamada no llegó a Wicket: comprueba la conexión.</entry>
+</properties>

@@ -50,8 +50,7 @@ public abstract class JettyTestCase
 		web.setContextPath("/");
 		// the browser tests open the demos without signing in, as production runs otherwise
 		web.setInitParameter(DemosAuthorization.OPEN_PARAMETER, "true");
-		String basedir = System.getProperty("basedir");
-		web.setWar((basedir != null ? basedir + "/" : "") + "src/main/webapp");
+		Webapp.serve(web);
 		JakartaWebSocketServletContainerInitializer.configure(web,
 			(servletContext, container) -> container.addEndpoint(new WicketServerEndpointConfig()));
 		configure(web);
