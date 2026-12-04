@@ -26,8 +26,9 @@ function toggle(container: HTMLElement): HTMLButtonElement {
 	return container.querySelector('.antilia-datepicker-toggle')!;
 }
 
-function day(container: HTMLElement, iso: string): HTMLButtonElement {
-	return container.querySelector(`button[data-value="${iso}"]`)!;
+/** A day of the open calendar, which is in the layer at the end of the body, not in the picker. */
+function day(iso: string): HTMLButtonElement {
+	return document.querySelector(`.antilia-layer button[data-value="${iso}"]`)!;
 }
 
 afterEach(cleanup);
@@ -52,7 +53,7 @@ describe('DatePicker', () => {
 		const { container } = render(<Controlled />);
 
 		act(() => toggle(container).click());
-		act(() => day(container, '2026-10-20').click());
+		act(() => day('2026-10-20').click());
 
 		expect(container.querySelector('p')?.textContent).toBe('2026-10-20');
 		expect(field(container).value).toBe('10/20/2026');
@@ -64,7 +65,7 @@ describe('DatePicker', () => {
 			locale="en-US" />);
 
 		act(() => toggle(container).click());
-		act(() => day(container, '2026-10-20').click());
+		act(() => day('2026-10-20').click());
 
 		expect(onChange).toHaveBeenCalledWith('2026-10-20');
 		expect(container.querySelector('input')?.value).toBe('2026-10-09');
@@ -113,14 +114,15 @@ describe('DateTimePicker', () => {
 
 		expect(field(container).value).toBe('09.10.2026, 08:05');
 		act(() => toggle(container).click());
-		const hour = container.querySelector<HTMLInputElement>('.antilia-datepicker-hour')!;
+		expect(container.querySelector('.antilia-datepicker-popup')).toBeNull();
+		const hour = document.querySelector<HTMLInputElement>('.antilia-datepicker-hour')!;
 		hour.value = '17';
 		act(() => {
 			hour.dispatchEvent(new Event('change'));
 		});
 
 		expect(onChange).toHaveBeenCalledWith('2026-10-09T17:05');
-		expect(container.querySelector<HTMLInputElement>('.antilia-datepicker-minute')?.step)
+		expect(document.querySelector<HTMLInputElement>('.antilia-datepicker-minute')?.step)
 			.toBe('15');
 	});
 });

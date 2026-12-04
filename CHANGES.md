@@ -31,6 +31,20 @@ What 11.0.0-RC11 has, and:
   `ThemeChoice(id, theme, themes)`, by the name the application gives `theme.<css class>`. A look
   follows its color mode, Bootstrap's components dark in a dark one. The demo has a theme of its
   own, teal, in its top bar and in the theme editor.
+- The dialog of a `Modal` and the calendar of a date picker are shown, while open, in a layer at
+  the end of the body, above the whole page (#196). Where they were rendered, a dialog in a panel of
+  a `TabbedPanel`, whose stacking context drew the row of tabs over it, was covered, and a calendar
+  in a box that scrolls or hides what overflows, such as a side panel with `ScrollbarBehavior`, was
+  cut off. The element of the `Modal` moves there with its markup id and classes, and comes back
+  to its place just before an Ajax update replaces it, or when `Wicket.Modal.detach` closes a
+  dialog the page opened in the browser alone; the calendar keeps its id, is fixed to the window
+  under the field, or above it, follows the field as the page or a box around it scrolls, and goes
+  back next to the field when it closes. Both take the look, the theme, the language and
+  the font of the elements around their place. A `Modal` inside a form stays where it is, as its
+  fields have to be posted with the form. `Wicket.Layer.container` names the layer: an element,
+  its id or a function giving it, by default a `<div class="antilia-layer">` the scripts make at
+  the end of the body, and `null` for none. In the core, `Layer`, which the `DatePicker` of React
+  and Svelte uses too; their `Modal` stays where the framework renders it.
 
 **Upgrading:**
 
@@ -43,6 +57,11 @@ What 11.0.0-RC11 has, and:
   `IModel<Theme>` as before: an application compiled against 11.0.0-RC11 is compiled again.
 - `ILook#onComponentTag(tag, theme)` takes an `ITheme`: a look of the application's own that
   overrides it changes the type of its parameter.
+- An open dialog of a `Modal` and an open calendar are no longer inside the elements around the
+  component (#196): a rule of the application's style sheet reaching them through those elements,
+  and a test finding them there, such as the calendar in the wrapper of its picker, find them in
+  the layer, by their ids, or by the classes of the `Modal`. `Wicket.Layer.container = null`, set
+  in the page, leaves them where they are rendered, as before.
 
 ## 11.0.0-RC11 (2026-12-03)
 

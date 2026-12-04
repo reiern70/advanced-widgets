@@ -20,6 +20,10 @@
 	<entry key="documents">Documents</entry>
 	<entry key="welcome">Welcome</entry>
 	<entry key="welcomeText">This tab cannot be closed. The others are documents: type in one and the server hears it and marks its tab; save it and the mark goes. Close a document with changes, and you are asked first.</entry>
+	<entry key="panelDialog">Open a dialog from this panel</entry>
+	<entry key="panelDialogTitle">A dialog of the panel</entry>
+	<entry key="panelDialogBody">This dialog is rendered in the panel of the tab, whose box would draw the row of tabs over it. While open, it is shown in a layer at the end of the body, above the whole page.</entry>
+	<entry key="panelDialogClose">Close</entry>
 	<entry key="newDocument">New document</entry>
 	<entry key="save">Save</entry>
 	<entry key="about">About this document</entry>

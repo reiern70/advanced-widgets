@@ -84,7 +84,9 @@
 <p class="tabs-demo__text"><span wicket:id="state" class="tabs-demo__export">[state]</span> <a wicket:id="toggle" href="#" class="tabs-demo__toggle">[toggle]</a></p>
 </wicket:fragment>
 
-<wicket:fragment wicket:id="welcomePanel"><p class="tabs-demo__text"><wicket:message key="welcomeText"/></p></wicket:fragment>
+<wicket:fragment wicket:id="welcomePanel"><p class="tabs-demo__text"><wicket:message key="welcomeText"/></p>
+<p class="tabs-demo__text"><a wicket:id="openPanelDialog" href="#" class="tabs-demo__panel-dialog"><wicket:message key="panelDialog"/></a></p>
+<div wicket:id="panelDialog"></div></wicket:fragment>
 
 <wicket:fragment wicket:id="documentPanel">
 <form wicket:id="form" class="tabs-demo__document">

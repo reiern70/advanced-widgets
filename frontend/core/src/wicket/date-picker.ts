@@ -14,14 +14,19 @@
 
 /*
  * antilia-date-picker.js: registers Wicket.DatePicker for DatePickerBehavior, which calls
- * Wicket.DatePicker.attach(id, options).
+ * Wicket.DatePicker.attach(id, options), and Wicket.Layer, the layer at the end of the body where
+ * the open calendar is shown.
  */
 
 import { DatePicker } from '../date-picker.js';
+import { Layer } from '../layer.js';
 import { useWicketHost, wicket } from './host.js';
 
 const Wicket = wicket();
 if (Wicket.DatePicker === undefined) {
 	useWicketHost();
 	Wicket.DatePicker = DatePicker;
+}
+if (Wicket.Layer === undefined) {
+	Wicket.Layer = Layer;
 }

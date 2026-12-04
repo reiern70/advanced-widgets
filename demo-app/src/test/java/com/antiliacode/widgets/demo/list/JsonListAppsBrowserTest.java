@@ -101,7 +101,7 @@ class JsonListAppsBrowserTest extends FrameworkAppsTestCase
 
 		wait.until(d -> names().get(1).equals("Zoe " + lastName));
 		wait.until(d -> details().contains("Zoe"));
-		assertTrue(app().findElements(By.cssSelector(".modal-dialog")).isEmpty());
+		assertTrue(dialogs().isEmpty());
 
 		cards().get(1).findElement(By.cssSelector("[data-dt-action='delete']")).click();
 		assertEquals("Delete Zoe " + lastName + "?", dialog().findElement(By.tagName("p"))
@@ -179,7 +179,17 @@ class JsonListAppsBrowserTest extends FrameworkAppsTestCase
 
 	private WebElement dialog()
 	{
-		return wait.until(d -> app().findElement(By.cssSelector(".modal-dialog")));
+		return wait.until(d -> dialogs().stream().findFirst().orElse(null));
+	}
+
+	/**
+	 * @return the open dialogs: Wicket's in the layer at the end of the body, the framework's in
+	 *         its app
+	 */
+	private List<WebElement> dialogs()
+	{
+		return "wicket".equals(framework) ? driver.findElements(By.cssSelector(
+			".antilia-layer .modal-dialog")) : app().findElements(By.cssSelector(".modal-dialog"));
 	}
 
 	private String feedback()
