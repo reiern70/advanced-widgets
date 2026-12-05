@@ -66,6 +66,13 @@ fi
 docker compose pull --quiet caddy
 docker compose build --pull app
 
+# the folder of the other sites' files, which Caddy imports, and their network, internal: its
+# containers reach nothing outside it, and only Caddy reaches them (see README.md)
+mkdir -p sites
+if ! docker network inspect caddy-sites > /dev/null 2>&1; then
+	docker network create --internal caddy-sites > /dev/null
+fi
+
 # the application and Caddy; the database container of earlier versions, which compose.yaml no
 # longer has, goes
 docker compose up -d --remove-orphans

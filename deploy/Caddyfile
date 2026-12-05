@@ -46,3 +46,9 @@ www.{$DOMAIN} {
 		header_up -Proxy-Ssl-Id
 	}
 }
+
+# The other sites of the instance, such as Bails' examples at bails.{$DOMAIN}: each is a file of
+# its own in the folder sites next to this one, which its own deployment writes, so this file does
+# not change when they do. Their blocks can import common, getting the same headers. Without any
+# file there, Caddy only logs a warning and serves the demo alone.
+import /etc/caddy/sites/*.caddy

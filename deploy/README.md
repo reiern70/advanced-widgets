@@ -10,7 +10,7 @@ registered in Lightsail too.
 | `Dockerfile` | Jetty 12 (ee11, Servlet 6.1) on Java 21 with the WAR unpacked as `webapps/ROOT`, owned by root, websockets and `X-Forwarded-*` on; the Jetty of `jetty:run` and of the tests |
 | `.dockerignore` | Only `Dockerfile` and `ROOT.war` go to the build of the image, never `.env` |
 | `compose.yaml` | Jetty and Caddy, each on a read-only file system, without capabilities and with a limit of memory; the page store, the temporary folder and the certificates on volumes |
-| `Caddyfile` | HTTPS for `$DOMAIN` (Let's Encrypt), `www.` redirected to the bare domain, request bodies up to 25 MB, the client's address passed on in `X-Forwarded-For` alone, the security headers (HSTS for the subdomains too, `nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`), no `Server`, and no access log |
+| `Caddyfile` | HTTPS for `$DOMAIN` (Let's Encrypt) and the other sites of the instance, `sites/*.caddy` (section 6), `www.` redirected to the bare domain, request bodies up to 25 MB, the client's address passed on in `X-Forwarded-For` alone, the security headers (HSTS for the subdomains too, `nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`), no `Server`, and no access log |
 | `.env.example` | The settings, without any password; copied to `.env` (mode 600) on the server, never committed |
 | `setup-server.sh` | Prepares an instance: Docker, swap, `/opt/antilia-widgets`, the firewall `ufw`, SSH with keys only, security updates that restart when needed; runs again on an instance set up before |
 | `deploy.sh` | Builds the WAR here, copies it with this folder to the instance and runs `start.sh` there: `deploy/deploy.sh ubuntu@<ip>` |
@@ -199,3 +199,34 @@ ssh ubuntu@<static-ip> 'cd /opt/antilia-widgets && grep -v "^ *#" .env | grep -c
 ```
 
 The first count must be 0, the second at least 1.
+
+## 6. Other sites on the instance
+
+Other sites can run on the same instance at a subdomain, behind the same Caddy and at no extra
+cost, such as Bails' examples at `bails.<domain>` (reiern70/bails#175). This folder doesn't change
+when they do (issue #208):
+
+- The Caddyfile ends with `import /etc/caddy/sites/*.caddy`. Each other site is a file of its own in
+  `/opt/antilia-widgets/sites/`, which its own deployment writes. Its block can `import common`, and
+  then gets the same headers as the demo. With no file there, Caddy only logs the warning
+  `No files matching import glob pattern` and serves the demo alone, as before.
+- Caddy also joins the Docker network `caddy-sites`, which `start.sh` creates with `--internal` when
+  it is missing. The other sites' containers join it as an external network and publish no port.
+  Caddy reaches them by their names, while they reach neither the internet nor the demo's Jetty,
+  which isn't on that network.
+- A site is added or changed without restarting the demo: write its file, validate, then reload
+  Caddy, which keeps its connections:
+
+  ```sh
+  cd /opt/antilia-widgets
+  docker compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+  docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+  ```
+
+  An invalid file fails the validation, and Caddy goes on with the configuration it has.
+- Its subdomain needs an A record in the Lightsail DNS zone, `bails` → the static IP. Caddy gets the
+  subdomain's certificate by itself. HSTS covers the subdomains (`includeSubDomains`), so every
+  other site must be HTTPS, which Caddy gives it.
+- Memory: the demo's containers take up to 1528 MB of the 2 GB instance (Jetty 1400 MB, Caddy
+  128 MB), so another site's container needs a limit of its own, small enough to fit. Check with
+  `free -m; docker stats --no-stream`.
