@@ -29,7 +29,7 @@ import { Menu, type MenuDesign, type MenuOrientation } from '../../menu.js';
 
 import { define, type Started } from '../mount.js';
 
-/** The options of the menu, as bails_widgets::menu::MenuOptions writes them. */
+/** The options of the menu, as antilia_widgets::menu::MenuOptions writes them. */
 export interface MenuOptions {
 	/** horizontal for the bar along the top, vertical for down the side. */
 	orientation?: MenuOrientation;

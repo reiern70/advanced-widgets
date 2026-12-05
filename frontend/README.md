@@ -19,13 +19,16 @@ So does [Bails](https://github.com/reiern70/bails), the Rust web framework:
 client, `window.Bails`, a mounter that starts each widget on the elements that name it,
 `data-antilia="<widget>"`, with the options of `data-antilia-options`, and a module per widget)
 into `core/dist/bails`: an ES module per widget, the code they share in chunks named by a hash of
-their content, each widget's style sheet (the core's, then those of `core/styles/bails`), the looks
-and `manifest.json`, which lists each widget's module, chunks and style sheets and every file with
-its kind. The packed `@antilia/core` carries them, with `bails-client.d.ts`, what the glue knows of
+their content, each widget's style sheet (the core's, then those of `core/styles/bails`), the page's
+colors under a theme (`look.css`), the twelve themes (`themes.css`) and the style sheets of the
+Bootstrap and daisyUI looks (`look-bootstrap.css`, `look-daisyui.css`), copied from `ui-components`,
+where they stay, `looks.json`, the table of `src/look.ts` with the themes and whether each is dark,
+and `manifest.json`, which lists each widget's module, chunks and style sheets, the themes and
+looks, and every file with its kind. The packed `@antilia/core` carries them, with `bails-client.d.ts`, what the glue knows of
 the Bails client, and `fixtures/<widget>.json`, the options as the Rust side of each widget writes
 them, which the glue's tests start the widgets with and Bails' tests compare its structs with: a
 change to a widget's options is a change on both sides. Bails vendors the tarball packed from a tag
-and copies `dist/bails` into its crate `bails-widgets`.
+and copies `dist/bails` into its crate `antilia-widgets`.
 
 Every script of `ui-components` has moved here: the dynamic data tables (`data-table.ts`, built
 as `ant-data-table.js`) and Handlebars as one of their template engines (`handlebars.ts`,

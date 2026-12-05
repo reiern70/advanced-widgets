@@ -21,6 +21,12 @@ export const OUT: string;
 /** The first line of every script and style sheet. */
 export const BANNER: string;
 
+/** The looks with a style sheet of their own: the file of ui-components each is copied from, and the one it goes to. */
+export const LOOK_STYLES: Record<string, { from: string; to: string }>;
+
+/** The themes of antilia-theme.css, in its order: each one's name, class and whether it is dark. */
+export function themesOf(css: string): Array<{ name: string; class: string; dark: boolean }>;
+
 /** The built files, by their paths in dist/bails. */
 export function build(): Promise<Map<string, string>>;
 

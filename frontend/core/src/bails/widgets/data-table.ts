@@ -13,7 +13,7 @@
  */
 
 /*
- * The data table (#62): @antilia/core's DynamicDataTable on the element bails_widgets::table::AntiliaTable writes,
+ * The data table (#62): @antilia/core's DynamicDataTable on the element antilia_widgets::table::AntiliaTable writes,
  * whose rows come as JSON from the table's resource. The options are the table's DataTableConfig, with the URL of the
  * rows without the token of the page's state: each load adds the token the page has then, so the rows are those of
  * the state as the last event left it, and the next ones of an infinite table start after those it shows. A clicked
@@ -39,13 +39,13 @@ const PREVIOUS = '_bails-previous';
 const NEXT = '_bails-next';
 const LAST = '_bails-last';
 
-/** The options of a table, as bails_widgets::table::DataTableConfig writes them. */
+/** The options of a table, as antilia_widgets::table::DataTableConfig writes them. */
 export interface TableOptions extends DataTableConfig {
 	/** The URL of the table's rows, without the token of the page's state. */
 	dataUrl: string;
 }
 
-/** What the navigation of a table shown a page at a time tells, as bails_widgets::table::Navigation writes it. */
+/** What the navigation of a table shown a page at a time tells, as antilia_widgets::table::Navigation writes it. */
 export interface Navigation {
 	label: string;
 	page: number;

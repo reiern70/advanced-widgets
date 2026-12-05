@@ -21,7 +21,7 @@ import { Clipboard } from '../../clipboard.js';
 
 import { define, type Started } from '../mount.js';
 
-/** The options of a clipboard, as bails_widgets::ClipboardOptions writes them. */
+/** The options of a clipboard, as antilia_widgets::ClipboardOptions writes them. */
 export interface ClipboardOptions {
 	/** The text to copy. */
 	text: string;

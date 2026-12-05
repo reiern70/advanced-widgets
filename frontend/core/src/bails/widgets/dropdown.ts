@@ -27,7 +27,7 @@ import { define, type Started } from '../mount.js';
  * Draws the drop-down of the select inside a wrapper.
  *
  * @param wrapper the wrapper, the widget's element
- * @param options the texts and when to show the filter, as bails_widgets::DropdownOptions writes them
+ * @param options the texts and when to show the filter, as antilia_widgets::DropdownOptions writes them
  * @returns what takes the drop-down away again, or nothing when the wrapper holds no select
  */
 export function startDropdown(wrapper: HTMLElement, options: DropdownOptions | null): Started | undefined {

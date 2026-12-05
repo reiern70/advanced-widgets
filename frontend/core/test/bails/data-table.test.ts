@@ -38,7 +38,7 @@ const OPTIONS = {
 	selection: 'many'
 };
 
-/** The table's element, as bails_widgets::table::AntiliaTable writes it. */
+/** The table's element, as antilia_widgets::table::AntiliaTable writes it. */
 const TABLE =
 	`<table id="bails-people" class="ant-data-table" data-antilia="data-table" data-bails-on-action="/people?e=people.action">` +
 	'<thead><tr class="navigation"><td colspan="3"><div class="ant-data-table-navigation"><div class="ant-data-table-paging">' +

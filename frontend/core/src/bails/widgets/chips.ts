@@ -23,7 +23,7 @@ import { Autocomplete, type AutocompleteSuggestion } from '../../autocomplete.js
 
 import { define, type Started } from '../mount.js';
 
-/** The options of chips, as bails_widgets::ChipsOptions writes them. */
+/** The options of chips, as antilia_widgets::ChipsOptions writes them. */
 export interface ChipsOptions {
 	/** The values chosen, each the text of its chip. */
 	chosen?: string[];

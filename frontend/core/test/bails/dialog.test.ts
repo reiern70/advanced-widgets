@@ -33,7 +33,7 @@ async function modules() {
 	return { ...dialog, mounter: mount.mounter };
 }
 
-/** The markup bails_widgets::Dialog writes, with the content of a template: a title, a close button and a field. */
+/** The markup antilia_widgets::Dialog writes, with the content of a template: a title, a close button and a field. */
 function dialog(id: string, open: boolean, inside = ''): string {
 	const options = JSON.stringify({ open, closeOnEscape: true, trapFocus: true, closeLabel: 'Cerrar' });
 	const content =

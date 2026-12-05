@@ -20,13 +20,18 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import pkg from '../../package.json';
-import { BANNER, build, WIDGETS } from '../../scripts/build-bails.mjs';
+import { BANNER, build, LOOK_STYLES, WIDGETS } from '../../scripts/build-bails.mjs';
 import client from '../../src/bails/bails-client.d.ts?raw';
+import { ANTILIA_LOOK, BOOTSTRAP_LOOK, DAISYUI_LOOK, LOOK_ASPECTS, LOOK_ATTRIBUTE, LOOK_PARTS } from '../../src/look';
+import themeEnum from '../../../../ui-components/src/main/java/com/antiliacode/widgets/theme/Theme.java?raw';
 
 /** What manifest.json says. */
 interface Manifest {
 	widgets: Array<{ name: string; script: string | null; chunks: string[]; styles: string[] }>;
 	looks: string;
+	themes: string;
+	lookStyles: Record<string, string>;
+	table: string;
 	client: string;
 	fixtures: string[];
 	files: Record<string, 'script' | 'chunk' | 'style'>;
@@ -91,6 +96,10 @@ describe('the build for Bails', () => {
 			expect(widget.styles.every((style) => files.has(style))).toBe(true);
 		}
 		expect(files.has(manifest.looks)).toBe(true);
+		expect(files.has(manifest.themes)).toBe(true);
+		expect(files.has(manifest.table)).toBe(true);
+		expect(manifest.lookStyles).toEqual({ bootstrap: 'look-bootstrap.css', daisyui: 'look-daisyui.css' });
+		expect(Object.values(manifest.lookStyles).every((style) => files.has(style))).toBe(true);
 		expect(files.has(manifest.client)).toBe(true);
 	});
 
@@ -117,6 +126,55 @@ describe('the build for Bails', () => {
 			expect(() => JSON.parse(files.get(fixture)!), fixture).not.toThrow();
 		}
 		expect(files.get('bails-client.d.ts')).toBe(client);
+	});
+
+	test('copies the themes and the looks\' style sheets of ui-components, with no URL to a file of their own', () => {
+		const themes = files.get('themes.css')!;
+
+		expect(themes.startsWith(BANNER)).toBe(true);
+		for (const [, name] of themeEnum.matchAll(/"antilia-theme-([a-z0-9-]+)"/g)) {
+			expect(themes, name).toContain(`.antilia-theme-${name}`);
+		}
+		for (const { to } of Object.values(LOOK_STYLES)) {
+			const css = files.get(to)!;
+			expect(css.startsWith(BANNER), to).toBe(true);
+			expect(css, to).toContain(`.antilia-look-${to.replace(/^look-|\.css$/g, '')}`);
+			for (const [, url] of css.matchAll(/url\(\s*['"]?([^'")]*)/g)) {
+				expect(url.startsWith('data:'), `${to}: ${url}`).toBe(true);
+			}
+		}
+	});
+
+	test('writes the table of the looks and the themes, as src/look.ts and ui-components have them', () => {
+		const table = JSON.parse(files.get('looks.json')!);
+
+		expect(table.attribute).toBe(LOOK_ATTRIBUTE);
+		expect(table.aspects).toEqual(LOOK_ASPECTS);
+		expect(table.parts).toEqual(LOOK_PARTS);
+		expect(table.looks).toEqual([
+			{ name: 'antilia', style: null, classes: ANTILIA_LOOK.classes },
+			{ name: 'bootstrap', style: 'look-bootstrap.css', classes: BOOTSTRAP_LOOK.classes },
+			{ name: 'daisyui', style: 'look-daisyui.css', classes: DAISYUI_LOOK.classes }
+		]);
+		// the themes of Java's Theme, in its order, dark where it says so
+		const themes = [...themeEnum.matchAll(/\("antilia-theme-([a-z0-9-]+)"(, true)?\)/g)].map(([, name, dark]) => ({
+			name,
+			class: `antilia-theme-${name}`,
+			dark: dark !== undefined
+		}));
+		expect(themes).toHaveLength(12);
+		expect(table.themes).toEqual(themes);
+	});
+
+	test('gives the canvas the color scheme of the theme of the body, for every theme', () => {
+		const table = JSON.parse(files.get('looks.json')!);
+		const look = files.get('look.css')!;
+
+		for (const theme of table.themes as Array<{ class: string; dark: boolean }>) {
+			const scheme = new RegExp(`:root:has\\(>body\\.${theme.class}\\)\\{color-scheme:(\\w+)\\}`).exec(look);
+			expect(scheme?.[1], theme.class).toBe(theme.dark ? 'dark' : 'light');
+		}
+		expect(look).toContain(':root:has(>body.antilia-theme-browser){color-scheme:light dark}');
 	});
 
 	test('makes the same files every time', async () => {

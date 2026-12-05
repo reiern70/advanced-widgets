@@ -24,7 +24,7 @@ async function tabs() {
 
 const OPTIONS = { selected: 'profile', orientation: 'horizontal', design: 'tabs', all: 'All tabs' } as const;
 
-/** A tab's link, as bails_widgets::tabs::Tabs writes it. */
+/** A tab's link, as antilia_widgets::tabs::Tabs writes it. */
 function tab(key: string, title: string, selected: boolean): string {
 	return (
 		`<div class="antilia-tab" role="presentation" data-tab="${key}"${selected ? ' data-selected' : ''}>` +

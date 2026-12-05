@@ -27,7 +27,7 @@ import { define, type Started } from '../mount.js';
  * Draws the date picker of the input inside a wrapper.
  *
  * @param wrapper the wrapper, the widget's element
- * @param options the locale, the dates taken and the texts, as bails_widgets::DatePickerOptions writes them
+ * @param options the locale, the dates taken and the texts, as antilia_widgets::DatePickerOptions writes them
  * @returns what takes the picker away again, or nothing when the wrapper holds no input
  */
 export function startDatePicker(wrapper: HTMLElement, options: DatePickerOptions | null): Started | undefined {

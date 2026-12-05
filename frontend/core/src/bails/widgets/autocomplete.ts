@@ -24,7 +24,7 @@ import { Autocomplete, type AutocompleteSuggestion, type AutocompleteValue } fro
 import { meta } from '../host.js';
 import { define, type Started } from '../mount.js';
 
-/** The options of an auto-complete, as bails_widgets::AutocompleteOptions writes them. */
+/** The options of an auto-complete, as antilia_widgets::AutocompleteOptions writes them. */
 export interface AutocompleteOptions {
 	/** The URL of the component's resource that answers ?term= with the choices, without the state's token. */
 	url: string;

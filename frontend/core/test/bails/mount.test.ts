@@ -254,7 +254,7 @@ describe('the functions of the widgets', () => {
 });
 
 describe('a change of look', () => {
-	/** The look classes of `look`, as bails_widgets::Look writes them. */
+	/** The look classes of `look`, as antilia_widgets::Look writes them. */
 	const look = (name: string) => `antilia-theme antilia-theme-${name}`;
 
 	/** A list with the scroll bars of @antilia/core, in a box of the page, whose updates the test counts. */

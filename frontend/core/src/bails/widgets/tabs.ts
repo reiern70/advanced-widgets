@@ -27,7 +27,7 @@ import { TabsOverflowMenu } from '../../tabs-overflow-menu.js';
 import type { Fields } from '../host.js';
 import { define, type Started } from '../mount.js';
 
-/** The options of the tabs, as bails_widgets::tabs::TabsOptions writes them. */
+/** The options of the tabs, as antilia_widgets::tabs::TabsOptions writes them. */
 export interface TabsOptions {
 	/** The key of the tab chosen. */
 	selected: string;
