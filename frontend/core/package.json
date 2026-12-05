@@ -23,7 +23,7 @@
 		"*.css"
 	],
 	"scripts": {
-		"build": "tsc -p tsconfig.build.json && node scripts/build-wicket.mjs",
+		"build": "tsc -p tsconfig.build.json && node scripts/build-wicket.mjs && node scripts/build-bails.mjs",
 		"test": "tsc --noEmit && vitest run"
 	},
 	"devDependencies": {
