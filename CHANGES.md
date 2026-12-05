@@ -54,6 +54,14 @@ What 11.0.0-RC11 has, and:
   pointer is in `--antilia-theme-accent-hover`, as a link is, instead of the dark primary color. A
   dialog or a calendar in the layer, and a popover, take `--antilia-theme-primary-text` and
   `--antilia-theme-muted` from their place too.
+- The widgets for [Bails](https://github.com/reiern70/bails), the Rust web framework, are built
+  here (#200, reiern70/bails#119): their glue, which runs the components of `@antilia/core` in a
+  Bails page as `src/wicket` does in a Wicket one, has moved from Bails to `frontend/core/src/bails`,
+  under the Apache License, and `scripts/build-bails.mjs`, run by the core's `npm run build`, writes
+  `dist/bails` into the packed `@antilia/core`: an ES module per widget, the chunks they share, the
+  style sheets and the looks, the types of the Bails client the glue uses, a JSON fixture of each
+  widget's options as Bails writes them, which the glue's tests start the widgets with, and
+  `manifest.json`, which lists them. The Wicket build and `ui-components` do not change.
 
 **Upgrading:**
 
