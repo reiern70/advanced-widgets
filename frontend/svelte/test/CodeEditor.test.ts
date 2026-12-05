@@ -131,7 +131,9 @@ describe('CodeEditor', () => {
 		expect(element.classList.contains('other')).toBe(true);
 		expect(element.classList.contains('antilia-code-editor-readonly')).toBe(true);
 		expect(element.classList.contains('antilia-resizable')).toBe(true);
-		expect(element.querySelector('.tok-keyword')?.textContent).toBe('let');
+		// the grammar is loaded the first time an editor shows it, which can take longer than a tick
+		await vi.waitFor(() =>
+			expect(element.querySelector('.tok-keyword')?.textContent).toBe('let'));
 	});
 
 	it('posts the text in a hidden text area under a name', () => {

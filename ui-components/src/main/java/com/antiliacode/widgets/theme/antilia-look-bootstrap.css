@@ -134,8 +134,8 @@
 
 .antilia-look-bootstrap.antilia-theme:not(.antilia-theme-bootstrap, .antilia-theme-bootstrap-dark) .btn-link {
 	--bs-btn-color: var(--antilia-theme-accent);
-	--bs-btn-hover-color: var(--antilia-theme-primary-dark);
-	--bs-btn-active-color: var(--antilia-theme-primary-dark);
+	--bs-btn-hover-color: var(--antilia-theme-accent-hover);
+	--bs-btn-active-color: var(--antilia-theme-accent-hover);
 }
 
 /* what Bootstrap colors with its primary blue written out, not with --bs-primary */

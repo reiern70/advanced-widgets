@@ -664,7 +664,8 @@ export const LOOK_ATTRIBUTE = 'data-antilia-look';
  */
 export const THEME_PROPERTIES = ['primary', 'primary-dark', 'on-primary', 'accent', 'text',
 	'surface', 'surface-alt', 'hover', 'selected', 'highlight', 'toolbar', 'border', 'progress',
-	'progress-dark', 'track', 'veil', 'color-scheme', 'success', 'error', 'warning', 'info'].map((name) => '--antilia-theme-' + name);
+	'progress-dark', 'track', 'veil', 'color-scheme', 'success', 'error', 'warning', 'info',
+	'primary-text', 'muted'].map((name) => '--antilia-theme-' + name);
 
 function column(name: string, index: 1 | 2 | 3): Look {
 	return Object.freeze({

@@ -45,6 +45,15 @@ What 11.0.0-RC11 has, and:
   its id or a function giving it, by default a `<div class="antilia-layer">` the scripts make at
   the end of the body, and `null` for none. In the core, `Layer`, which the `DatePicker` of React
   and Svelte uses too; their `Modal` stays where the framework renders it.
+- The text of the chips of a drop-down and an autocomplete is readable in the dark theme (#198):
+  it was in `--antilia-theme-primary-dark`, which is dark there too, on a dark chip, and a little
+  under a contrast of 4.5:1 in the light blue theme. It is now in
+  `--antilia-theme-primary-text`, the primary color as text each theme makes readable on its surface,
+  with a contrast of at least 4.5:1 to the chip in every theme, and in `--antilia-theme-primary-dark`
+  in a theme of one's own without it. A link button of the Bootstrap look (`.btn-link`) under the
+  pointer is in `--antilia-theme-accent-hover`, as a link is, instead of the dark primary color. A
+  dialog or a calendar in the layer, and a popover, take `--antilia-theme-primary-text` and
+  `--antilia-theme-muted` from their place too.
 
 **Upgrading:**
 
@@ -62,6 +71,9 @@ What 11.0.0-RC11 has, and:
   and a test finding them there, such as the calendar in the wrapper of its picker, find them in
   the layer, by their ids, or by the classes of the `Modal`. `Wicket.Layer.container = null`, set
   in the page, leaves them where they are rendered, as before.
+- A theme of the application's own sets `--antilia-theme-primary-text` (#198), as the theme editor
+  writes it, so the text of the chips is readable on them; without it they keep
+  `--antilia-theme-primary-dark`, as before.
 
 ## 11.0.0-RC11 (2026-12-03)
 
