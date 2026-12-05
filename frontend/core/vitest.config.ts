@@ -16,16 +16,18 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
 	// the tests of the veil read its script, the copy of Wicket's in ui-components, as the page
-	// loads it
+	// loads it, and a test checks the style sheets against the colors of the themes there
 	server: {
-		fs: { allow: ['..', '../../ui-components/src/main/java/com/antiliacode/widgets/veil'] }
+		fs: { allow: ['..', '../../ui-components/src/main/java/com/antiliacode/widgets/veil',
+			'../../ui-components/src/main/java/com/antiliacode/widgets/theme'] }
 	},
 	test: {
 		environment: 'jsdom',
 		globals: true,
 		include: ['test/**/*.test.ts'],
 		// the style sheets a test reads as text (?raw), which Vitest gives as empty otherwise
-		css: { include: [/page-loading-veil/, /styles\/tabs\.css/] },
+		css: { include: [/page-loading-veil/, /core\/styles\/[^/]+\.css/,
+			/widgets\/theme\/antilia-[a-z-]+\.css/] },
 		// every run measures the coverage of the sources: a summary on the console, the full
 		// report in coverage/ (index.html, and lcov.info for other tools); the run fails when the
 		// coverage drops below the thresholds, a little under what the tests reach today

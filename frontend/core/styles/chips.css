@@ -14,7 +14,8 @@
 
 /*
  * The chips of the chosen values, in a light shade of the theme's primary color, with an x
- * removing the value.
+ * removing the value. Their text is the primary color as text, which each theme makes readable on
+ * its surface and on such a shade: dark in a light theme, light in a dark one (#198).
  */
 .antilia-chip {
 	display: inline-flex;
@@ -26,7 +27,7 @@
 	border-radius: 999px;
 	background: color-mix(in srgb, var(--antilia-theme-primary, #2f5bd3) 14%,
 		var(--antilia-theme-surface, #ffffff));
-	color: var(--antilia-theme-primary-dark, #1d3d99);
+	color: var(--antilia-theme-primary-text, var(--antilia-theme-primary-dark, #1d3d99));
 	font-size: 0.85em;
 	line-height: 1.6;
 	white-space: nowrap;

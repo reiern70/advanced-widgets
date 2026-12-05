@@ -11,6 +11,26 @@ change when it moves to that release candidate from the one before: what was ren
 gone and what the browser now sends under other names, which fails at run time rather than at
 compile time. The pages of the demo and its deployment are left out.
 
+## 10.11.0-RC17 (not released yet)
+
+What 10.11.0-RC16 has, and:
+
+- The text of the chips of a drop-down and an autocomplete is readable in the dark theme (#198):
+  it was in `--antilia-theme-primary-dark`, which is dark there too, on a dark chip, and a little
+  under a contrast of 4.5:1 in the light blue theme. It is now in
+  `--antilia-theme-primary-text`, the primary color as text each theme makes readable on its surface,
+  with a contrast of at least 4.5:1 to the chip in every theme, and in `--antilia-theme-primary-dark`
+  in a theme of one's own without it. A link button of the Bootstrap look (`.btn-link`) under the
+  pointer is in `--antilia-theme-accent-hover`, as a link is, instead of the dark primary color. A
+  dialog or a calendar in the layer, and a popover, take `--antilia-theme-primary-text` and
+  `--antilia-theme-muted` from their place too.
+
+**Upgrading:**
+
+- A theme of the application's own sets `--antilia-theme-primary-text` (#198), as the theme editor
+  writes it, so the text of the chips is readable on them; without it they keep
+  `--antilia-theme-primary-dark`, as before.
+
 ## 10.11.0-RC16 (2026-12-03)
 
 What 10.11.0-RC15 has, and:
