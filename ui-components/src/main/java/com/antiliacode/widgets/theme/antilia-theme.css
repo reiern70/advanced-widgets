@@ -16,7 +16,8 @@
  * components read:
  *
  *   --antilia-theme-primary          headers, the bar of a progress bar
- *   --antilia-theme-primary-dark     borders and gradients next to the primary color
+ *   --antilia-theme-primary-dark     borders and gradients next to the primary color; not text,
+ *                                   as it is dark in a dark theme too
  *   --antilia-theme-on-primary       text on the primary color
  *   --antilia-theme-accent           links, focus and drag indicators
  *   --antilia-theme-text             text
@@ -46,7 +47,8 @@
  *   --antilia-theme-primary-soft     a soft tint of the primary color, behind the current item of a
  *                                   menu or an icon
  *   --antilia-theme-primary-text     the primary color as text, readable on the surface and on the
- *                                   soft tint, such as the current item of a menu
+ *                                   soft tint, such as the current item of a menu or the text of
+ *                                   a chip
  *   --antilia-theme-muted            secondary text, such as hints and labels
  *   --antilia-theme-accent-hover     links under the pointer
  *   --antilia-theme-shadow           the shadow of raised content, such as cards

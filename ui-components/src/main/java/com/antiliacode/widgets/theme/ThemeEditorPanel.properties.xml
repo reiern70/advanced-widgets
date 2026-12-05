@@ -41,7 +41,7 @@
 	<entry key="property.page">the page’s background, around the content</entry>
 	<entry key="property.nav">the background of navigation, such as a side bar</entry>
 	<entry key="property.primary-soft">a soft tint of the primary color, behind the current item of a menu</entry>
-	<entry key="property.primary-text">the primary color as text, such as the current item of a menu</entry>
+	<entry key="property.primary-text">the primary color as text, such as the current item of a menu or the text of a chip</entry>
 	<entry key="property.muted">secondary text, such as hints and labels</entry>
 	<entry key="property.accent-hover">links under the pointer</entry>
 	<entry key="property.shadow">the shadow of raised content, such as cards</entry>
