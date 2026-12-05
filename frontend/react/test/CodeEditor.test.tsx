@@ -66,7 +66,9 @@ describe('CodeEditor', () => {
 		await tick();
 
 		expect(editorOf(container).classList.contains('form-control')).toBe(true);
-		expect(container.querySelector('.tok-keyword')?.textContent).toBe('let');
+		// the grammar is loaded the first time an editor shows it, which can take longer than a tick
+		await vi.waitFor(() =>
+			expect(container.querySelector('.tok-keyword')?.textContent).toBe('let'));
 	});
 
 	it('tells of the user changing the text, and of changes not saved', () => {
@@ -184,7 +186,9 @@ describe('CodeEditor', () => {
 		expect(element.classList.contains('antilia-code-editor-readonly')).toBe(true);
 		expect(element.classList.contains('other')).toBe(true);
 		expect(element.querySelector('.antilia-resizable-handle')).toBeNull();
-		expect(container.querySelector('.tok-keyword')?.textContent).toBe('let');
+		// the grammar is loaded the first time an editor shows it, which can take longer than a tick
+		await vi.waitFor(() =>
+			expect(container.querySelector('.tok-keyword')?.textContent).toBe('let'));
 		expect(container.querySelector('.cm-content')?.getAttribute('data-own')).toBe('yes');
 	});
 
