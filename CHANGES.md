@@ -11,7 +11,40 @@ change when it moves to that release candidate from the one before: what was ren
 gone and what the browser now sends under other names, which fails at run time rather than at
 compile time. The pages of the demo and its deployment are left out.
 
-## 11.0.0-RC12 (not released yet)
+## 11.0.0-RC13 (not released yet)
+
+What 11.0.0-RC12 has, and:
+
+- The text of the chips of a drop-down and an autocomplete is readable in the dark theme (#198):
+  it was in `--antilia-theme-primary-dark`, which is dark there too, on a dark chip, and a little
+  under a contrast of 4.5:1 in the light blue theme. It is now in
+  `--antilia-theme-primary-text`, the primary color as text each theme makes readable on its surface,
+  with a contrast of at least 4.5:1 to the chip in every theme, and in `--antilia-theme-primary-dark`
+  in a theme of one's own without it. A link button of the Bootstrap look (`.btn-link`) under the
+  pointer is in `--antilia-theme-accent-hover`, as a link is, instead of the dark primary color. A
+  dialog or a calendar in the layer, and a popover, take `--antilia-theme-primary-text` and
+  `--antilia-theme-muted` from their place too.
+- The widgets for [Bails](https://github.com/reiern70/bails), the Rust web framework, are built
+  here (#200, reiern70/bails#119): their glue, which runs the components of `@antilia/core` in a
+  Bails page as `src/wicket` does in a Wicket one, has moved from Bails to `frontend/core/src/bails`,
+  under the Apache License, and `scripts/build-bails.mjs`, run by the core's `npm run build`, writes
+  `dist/bails` into the packed `@antilia/core`: an ES module per widget, the chunks they share, the
+  style sheets and the looks, the types of the Bails client the glue uses, a JSON fixture of each
+  widget's options as Bails writes them, which the glue's tests start the widgets with, and
+  `manifest.json`, which lists them. The Wicket build and `ui-components` do not change.
+- The menu for Bails (#203, reiern70/bails#113): `src/bails/widgets/menu.ts` starts the core's
+  `Menu` on the menu bar Bails writes, its drop-downs and submenus, with the orientation, the
+  design, how the submenus open and the bar's name of its options (`fixtures/menu.json`). Its items
+  are links, to a page or to an event of the menu, which the browser and the Bails client follow as
+  any other link.
+
+**Upgrading:**
+
+- A theme of the application's own sets `--antilia-theme-primary-text` (#198), as the theme editor
+  writes it, so the text of the chips is readable on them; without it they keep
+  `--antilia-theme-primary-dark`, as before.
+
+## 11.0.0-RC12 (2026-12-04)
 
 What 11.0.0-RC11 has, and:
 
@@ -45,28 +78,6 @@ What 11.0.0-RC11 has, and:
   its id or a function giving it, by default a `<div class="antilia-layer">` the scripts make at
   the end of the body, and `null` for none. In the core, `Layer`, which the `DatePicker` of React
   and Svelte uses too; their `Modal` stays where the framework renders it.
-- The text of the chips of a drop-down and an autocomplete is readable in the dark theme (#198):
-  it was in `--antilia-theme-primary-dark`, which is dark there too, on a dark chip, and a little
-  under a contrast of 4.5:1 in the light blue theme. It is now in
-  `--antilia-theme-primary-text`, the primary color as text each theme makes readable on its surface,
-  with a contrast of at least 4.5:1 to the chip in every theme, and in `--antilia-theme-primary-dark`
-  in a theme of one's own without it. A link button of the Bootstrap look (`.btn-link`) under the
-  pointer is in `--antilia-theme-accent-hover`, as a link is, instead of the dark primary color. A
-  dialog or a calendar in the layer, and a popover, take `--antilia-theme-primary-text` and
-  `--antilia-theme-muted` from their place too.
-- The widgets for [Bails](https://github.com/reiern70/bails), the Rust web framework, are built
-  here (#200, reiern70/bails#119): their glue, which runs the components of `@antilia/core` in a
-  Bails page as `src/wicket` does in a Wicket one, has moved from Bails to `frontend/core/src/bails`,
-  under the Apache License, and `scripts/build-bails.mjs`, run by the core's `npm run build`, writes
-  `dist/bails` into the packed `@antilia/core`: an ES module per widget, the chunks they share, the
-  style sheets and the looks, the types of the Bails client the glue uses, a JSON fixture of each
-  widget's options as Bails writes them, which the glue's tests start the widgets with, and
-  `manifest.json`, which lists them. The Wicket build and `ui-components` do not change.
-- The menu for Bails (#203, reiern70/bails#113): `src/bails/widgets/menu.ts` starts the core's
-  `Menu` on the menu bar Bails writes, its drop-downs and submenus, with the orientation, the
-  design, how the submenus open and the bar's name of its options (`fixtures/menu.json`). Its items
-  are links, to a page or to an event of the menu, which the browser and the Bails client follow as
-  any other link.
 
 **Upgrading:**
 
@@ -84,9 +95,6 @@ What 11.0.0-RC11 has, and:
   and a test finding them there, such as the calendar in the wrapper of its picker, find them in
   the layer, by their ids, or by the classes of the `Modal`. `Wicket.Layer.container = null`, set
   in the page, leaves them where they are rendered, as before.
-- A theme of the application's own sets `--antilia-theme-primary-text` (#198), as the theme editor
-  writes it, so the text of the chips is readable on them; without it they keep
-  `--antilia-theme-primary-dark`, as before.
 
 ## 11.0.0-RC11 (2026-12-03)
 
