@@ -62,6 +62,11 @@ What 11.0.0-RC11 has, and:
   style sheets and the looks, the types of the Bails client the glue uses, a JSON fixture of each
   widget's options as Bails writes them, which the glue's tests start the widgets with, and
   `manifest.json`, which lists them. The Wicket build and `ui-components` do not change.
+- The menu for Bails (#203, reiern70/bails#113): `src/bails/widgets/menu.ts` starts the core's
+  `Menu` on the menu bar Bails writes, its drop-downs and submenus, with the orientation, the
+  design, how the submenus open and the bar's name of its options (`fixtures/menu.json`). Its items
+  are links, to a page or to an event of the menu, which the browser and the Bails client follow as
+  any other link.
 
 **Upgrading:**
 

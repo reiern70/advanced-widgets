@@ -30,6 +30,7 @@ import type { ChipsOptions } from '../../src/bails/widgets/chips.js';
 import type { ClipboardOptions } from '../../src/bails/widgets/clipboard.js';
 import type { Rows, TableOptions } from '../../src/bails/widgets/data-table.js';
 import type { DialogSettings } from '../../src/bails/widgets/dialog.js';
+import type { MenuOptions } from '../../src/bails/widgets/menu.js';
 import type { NotificationsSettings } from '../../src/bails/widgets/notifications.js';
 import type { TabsOptions } from '../../src/bails/widgets/tabs.js';
 import type { UploaderOptions } from '../../src/bails/widgets/uploader.js';
@@ -41,6 +42,7 @@ import dataTable from '../../src/bails/fixtures/data-table.json';
 import datePicker from '../../src/bails/fixtures/date-picker.json';
 import dialog from '../../src/bails/fixtures/dialog.json';
 import dropdown from '../../src/bails/fixtures/dropdown.json';
+import menu from '../../src/bails/fixtures/menu.json';
 import notifications from '../../src/bails/fixtures/notifications.json';
 import tabs from '../../src/bails/fixtures/tabs.json';
 import uploader from '../../src/bails/fixtures/uploader.json';
@@ -80,6 +82,7 @@ const FIXTURES: Record<string, Record<string, unknown>> = {
 	'date-picker': datePicker satisfies Cases<DatePickerOptions, typeof datePicker>,
 	dialog: dialog satisfies Cases<DialogSettings, typeof dialog>,
 	dropdown: dropdown satisfies Cases<DropdownOptions, typeof dropdown>,
+	menu: menu satisfies Cases<MenuOptions, typeof menu>,
 	notifications: notifications satisfies Cases<NotificationsSettings, typeof notifications>,
 	tabs: tabs satisfies Cases<TabsOptions, typeof tabs>,
 	uploader: uploader satisfies Cases<UploaderOptions, typeof uploader>
@@ -174,6 +177,26 @@ const PAGES: Record<string, { markup: (attribute: string, options: never) => str
 			expect(document.body.textContent).toContain('Panamá');
 		}
 	},
+	menu: {
+		markup: (attribute, options: MenuOptions) =>
+			`<nav id="main" class="antilia-menu antilia-menu-${options.orientation} antilia-menu-${options.design}" ` +
+			`data-antilia="menu" data-antilia-options='${attribute}'><ul class="antilia-menu-list">` +
+			'<li class="antilia-menu-item"><a class="antilia-menu-link" href="/" aria-current="page">' +
+			'<span class="antilia-menu-label">Home</span></a></li>' +
+			'<li class="antilia-menu-item"><a class="antilia-menu-link" id="main-item-file">' +
+			'<span class="antilia-menu-label">File</span></a>' +
+			'<ul class="antilia-menu-submenu" id="main-submenu-file" hidden><li class="antilia-menu-submenu-item">' +
+			'<a class="antilia-menu-submenu-link" href="/?s=1&amp;e=main.save~k" data-bails-on-click="/?s=1&amp;e=main.save" ' +
+			'data-menu-item="save"><span class="antilia-menu-label">Save</span></a></li></ul></li></ul></nav>',
+		started: (options: MenuOptions) => {
+			const bar = document.querySelector('.antilia-menu-list')!;
+			expect(bar.getAttribute('role')).toBe('menubar');
+			expect(bar.getAttribute('aria-orientation')).toBe(options.orientation);
+			expect(bar.getAttribute('aria-label')).toBe(options.label);
+			expect(document.getElementById('main')!.classList.contains('antilia-menu-inline')).toBe(!!options.inline);
+			expect(document.getElementById('main-item-file')!.getAttribute('aria-haspopup')).toBe('menu');
+		}
+	},
 	notifications: {
 		markup: (attribute) => `<div id="notes" data-antilia="notifications" data-antilia-options='${attribute}'></div>`,
 		started: (options: NotificationsSettings) => {
@@ -230,6 +253,7 @@ async function mounter() {
 		import('../../src/bails/widgets/date-picker.js'),
 		import('../../src/bails/widgets/dialog.js'),
 		import('../../src/bails/widgets/dropdown.js'),
+		import('../../src/bails/widgets/menu.js'),
 		import('../../src/bails/widgets/notifications.js'),
 		import('../../src/bails/widgets/tabs.js'),
 		import('../../src/bails/widgets/uploader.js')

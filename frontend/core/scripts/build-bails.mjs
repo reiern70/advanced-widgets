@@ -55,6 +55,7 @@ export const WIDGETS = [
 	{ name: 'date-picker', styles: ['date-picker.css'] },
 	{ name: 'dialog', styles: ['modal.css'] },
 	{ name: 'dropdown', styles: ['dropdown.css', 'chips.css', 'scrollbar.css'] },
+	{ name: 'menu', styles: ['menu.css'] },
 	{ name: 'notifications', styles: ['notifications.css'] },
 	{ name: 'tabs', styles: ['tabs.css', 'menu.css'], own: ['tabs.css'] },
 	{ name: 'uploader', styles: ['button.css', 'progress-bar.css', 'upload.css'] },
