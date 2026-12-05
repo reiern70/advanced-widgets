@@ -13,7 +13,7 @@
  */
 
 /*
- * The resumable uploader: draws an upload field (bails_widgets::upload::UploadField) with @antilia/core's
+ * The resumable uploader: draws an upload field (antilia_widgets::upload::UploadField) with @antilia/core's
  * ResumableUploader, which sends its files in pieces to the Bails tus server, with the field's grant in the query of
  * each request and the session's request token in Bails-Token. Each file finished gets a hidden input in the field's
  * element, under the field's name, holding the upload's id, which the form sends; a file taken out of the list loses
@@ -29,7 +29,7 @@ import { define, type Started } from '../mount.js';
 /** What the name of the hidden input that holds the field's grant ends with, after the field's name. */
 export const GRANT_SUFFIX = '.grant';
 
-/** The options of an uploader, as bails_widgets::upload::UploaderOptions writes them. */
+/** The options of an uploader, as antilia_widgets::upload::UploaderOptions writes them. */
 export interface UploaderOptions {
 	/** Where uploads start. */
 	endpoint: string;

@@ -13,18 +13,20 @@
  */
 
 /*
- * The looks of the widgets: the colors their style sheets read, light or dark, or the browser's choice. A page puts
- * the classes of a look on an element, its <body> or any other, and the widgets inside it take its colors:
- * `antilia-theme antilia-theme-light`, `antilia-theme antilia-theme-dark`, or `antilia-theme antilia-theme-browser`,
- * which is dark when the browser prefers dark colors (bails_widgets::Look writes them). Outside a look the widgets take
- * the colors their style sheets fall back to.
+ * The colors of the widgets for Bails around their themes: the colors their style sheets read, light or dark, or the
+ * browser's choice. A page puts the classes of a theme on an element, its <body> or any other, and the widgets inside
+ * it take its colors: `antilia-theme antilia-theme-<name>` for one of the twelve themes of ui-components, which the
+ * build copies into themes.css, or `antilia-theme antilia-theme-browser`, here, which is light (the theme default) or
+ * dark (the theme dark) as the browser prefers. `antilia-theme-light` is the theme default too. Outside a theme the
+ * widgets take the colors their style sheets fall back to.
  *
- * The element under a look takes its page's background and its text color too, so a page whose <body> is under a look
- * follows it, light or dark, with no colors of its own; and the page's canvas and scroll bars take the scheme of the
- * look of its <body>.
+ * The element under a theme takes its page's background and its text color too, so a page whose <body> is under a
+ * theme follows it, light or dark, with no colors of its own; and the page's canvas and scroll bars take the scheme of
+ * the theme of its <body>, which scripts/build-bails.mjs adds for each of the twelve from its color scheme.
  *
  * The colors are those of the themes default and dark of ui-components (antilia-theme.css), which name the properties;
- * test/bails/look.test.ts keeps them the same. scripts/build-bails.mjs adds the browser's dark look from the dark one.
+ * test/bails/look.test.ts keeps them the same. scripts/build-bails.mjs adds the browser's dark colors from the dark
+ * ones.
  */
 
 .antilia-theme {

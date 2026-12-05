@@ -14,7 +14,7 @@
 
 /*
  * The notifications: messages that come and go in a corner of the window, with @antilia/core's Notifications. The
- * element of bails_widgets::Notifications holds their stacks; it shows the page's feedback messages its options
+ * element of antilia_widgets::Notifications holds their stacks; it shows the page's feedback messages its options
  * give when it starts, and the handlers' notifications through antilia.notifications.show, a call of an Ajax answer
  * or of the next page the browser shows (EventContext::call_on_next_page).
  */
@@ -29,7 +29,7 @@ import {
 
 import { define, register, type Started } from '../mount.js';
 
-/** A notification, as bails_widgets::Notification writes it. */
+/** A notification, as antilia_widgets::Notification writes it. */
 export interface Notification {
 	/** The level: success, error, warning or info. */
 	type: NotificationType;
@@ -41,7 +41,7 @@ export interface Notification {
 	timeout?: number;
 }
 
-/** The options of the notifications, as bails_widgets::NotificationsOptions writes them. */
+/** The options of the notifications, as antilia_widgets::NotificationsOptions writes them. */
 export interface NotificationsSettings {
 	position?: NotificationPosition;
 	timeout?: number;
@@ -112,7 +112,7 @@ export function showNotification(notification: Notification): void {
 	const shown = started.find((candidate) => candidate.notifications.element.isConnected) ?? started[0];
 	if (!shown) {
 		getHost().log.error(
-			'antilia.notifications.show: the page has no notifications to show it in, bails_widgets::Notifications'
+			'antilia.notifications.show: the page has no notifications to show it in, antilia_widgets::Notifications'
 		);
 		return;
 	}

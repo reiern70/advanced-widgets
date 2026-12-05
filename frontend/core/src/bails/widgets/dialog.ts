@@ -14,8 +14,8 @@
 
 /*
  * The dialog: a panel of the page over the rest of it, with @antilia/core's ModalDialog. The element of
- * bails_widgets::Dialog holds the markup of Wicket's ModalDialog while the dialog is open; the server opens and closes
- * it, writing it again with its new state. When the user closes it in the browser, with Escape, the close button or a
+ * antilia_widgets::Dialog holds the markup of Wicket's ModalDialog while the dialog is open; the server opens and
+ * closes it, writing it again with its new state. When the user closes it in the browser, with Escape, the close button or a
  * click around it, it goes at once, and the element fires the event close, so the server's state follows.
  */
 
@@ -24,10 +24,10 @@ import { MODAL_CLASSES, ModalDialog, type ModalSize } from '../../modal.js';
 
 import { define, type Started } from '../mount.js';
 
-/** The event the element fires when the user closes the dialog, as bails_widgets::dialog::CLOSE_EVENT names it. */
+/** The event the element fires when the user closes the dialog, as antilia_widgets::dialog::CLOSE_EVENT names it. */
 export const CLOSE_EVENT = 'close';
 
-/** The options of a dialog, as bails_widgets::dialog::DialogOptions writes them. */
+/** The options of a dialog, as antilia_widgets::dialog::DialogOptions writes them. */
 export interface DialogSettings {
 	/** Whether the dialog is open, its markup inside the element. */
 	open: boolean;

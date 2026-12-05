@@ -42,7 +42,7 @@ function show(notification: object) {
 	fn(notification);
 }
 
-/** The markup bails_widgets::Notifications writes. */
+/** The markup antilia_widgets::Notifications writes. */
 function markup(id: string, extra: object = {}): string {
 	const options = {
 		position: 'top-right',

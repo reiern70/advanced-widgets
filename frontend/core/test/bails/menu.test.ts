@@ -25,7 +25,7 @@ async function menu() {
 
 const OPTIONS: MenuOptions = { orientation: 'horizontal', design: 'bar', inline: false, openOnHover: false, label: 'Menu' };
 
-/** An event of the menu, as bails_widgets::menu::Menu writes it: a link with a key and the client's URL. */
+/** An event of the menu, as antilia_widgets::menu::Menu writes it: a link with a key and the client's URL. */
 function event(key: string, label: string, link: 'antilia-menu-link' | 'antilia-menu-submenu-link', more = ''): string {
 	return (
 		`<a class="${link}" id="main-item-${key}" href="/notes?s=7.1&amp;e=main.${key}~K" ` +

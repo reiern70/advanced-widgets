@@ -14,17 +14,27 @@
 
 /*
  * Builds the widgets for Bails (https://github.com/reiern70/bails) from the core and its glue in src/bails, into
- * dist/bails, which the packed @antilia/core carries and Bails copies into its crate bails-widgets as they are:
+ * dist/bails, which the packed @antilia/core carries and Bails copies into its crate antilia-widgets as they are:
  *
  * - <widget>.js: an ES module per widget, from src/bails/widgets/<widget>.ts, with what it takes of the core; the
  *   code the widgets share goes into chunk-<hash>.js, named by a hash of its content, so a page has one mounter and
  *   one host of the core whatever widgets it loads;
  * - <widget>.css: each widget's style sheet, the core's in styles/ and then the glue's own in styles/bails/;
- * - look.css: the looks, light, dark and the browser's, from styles/bails/look.css;
+ * - look.css: the page's colors under a theme, the browser's choice of theme, and the canvas's color scheme under each
+ *   theme, from styles/bails/look.css;
+ * - themes.css: the twelve themes of ui-components, its antilia-theme.css as it is;
+ * - look-bootstrap.css and look-daisyui.css: the style sheets of the Bootstrap and daisyUI looks of ui-components,
+ *   antilia-look-bootstrap.css and antilia-look-daisyui.css, with the icons they use inlined; the page brings
+ *   Bootstrap's or daisyUI's own style sheet, as a Wicket page does;
+ * - looks.json: the table of the looks, src/look.ts: the aspects, the aspect of every part and the classes each look
+ *   gives it, each look's style sheet, and the themes, each with its class and whether it is dark;
  * - fixtures/<name>.json: examples of the JSON the Rust side of the widgets writes, which the glue's tests start the
  *   widgets with and Bails' tests compare its structs with; bails-client.d.ts: what the glue knows of the Bails client;
- * - manifest.json: the widgets, each with its module, the chunks it imports and its style sheets; the looks; the
- *   fixtures; and every file Bails serves, with its kind: script, chunk or style.
+ * - manifest.json: the widgets, each with its module, the chunks it imports and its style sheets; the looks, the
+ *   themes, the looks' style sheets and their table; the fixtures; and every file Bails serves, with its kind: script,
+ *   chunk or style.
+ *
+ * The files of ui-components stay where they are, for Wicket: this build copies them.
  *
  *     node scripts/build-bails.mjs     writes dist/bails
  */
@@ -41,6 +51,15 @@ export const OUT = join(root, 'dist', 'bails');
 
 /** The sources of the glue. */
 const GLUE = join(root, 'src', 'bails');
+
+/** The themes and the looks' style sheets of ui-components. */
+const THEME = join(root, '..', '..', 'ui-components', 'src', 'main', 'java', 'com', 'antiliacode', 'widgets', 'theme');
+
+/** The looks with a style sheet of their own, which the page brings with the framework's: the file each is built to. */
+export const LOOK_STYLES = {
+	bootstrap: { from: 'antilia-look-bootstrap.css', to: 'look-bootstrap.css' },
+	daisyui: { from: 'antilia-look-daisyui.css', to: 'look-daisyui.css' }
+};
 
 /**
  * The widgets: each its module, src/bails/widgets/<name>.ts, the style sheets of the core it takes, from styles/,
@@ -103,7 +122,17 @@ export async function build() {
 		].map((path) => `@import ${JSON.stringify(path)};`);
 		files.set(`${name}.css`, await stylesheet(css.join('\n')));
 	}
-	files.set('look.css', await stylesheet(looks(await readFile(join(root, 'styles', 'bails', 'look.css'), 'utf8'))));
+	const themeCss = await readFile(join(THEME, 'antilia-theme.css'), 'utf8');
+	const themes = themesOf(themeCss);
+	files.set(
+		'look.css',
+		await stylesheet(looks(await readFile(join(root, 'styles', 'bails', 'look.css'), 'utf8'), themes))
+	);
+	files.set('themes.css', await stylesheet(`@import ${JSON.stringify(join(THEME, 'antilia-theme.css'))};`));
+	for (const { from, to } of Object.values(LOOK_STYLES)) {
+		files.set(to, await stylesheet(`@import ${JSON.stringify(join(THEME, from))};`));
+	}
+	files.set('looks.json', await table(themes));
 	files.set('bails-client.d.ts', await readFile(join(GLUE, 'bails-client.d.ts'), 'utf8'));
 	const fixtures = (await readdir(join(GLUE, 'fixtures'))).filter((file) => file.endsWith('.json')).sort();
 	for (const fixture of fixtures) {
@@ -133,17 +162,80 @@ async function stylesheet(css) {
 }
 
 /**
- * The looks with the browser's dark one: the declarations of the dark look for the browser's, when it prefers dark
- * colors.
+ * The page's colors with the browser's dark ones, the declarations of the dark theme for the browser's choice when it
+ * prefers dark colors, and the canvas's color scheme under each theme that look.css does not name itself.
  *
  * @param {string} css styles/bails/look.css
+ * @param {Array<{ name: string, class: string, dark: boolean }>} themes the themes of antilia-theme.css
  */
-function looks(css) {
+function looks(css, themes) {
 	const dark = /\.antilia-theme-dark\s*\{([^}]*)\}/.exec(css);
 	if (!dark) {
 		throw new Error('styles/bails/look.css has no .antilia-theme-dark');
 	}
-	return `${css}\n@media (prefers-color-scheme: dark) {\n.antilia-theme-browser {${dark[1]}}\n}\n`;
+	const canvas = themes
+		.filter((theme) => !css.includes(`body.${theme.class})`))
+		.map((theme) => `:root:has(> body.${theme.class}) {\n\tcolor-scheme: ${theme.dark ? 'dark' : 'light'};\n}\n`);
+	return `${css}\n@media (prefers-color-scheme: dark) {\n.antilia-theme-browser {${dark[1]}}\n}\n${canvas.join('')}`;
+}
+
+/**
+ * The themes of antilia-theme.css, in its order: each class that a rule of its own (the class alone, not inside
+ * another element) gives a color scheme, and whether the last such rule makes it dark.
+ *
+ * @param {string} css antilia-theme.css
+ * @returns {Array<{ name: string, class: string, dark: boolean }>} the themes
+ */
+export function themesOf(css) {
+	const themes = new Map();
+	const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g);
+	for (const [, selectors, body] of rules) {
+		const scheme = /--antilia-theme-color-scheme\s*:\s*(light|dark)\s*;/.exec(body);
+		if (!scheme) {
+			continue;
+		}
+		for (const selector of selectors.split(',').map((part) => part.trim())) {
+			const theme = /^\.antilia-theme-([a-z0-9-]+)$/.exec(selector);
+			if (theme) {
+				themes.set(theme[1], { name: theme[1], class: `antilia-theme-${theme[1]}`, dark: scheme[1] === 'dark' });
+			}
+		}
+	}
+	if (themes.size === 0) {
+		throw new Error('antilia-theme.css has no theme');
+	}
+	return [...themes.values()];
+}
+
+/**
+ * The table of the looks, from src/look.ts, which esbuild builds for this script, and the themes.
+ *
+ * @param {Array<{ name: string, class: string, dark: boolean }>} themes the themes of antilia-theme.css
+ * @returns {Promise<string>} looks.json
+ */
+async function table(themes) {
+	const built = await esbuild({
+		entryPoints: [join(root, 'src', 'look.ts')],
+		bundle: true,
+		format: 'esm',
+		platform: 'neutral',
+		write: false,
+		logLevel: 'silent'
+	});
+	const source = Buffer.from(built.outputFiles[0].text).toString('base64');
+	const { ANTILIA_LOOK, BOOTSTRAP_LOOK, DAISYUI_LOOK, LOOK_ASPECTS, LOOK_ATTRIBUTE, LOOK_PARTS } = await import(
+		`data:text/javascript;base64,${source}`
+	);
+	const looks = [ANTILIA_LOOK, BOOTSTRAP_LOOK, DAISYUI_LOOK].map((look) => ({
+		name: look.name,
+		style: LOOK_STYLES[look.name]?.to ?? null,
+		classes: look.classes
+	}));
+	return `${JSON.stringify(
+		{ attribute: LOOK_ATTRIBUTE, aspects: LOOK_ASPECTS, parts: LOOK_PARTS, looks, themes },
+		null,
+		'\t'
+	)}\n`;
 }
 
 /**
@@ -190,6 +282,9 @@ function manifest(files, metafile, fixtures) {
 		{
 			widgets,
 			looks: 'look.css',
+			themes: 'themes.css',
+			lookStyles: Object.fromEntries(Object.entries(LOOK_STYLES).map(([look, { to }]) => [look, to])),
+			table: 'looks.json',
 			client: 'bails-client.d.ts',
 			fixtures: fixtures.map((fixture) => `fixtures/${fixture}`),
 			files: kinds
