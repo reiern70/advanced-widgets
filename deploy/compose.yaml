@@ -70,8 +70,15 @@ services:
       - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # the other sites of the instance, a file each (see the end of the Caddyfile)
+      - ./sites:/etc/caddy/sites:ro
       - caddy-data:/data
       - caddy-config:/config
+    # the network of the demo, and the one Caddy reaches the other sites' containers on, which
+    # Jetty is not on
+    networks:
+      - default
+      - sites
     depends_on:
       - app
 
@@ -80,3 +87,10 @@ volumes:
   temporary:
   caddy-data:
   caddy-config:
+
+networks:
+  # Made by start.sh, internal: the containers of the other sites of the instance join it, publish
+  # no port, and have no way out to the internet; Caddy reaches them on it.
+  sites:
+    name: caddy-sites
+    external: true
