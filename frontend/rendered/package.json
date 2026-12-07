@@ -38,6 +38,10 @@
 			"types": "./dist/dropdown.d.ts",
 			"import": "./dist/dropdown.js"
 		},
+		"./menu": {
+			"types": "./dist/menu.d.ts",
+			"import": "./dist/menu.js"
+		},
 		"./modules/*": "./dist/modules/*",
 		"./notifications": {
 			"types": "./dist/notifications.d.ts",
