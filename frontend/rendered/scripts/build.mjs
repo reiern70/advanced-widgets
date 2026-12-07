@@ -15,11 +15,13 @@
 /*
  * Builds the style sheets into dist/css, for servers that take them built, as Bails does: each widget's, the server's
  * sheets of the widgets that have one, the page's colors, the themes, the looks' sheets, the table of the looks and
- * manifest.json, which lists them. npm pack then packs the package into target/.
+ * manifest.json, which lists them. It bundles the modules into dist/modules, each a file that imports nothing, for
+ * servers that serve them or put them into their own. npm pack then packs the package into target/.
  *
- *     node scripts/build.mjs     writes dist/css, and makes target/
+ *     node scripts/build.mjs     writes dist/css and dist/modules, and makes target/
  */
 
+import { build as esbuild } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -30,10 +32,16 @@ import { LOOK_STYLES, ROOT, serverStyles, SHEETS, styles } from './styles.mjs';
 /** Where the build goes. */
 export const OUT = join(ROOT, 'dist', 'css');
 
+/** Where the bundled modules go. */
+export const MODULES_OUT = join(ROOT, 'dist', 'modules');
+
+/** The modules bundled for servers, each a path in src/ without .ts, and in dist/modules with .js. */
+export const MODULES = ['clipboard', 'adapters/bails', 'adapters/wicket'];
+
 /** Where npm packs the package. */
 const TARGET = join(ROOT, 'target');
 
-/** The first line of every style sheet. */
+/** The first line of every style sheet and module. */
 export const BANNER =
 	'/* Advanced Widgets (https://github.com/reiern70/advanced-widgets), @antilia/rendered, built by scripts/build.mjs. ' +
 	'Apache-2.0. */';
@@ -75,6 +83,43 @@ export async function write(files) {
 }
 
 /**
+ * @returns {Promise<Map<string, string>>} the modules, each with what it imports in it and one export at its end, by
+ *          their paths in dist/modules
+ */
+export async function modules() {
+	const files = new Map();
+	for (const module of MODULES) {
+		const built = await esbuild({
+			entryPoints: [join(ROOT, 'src', `${module}.ts`)],
+			bundle: true,
+			format: 'esm',
+			platform: 'browser',
+			target: 'es2020',
+			charset: 'utf8',
+			legalComments: 'none',
+			banner: { js: BANNER },
+			write: false,
+			logLevel: 'silent'
+		});
+		files.set(`${module}.js`, built.outputFiles[0].text);
+	}
+	return files;
+}
+
+/**
+ * Writes the modules into dist/modules, which it empties first.
+ *
+ * @param {Map<string, string>} files the modules
+ */
+export async function writeModules(files) {
+	await rm(MODULES_OUT, { recursive: true, force: true });
+	for (const [file, text] of files) {
+		await mkdir(dirname(join(MODULES_OUT, file)), { recursive: true });
+		await writeFile(join(MODULES_OUT, file), text);
+	}
+}
+
+/**
  * @returns {string[]} the paths of the files npm packs, as npm pack --dry-run tells them
  */
 export function packed() {
@@ -89,6 +134,8 @@ export function packed() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const files = await build();
 	await write(files);
+	const bundled = await modules();
+	await writeModules(bundled);
 	await mkdir(TARGET, { recursive: true });
-	console.log(`Built ${files.size} files into ${OUT}`);
+	console.log(`Built ${files.size} files into ${OUT} and ${bundled.size} into ${MODULES_OUT}`);
 }

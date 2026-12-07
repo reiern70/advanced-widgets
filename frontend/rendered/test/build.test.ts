@@ -19,7 +19,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import core from '../../core/package.json';
 import { BANNER as CORE_BANNER, build as buildForBails } from '../../core/scripts/build-bails.mjs';
 import pkg from '../package.json';
-import { BANNER, build, packed } from '../scripts/build.mjs';
+import { BANNER, build, MODULES, modules, packed } from '../scripts/build.mjs';
 import { SHEETS } from '../scripts/styles.mjs';
 
 /** What manifest.json says. */
@@ -81,6 +81,39 @@ describe('the build of the style sheets', () => {
 	});
 });
 
+describe('the build of the modules', () => {
+	let bundled: Map<string, string>;
+
+	beforeAll(async () => {
+		bundled = await modules();
+	}, 30_000);
+
+	test('bundles the clipboard and the adapters, the banner first', () => {
+		expect(MODULES).toEqual(['clipboard', 'adapters/bails', 'adapters/wicket']);
+		expect([...bundled.keys()]).toEqual(['clipboard.js', 'adapters/bails.js', 'adapters/wicket.js']);
+		for (const [file, text] of bundled) {
+			expect(text.startsWith(`${BANNER}\n`), file).toBe(true);
+		}
+	});
+
+	test('makes each a file that imports nothing and exports once, at its end, which a server can put into its own', () => {
+		for (const [file, text] of bundled) {
+			expect(text, file).not.toMatch(/^\s*import\b|\bimport\s*\(/m);
+			expect(text.match(/^export\b/gm), file).toHaveLength(1);
+			expect(text, file).toMatch(/\nexport \{\n(?: {2}[\w$]+(?: as [\w$]+)?,\n)* {2}[\w$]+(?: as [\w$]+)?\n\};\n$/);
+		}
+		expect(bundled.get('clipboard.js')).toMatch(/\n {2}startClipboard\n\};\n$/);
+		expect(bundled.get('adapters/bails.js')).toMatch(/\n {2}bailsAdapter\n\};\n$/);
+		expect(bundled.get('adapters/wicket.js')).toMatch(/\n {2}wicketAdapter\n\};\n$/);
+	});
+
+	test('puts what the adapters share into each', () => {
+		expect(bundled.get('adapters/bails.js')).toContain('function routeOf(');
+		expect(bundled.get('adapters/wicket.js')).toContain('function fieldsOf(');
+		expect(bundled.get('clipboard.js')).not.toContain('function routeOf(');
+	});
+});
+
 describe('the package', () => {
 	test('has the version of @antilia/core, which builds with it', () => {
 		expect(pkg.version).toBe(core.version);
@@ -99,7 +132,7 @@ describe('the package', () => {
 		for (const path of paths.filter((each) => each !== 'package.json')) {
 			expect(path).toMatch(/^(styles\/.+\.(css|svg)|contract\/.+\.(json|html)|dist\/.+\.(js|d\.ts|js\.map|css|json))$/);
 		}
-		expect(Object.keys(pkg.exports)).toEqual(['.', './adapters/bails', './adapters/wicket', './contract',
-			'./contract/*', './css/*', './styles/*']);
+		expect(Object.keys(pkg.exports)).toEqual(['.', './adapters/bails', './adapters/wicket', './clipboard', './contract',
+			'./contract/*', './css/*', './modules/*', './styles/*']);
 	}, 30_000);
 });

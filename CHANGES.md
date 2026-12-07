@@ -46,6 +46,7 @@ What 11.0.0-RC12 has, and:
   are links, to a page or to an event of the menu, which the browser and the Bails client follow as
   any other link.
 - The style sheets, themes and looks move to `@antilia/rendered` (#213, #212), unchanged for users.
+- `@antilia/rendered` has the copy buttons' module for server-written markup, `startClipboard` (#213).
 
 **Upgrading:**
 

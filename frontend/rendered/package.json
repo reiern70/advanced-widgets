@@ -20,12 +20,17 @@
 			"types": "./dist/adapters/wicket.d.ts",
 			"import": "./dist/adapters/wicket.js"
 		},
+		"./clipboard": {
+			"types": "./dist/clipboard.d.ts",
+			"import": "./dist/clipboard.js"
+		},
 		"./contract": {
 			"types": "./dist/contract.d.ts",
 			"import": "./dist/contract.js"
 		},
 		"./contract/*": "./contract/*",
 		"./css/*": "./dist/css/*",
+		"./modules/*": "./dist/modules/*",
 		"./styles/*": "./styles/*"
 	},
 	"files": [

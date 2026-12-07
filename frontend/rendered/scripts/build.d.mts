@@ -15,8 +15,20 @@
 /** Where the build goes: dist/css. */
 export const OUT: string;
 
-/** The first line of every style sheet. */
+/** The first line of every style sheet and module. */
 export const BANNER: string;
+
+/** Where the bundled modules go: dist/modules. */
+export const MODULES_OUT: string;
+
+/** The modules bundled for servers, each a path in src/ without .ts. */
+export const MODULES: string[];
+
+/** The modules, each with what it imports in it and one export at its end, by their paths in dist/modules. */
+export function modules(): Promise<Map<string, string>>;
+
+/** Writes the modules into dist/modules, which it empties first. */
+export function writeModules(files: Map<string, string>): Promise<void>;
 
 /** The built files, by their paths in dist/css. */
 export function build(): Promise<Map<string, string>>;
