@@ -48,7 +48,7 @@ export const SHEETS = [
 	{ name: 'autocomplete', styles: ['autocomplete.css', 'chips.css', 'scrollbar.css'], server: true },
 	{ name: 'chips', styles: ['autocomplete.css', 'chips.css', 'scrollbar.css'] },
 	{ name: 'clipboard', styles: ['clipboard.css'], own: ['clipboard.css'], server: true },
-	{ name: 'data-table', styles: ['data-table.css'] },
+	{ name: 'data-table', styles: ['data-table.css'], server: true },
 	{ name: 'date-picker', styles: ['date-picker.css'], server: true },
 	{ name: 'dialog', styles: ['modal.css'] },
 	{ name: 'dropdown', styles: ['dropdown.css', 'chips.css', 'scrollbar.css'], server: true },

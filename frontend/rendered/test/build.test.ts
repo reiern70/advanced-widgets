@@ -46,7 +46,7 @@ describe('the build of the style sheets', () => {
 			expect(files.get(`${name}.css`)!.startsWith(BANNER), name).toBe(true);
 			expect(files.has(`server/${name}.css`), name).toBe(!!server);
 		}
-		for (const name of ['autocomplete', 'clipboard', 'date-picker', 'dropdown', 'uploader']) {
+		for (const name of ['autocomplete', 'clipboard', 'data-table', 'date-picker', 'dropdown', 'uploader']) {
 			expect(files.get(`server/${name}.css`)!.startsWith(BANNER), name).toBe(true);
 			expect(files.get(`server/${name}.css`), name).toContain('@media(scripting:none)');
 		}
@@ -89,7 +89,7 @@ describe('the build of the modules', () => {
 	}, 30_000);
 
 	test('bundles the widgets\' modules and the adapters, the banner first', () => {
-		expect(MODULES).toEqual(['autocomplete', 'clipboard', 'dropdown', 'menu', 'notifications', 'tabs', 'uploader', 'adapters/bails', 'adapters/wicket']);
+		expect(MODULES).toEqual(['autocomplete', 'clipboard', 'data-table', 'dropdown', 'menu', 'notifications', 'tabs', 'uploader', 'adapters/bails', 'adapters/wicket']);
 		expect([...bundled.keys()]).toEqual(MODULES.map((module) => `${module}.js`));
 		for (const [file, text] of bundled) {
 			expect(text.startsWith(`${BANNER}\n`), file).toBe(true);
@@ -104,6 +104,7 @@ describe('the build of the modules', () => {
 		}
 		expect(bundled.get('autocomplete.js')).toMatch(/\n {2}startAutocompletes\n\};\n$/);
 		expect(bundled.get('clipboard.js')).toMatch(/\n {2}startClipboard\n\};\n$/);
+		expect(bundled.get('data-table.js')).toMatch(/\n {2}startDataTable\n\};\n$/);
 		expect(bundled.get('dropdown.js')).toMatch(/\n {2}startDropdowns\n\};\n$/);
 		expect(bundled.get('menu.js')).toMatch(/\n {2}startMenu\n\};\n$/);
 		expect(bundled.get('notifications.js')).toMatch(/\n {2}startNotifications\n\};\n$/);
@@ -141,6 +142,6 @@ describe('the package', () => {
 			expect(path).toMatch(/^(styles\/.+\.(css|svg)|contract\/.+\.(json|html)|dist\/.+\.(js|d\.ts|js\.map|css|json))$/);
 		}
 		expect(Object.keys(pkg.exports)).toEqual(['.', './adapters/bails', './adapters/wicket', './autocomplete', './clipboard', './contract',
-			'./contract/*', './css/*', './dropdown', './menu', './modules/*', './notifications', './styles/*', './tabs', './uploader']);
+			'./contract/*', './css/*', './data-table', './dropdown', './menu', './modules/*', './notifications', './styles/*', './tabs', './uploader']);
 	}, 30_000);
 });

@@ -16,6 +16,7 @@ export { type Adapter, type Call, CALL_NAME, type CallPhase, type Field, type Fi
 	noServer, routeOf, sameOrigin, type Unsubscribe } from './adapter.js';
 export { startAutocompletes } from './autocomplete.js';
 export { startClipboard } from './clipboard.js';
+export { startDataTable } from './data-table.js';
 export { startDropdowns } from './dropdown.js';
 export { startMenu } from './menu.js';
 export { startNotifications } from './notifications.js';

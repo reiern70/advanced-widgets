@@ -34,6 +34,10 @@
 		},
 		"./contract/*": "./contract/*",
 		"./css/*": "./dist/css/*",
+		"./data-table": {
+			"types": "./dist/data-table.d.ts",
+			"import": "./dist/data-table.js"
+		},
 		"./dropdown": {
 			"types": "./dist/dropdown.d.ts",
 			"import": "./dist/dropdown.js"
