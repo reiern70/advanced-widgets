@@ -55,6 +55,7 @@ What 11.0.0-RC12 has, and:
 - `@antilia/rendered` has the menus' module for server-written markup, `startMenu`, and their contract (#213).
 - `@antilia/rendered` has the upload fields' module for server-written markup, `startUploader`, and adapters give its requests' headers (#213, #220).
 - `@antilia/rendered` has the data tables' module for server-written markup, `startDataTable`, and their server sheet (#213).
+- `@antilia/rendered` has the wizard's contract, for the wizards a server writes (#213).
 
 **Upgrading:**
 
