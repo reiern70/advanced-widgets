@@ -38,6 +38,10 @@
 			"types": "./dist/data-table.d.ts",
 			"import": "./dist/data-table.js"
 		},
+		"./dialog": {
+			"types": "./dist/dialog.d.ts",
+			"import": "./dist/dialog.js"
+		},
 		"./dropdown": {
 			"types": "./dist/dropdown.d.ts",
 			"import": "./dist/dropdown.js"
