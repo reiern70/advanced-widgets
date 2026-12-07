@@ -90,8 +90,8 @@ interface Memory {
 	folded: boolean | null;
 	/** Whether it is being dragged. */
 	dragging: boolean;
-	/** The id it gave its title, when the server named the dialog by nothing. */
-	titleId: string;
+	/** The name it gave the dialog, its title's text, when the server named it by nothing; empty when it gave none. */
+	name: string;
 	/** Whether it was closed in the browser, and the server's answer is not in yet. */
 	closing: boolean;
 	/** The element of it that had the focus when it was closed, which gets it back when the server refuses that. */
@@ -108,8 +108,6 @@ interface Page {
 	view: Window & typeof globalThis;
 	/** What this module keeps of the open dialogs, by the id of their elements, or by the elements without one. */
 	memories: Map<string | HTMLElement, Memory>;
-	/** How many titles were given an id. */
-	titles: number;
 	/** The element a press of the pointer began on, for a click on the backdrop. */
 	pressed: EventTarget | null;
 	/** The drag on its way: its dialog's element, the pointer and where it is. */
@@ -308,15 +306,16 @@ function restore(page: Page, host: HTMLElement): void {
 			}
 		}
 	}
-	if (!dialog.hasAttribute('aria-labelledby') && !dialog.hasAttribute('aria-label')) {
+	// A dialog the server named by nothing is named by its title: by the title's id, else by its text. The module gives
+	// the title no id, which the server's next update would not have, and a morph would then replace the title (#236).
+	const name = dialog.getAttribute('aria-label');
+	if (!dialog.hasAttribute('aria-labelledby') && (name === null || (memory.name !== '' && name === memory.name))) {
 		const title = Array.from(dialog.querySelectorAll<HTMLElement>(`.${TITLE}`)).find(
 			(element) => element.closest(`.${DIALOG}`) === dialog
 		);
-		if (title) {
-			if (!title.id) {
-				memory.titleId ||= `antilia-dialog-title-${++page.titles}`;
-				title.id = memory.titleId;
-			}
+		memory.name = title && !title.id ? (title.textContent ?? '').replace(/\s+/g, ' ').trim() : '';
+		set(dialog, 'aria-label', memory.name || null);
+		if (title?.id) {
 			dialog.setAttribute('aria-labelledby', title.id);
 		}
 	}
@@ -361,7 +360,7 @@ function sync(page: Page, host: HTMLElement): void {
 		top: '',
 		folded: null,
 		dragging: false,
-		titleId: memory?.titleId ?? '',
+		name: memory?.name ?? '',
 		closing: false,
 		back: null,
 		pending: memory?.pending ?? 0,
@@ -487,6 +486,7 @@ function start(page: Page, host: HTMLElement): void {
 		observer.observe(host, {
 			subtree: true,
 			childList: true,
+			characterData: true,
 			attributes: true,
 			attributeFilter: [
 				'hidden',
@@ -703,7 +703,7 @@ export function startDialogs(adapter: Adapter, document: Document = window.docum
 		return running;
 	}
 	const view = (document.defaultView ?? window) as Window & typeof globalThis;
-	const page: Page = { adapter, document, view, memories: new Map(), titles: 0, pressed: null, drag: null };
+	const page: Page = { adapter, document, view, memories: new Map(), pressed: null, drag: null };
 	const listening = new AbortController();
 	const options = { signal: listening.signal };
 	view.addEventListener('keydown', (event) => onKey(page, event), options);

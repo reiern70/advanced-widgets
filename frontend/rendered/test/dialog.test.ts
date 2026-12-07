@@ -223,7 +223,7 @@ describe('the dialogs\' module', () => {
 		const stopOther = startDialogs(server.adapter, other);
 		await settle();
 		expect(other.querySelector('.modal-dialog')!.classList.contains('modal-dialog-trap')).toBe(true);
-		expect(other.querySelector('.modal-dialog-title')!.id).toBe('antilia-dialog-title-1');
+		expect(other.querySelector('.modal-dialog-close')!.getAttribute('title')).toBe('Close');
 		stopOther();
 	});
 });
@@ -650,7 +650,7 @@ describe('updates', () => {
 		await morph(host(), fixture('open.html'));
 		expect(checkFixture(CONTRACT, 'folded', markup())).toEqual([]);
 		expect([parts().dialog.style.left, parts().dialog.style.top]).toEqual(['300px', '220px']);
-		expect(parts().title.id).toBe('antilia-dialog-title-1');
+		expect(parts().dialog.getAttribute('aria-labelledby')).toBe('edit-title');
 	});
 
 	it('of a new opening start the dialog anew', async () => {
@@ -659,7 +659,7 @@ describe('updates', () => {
 		await morph(host(), fixture('open.html').replace('data-antilia-dialog="1"', 'data-antilia-dialog="2"'));
 		expect(parts().dialog.classList.contains('modal-dialog-folded')).toBe(false);
 		expect(parts().header.hasAttribute('aria-expanded')).toBe(false);
-		expect(parts().title.id).toBe('antilia-dialog-title-1');
+		expect(parts().dialog.getAttribute('aria-labelledby')).toBe('edit-title');
 	});
 
 	it('set the width the dialog says, a length of a unit it takes, and nothing else', async () => {
@@ -675,14 +675,35 @@ describe('updates', () => {
 		expect(['1', 'px', '1e3px', 'calc(1px)', '1.23456px'].some((width) => LENGTH.test(width))).toBe(false);
 	});
 
-	it('name the dialog by its title\'s own id, and leave a dialog named otherwise', async () => {
-		await page(fixture('open.html').replace('<h2 class="modal-dialog-title">', '<h2 class="modal-dialog-title" id="own">'));
-		expect(parts().dialog.getAttribute('aria-labelledby')).toBe('own');
-		await page(fixture('open.html').replace('role="dialog"', 'role="dialog" aria-label="Edit"'));
+	it('name a dialog the server did not name by its title\'s id, else by its text, giving the title no id', async () => {
+		const unnamed = fixture('open.html').replace(' aria-labelledby="edit-title"', '');
+		await page(unnamed);
+		expect(parts().dialog.getAttribute('aria-labelledby')).toBe('edit-title');
+		expect(parts().dialog.hasAttribute('aria-label')).toBe(false);
+		const untitled = unnamed.replace(' id="edit-title"', '');
+		await page(untitled);
+		expect(parts().dialog.getAttribute('aria-label')).toBe('New contact');
 		expect(parts().dialog.hasAttribute('aria-labelledby')).toBe(false);
 		expect(parts().title.hasAttribute('id')).toBe(false);
-		await page(fixture('open.html').replace(/<h2[^>]*>[^<]*<\/h2>/, ''));
+		// Its title changed in place or by an update renames it; a name the server writes then takes its place.
+		parts().title.firstChild!.nodeValue = ' Edit  the contact ';
+		await settle();
+		expect(parts().dialog.getAttribute('aria-label')).toBe('Edit the contact');
+		await morph(host(), untitled.replace('New contact', 'Another'));
+		expect(parts().dialog.getAttribute('aria-label')).toBe('Another');
+		await morph(host(), fixture('open.html'));
+		expect(parts().dialog.getAttribute('aria-labelledby')).toBe('edit-title');
+		expect(parts().dialog.hasAttribute('aria-label')).toBe(false);
+	});
+
+	it('leave a dialog the server named otherwise, and one without a title, unnamed', async () => {
+		await page(fixture('open.html').replace(' aria-labelledby="edit-title"', ' aria-label="Edit"').replace(' id="edit-title"', ''));
+		expect(parts().dialog.getAttribute('aria-label')).toBe('Edit');
 		expect(parts().dialog.hasAttribute('aria-labelledby')).toBe(false);
+		expect(parts().title.hasAttribute('id')).toBe(false);
+		await page(fixture('open.html').replace(' aria-labelledby="edit-title"', '').replace(/<h2[^>]*>[^<]*<\/h2>/, ''));
+		expect(parts().dialog.hasAttribute('aria-labelledby')).toBe(false);
+		expect(parts().dialog.hasAttribute('aria-label')).toBe(false);
 	});
 
 	it('title the cross by what the dialog says, not one titled already, nor without a label', async () => {
