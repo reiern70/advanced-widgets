@@ -51,6 +51,7 @@ What 11.0.0-RC12 has, and:
 - `@antilia/rendered` has the notifications' module for server-written markup, `startNotifications` (#213).
 - `@antilia/rendered` has the drop-downs' module for server-written markup, `startDropdowns`, and their contract (#213).
 - `@antilia/rendered` has the auto-completes' module for server-written markup, `startAutocompletes`, and their contract (#213).
+- `@antilia/rendered` has the tabs' module for server-written markup, `startTabs` (#213).
 
 **Upgrading:**
 

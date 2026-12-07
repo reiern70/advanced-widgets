@@ -18,3 +18,4 @@ export { startAutocompletes } from './autocomplete.js';
 export { startClipboard } from './clipboard.js';
 export { startDropdowns } from './dropdown.js';
 export { startNotifications } from './notifications.js';
+export { startTabs } from './tabs.js';
