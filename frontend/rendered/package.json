@@ -38,6 +38,10 @@
 			"types": "./dist/data-table.d.ts",
 			"import": "./dist/data-table.js"
 		},
+		"./date-picker": {
+			"types": "./dist/date-picker.d.ts",
+			"import": "./dist/date-picker.js"
+		},
 		"./dialog": {
 			"types": "./dist/dialog.d.ts",
 			"import": "./dist/dialog.js"

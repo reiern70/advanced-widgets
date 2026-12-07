@@ -36,7 +36,7 @@ export const OUT = join(ROOT, 'dist', 'css');
 export const MODULES_OUT = join(ROOT, 'dist', 'modules');
 
 /** The modules bundled for servers, each a path in src/ without .ts, and in dist/modules with .js. */
-export const MODULES = ['autocomplete', 'clipboard', 'data-table', 'dialog', 'dropdown', 'menu', 'notifications', 'tabs', 'uploader', 'adapters/bails', 'adapters/wicket'];
+export const MODULES = ['autocomplete', 'clipboard', 'data-table', 'date-picker', 'dialog', 'dropdown', 'menu', 'notifications', 'tabs', 'uploader', 'adapters/bails', 'adapters/wicket'];
 
 /** Where npm packs the package. */
 const TARGET = join(ROOT, 'target');

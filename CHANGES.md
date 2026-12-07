@@ -58,6 +58,7 @@ What 11.0.0-RC12 has, and:
 - `@antilia/rendered` has the wizard's contract, for the wizards a server writes (#213).
 - `@antilia/rendered` has the dialogs' module for server-written markup, `startDialogs`, and their contract (#213).
 - The dialog's contract asks the server for its title's id and `aria-labelledby`; the module gives the title no id, and names a dialog the server did not name by its title's text (#236).
+- `@antilia/rendered` has the date pickers' module for server-written markup, `startDatePickers`, and their contract (#213).
 
 **Upgrading:**
 
