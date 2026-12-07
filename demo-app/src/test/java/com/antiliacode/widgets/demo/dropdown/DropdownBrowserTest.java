@@ -144,7 +144,7 @@ class DropdownBrowserTest extends JettyTestCase
 		open(browser);
 
 		assertFalse(toggle("disabled").isEnabled());
-		assertTrue(wrapper("disabled").getDomAttribute("class").contains("antilia-dropdown-disabled"));
+		assertEquals("true", select("disabled").getDomProperty("disabled"));
 	}
 
 	private void open(SeleniumBrowser browser)

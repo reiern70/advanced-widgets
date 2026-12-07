@@ -61,12 +61,14 @@ What 11.0.0-RC12 has, and:
 - `@antilia/rendered` has the date pickers' module for server-written markup, `startDatePickers`, and their contract (#213).
 - `ClipboardCopyBehavior` writes the clipboard contract's markup and copies with `@antilia/rendered`'s module; `copy(target, text)` copies from an answer, `within()` and `Wicket.Clipboard.copy` are deprecated, the core's `Clipboard` is gone (#213, #223–#225).
 - The Wicket components' contract tests check their markup against `@antilia/rendered`'s fixtures with one shared helper, `ContractFixtures` (#213).
+- `DropdownBehavior` writes the drop-down contract's markup and starts `@antilia/rendered`'s module, with no inline script; `Wicket.Dropdown.attach` and `of(select).update()` stay, deprecated (#213).
 
 **Upgrading:**
 
 - A theme of the application's own sets `--antilia-theme-primary-text` (#198), as the theme editor
   writes it, so the text of the chips is readable on them; without it they keep
   `--antilia-theme-primary-dark`, as before.
+- An Ajax update of a drop-down replaces its wrapper, `<id>-dropdown` (#213): a test asserting the drop-down itself with `WicketTester.assertComponentOnAjaxResponse(component)`, which looks for `getMarkupId()`, looks for `<component id="<id>-dropdown"` instead.
 
 ## 11.0.0-RC12 (2026-12-04)
 

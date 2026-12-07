@@ -44,56 +44,6 @@ function page(html: string, id: string): HTMLElement {
 	return document.getElementById(id)!;
 }
 
-describe('the drop-down', () => {
-	test('starts on the page over the select inside its wrapper, which tells its change', async () => {
-		const wrapper = page(
-			'<form><div class="antilia-dropdown" id="country" data-antilia="dropdown" data-antilia-options=\'{"placeholder":"Elija…"}\'>' +
-				'<select id="country-control" name="country"><option value="" selected></option>' +
-				'<optgroup label="America"><option value="PA">Panamá</option></optgroup></select></div></form>',
-			'country'
-		);
-		const changes: string[] = [];
-		wrapper.addEventListener('change', (event) => changes.push((event.target as HTMLSelectElement).value));
-
-		await import('../../src/bails/widgets/dropdown.js');
-
-		const select = document.getElementById('country-control') as HTMLSelectElement;
-		expect(select.classList.contains('antilia-dropdown-native')).toBe(true);
-		expect(select.parentElement).toBe(wrapper);
-		const toggle = wrapper.querySelector('button')!;
-		expect(toggle.textContent).toContain('Elija…');
-
-		toggle.click();
-		const option = Array.from(wrapper.querySelectorAll('li[role="option"]')).find((item) =>
-			item.textContent?.includes('Panamá')
-		) as HTMLElement;
-		option.click();
-		expect(select.value).toBe('PA');
-		expect(changes).toEqual(['PA']);
-	});
-
-	test('is taken away by destroy, which leaves the select and the wrapper', async () => {
-		const { startDropdown } = await import('../../src/bails/widgets/dropdown.js');
-		const wrapper = page(
-			'<div class="antilia-dropdown" id="extras"><select multiple name="extras"><option>Car</option></select></div>',
-			'extras'
-		);
-
-		const started = startDropdown(wrapper, null) as Started;
-		expect(wrapper.querySelector('button')).not.toBeNull();
-		started.destroy();
-
-		expect(wrapper.querySelector('button')).toBeNull();
-		expect(wrapper.querySelector('select')!.classList.contains('antilia-dropdown-native')).toBe(false);
-	});
-
-	test('starts on nothing in a wrapper without a select', async () => {
-		const { startDropdown } = await import('../../src/bails/widgets/dropdown.js');
-
-		expect(startDropdown(page('<div id="empty"></div>', 'empty'), null)).toBeUndefined();
-	});
-});
-
 describe('the date picker', () => {
 	test('starts over the input inside its wrapper, in the locale and with the texts the server gave', async () => {
 		const wrapper = page(

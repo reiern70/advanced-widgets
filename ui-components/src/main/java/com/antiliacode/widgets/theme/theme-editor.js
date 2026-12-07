@@ -141,10 +141,11 @@
 			all.forEach(function (field) {
 				const value = style.getPropertyValue(field.getAttribute('data-theme-property')).trim();
 				field.value = field.type === 'color' ? hex(value) : value;
-				// a select drawn as a drop-down shows the value set here
-				const dropdown = Wicket.Dropdown && Wicket.Dropdown.of(field);
-				if (dropdown) {
-					dropdown.update();
+				// a drop-down follows the selected attributes of its select's options
+				if (field.tagName === 'SELECT') {
+					Array.prototype.forEach.call(field.options, function (option) {
+						option.toggleAttribute('selected', option.selected);
+					});
 				}
 			});
 			update(cfg);

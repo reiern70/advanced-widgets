@@ -77,7 +77,7 @@ class InlineScriptsTest extends WicketTestCase
 		for (String component : List.of("Wicket.Notifications.show(", "Wicket.CodeEditor.attach(",
 			"Wicket.MarkdownPreview.attach(", "Wicket.RichTextEditor.attach(", "Wicket.Menu.attach(",
 			"Wicket.Tabs.attach(", "Wicket.Breadcrumb.attach(", "Wicket.Desktop.attach(",
-			"Wicket.Dropdown.attach(", "Wicket.DatePicker.attach("))
+			"Wicket.DatePicker.attach("))
 		{
 			String script = scripts.stream().filter(each -> each.contains(component)).findFirst()
 				.orElseThrow(() -> new AssertionError("no script calls " + component));

@@ -105,6 +105,7 @@ const STYLES = [
 	['styles/date-picker.css', 'com/antiliacode/widgets/datepicker/antilia-date-picker.css'],
 	['styles/desktop.css', 'com/antiliacode/widgets/desktop/antilia-desktop.css'],
 	['styles/dropdown.css', 'com/antiliacode/widgets/dropdown/antilia-dropdown.css'],
+	['styles/server/dropdown.css', 'com/antiliacode/widgets/dropdown/antilia-dropdown-server.css'],
 	['styles/floating-panel.css', 'com/antiliacode/widgets/floating/antilia-floating-panel.css'],
 	['styles/infinite-list.css', 'com/antiliacode/widgets/jsonlist/json-infinite-list.css'],
 	['styles/menu.css', 'com/antiliacode/widgets/menu/antilia-menu.css'],
