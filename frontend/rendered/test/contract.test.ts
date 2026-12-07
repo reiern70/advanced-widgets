@@ -118,6 +118,20 @@ describe('a fixture that breaks the clipboard\'s contract', () => {
 			.toEqual(['mark has no aria-hidden']);
 	});
 
+	it('has a URL a server chooses that is not of the page\'s origin', () => {
+		const urls: Contract = { ...clipboard, parts: clipboard.parts.map((part) => part.name === 'root'
+			? { ...part, attributes: { ...part.attributes, 'data-to': { required: false, server: 'url' } } }
+			: part) };
+		for (const url of ['/copy?to=1', 'copy', '../copy']) {
+			expect(checkFixture(urls, 'idle', idle.replace('<button', `<button data-to="${url}"`)), url).toEqual([]);
+		}
+		for (const url of ['https://elsewhere.example/copy', '//elsewhere.example/copy', ' \\\\elsewhere', 'data:x',
+			'jav\tascript:x', '\x01//elsewhere.example', '/\n/elsewhere.example', 'http://[']) {
+			expect(checkFixture(urls, 'idle', idle.replace('<button', `<button data-to="${url}"`)), url)
+				.toEqual([`root has data-to="${url}", not a URL of the page's origin`]);
+		}
+	});
+
 	it('has a data-antilia attribute the contract does not name', () => {
 		expect(checkFixture(clipboard, 'idle', idle.replace('<button', '<button data-antilia-options="{}"')))
 			.toEqual(['root has data-antilia-options, which the contract does not name']);
