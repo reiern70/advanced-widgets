@@ -15,8 +15,11 @@ package com.antiliacode.widgets.notification;
 
 import java.io.Serializable;
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.apache.wicket.util.lang.Args;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.github.openjson.JSONObject;
 
@@ -41,6 +44,11 @@ import com.github.openjson.JSONObject;
 public class Notification implements Serializable
 {
 	private static final long serialVersionUID = 1L;
+
+	private static final Logger LOG = LoggerFactory.getLogger(Notification.class);
+
+	/** Whether a position was given, which is told once. */
+	private static final AtomicBoolean POSITION_IGNORED = new AtomicBoolean();
 
 	private final String type;
 
@@ -227,9 +235,17 @@ public class Notification implements Serializable
 	 *            where the notification goes; {@code null} for the position of the
 	 *            {@link Notifications}
 	 * @return {@code this}
+	 * @deprecated the notifications go where their {@link Notifications} says; the position is
+	 *             ignored
 	 */
+	@Deprecated(since = "11.0.0")
 	public Notification setPosition(NotificationPosition position)
 	{
+		if (position != null && POSITION_IGNORED.compareAndSet(false, true))
+		{
+			LOG.warn("Notification.setPosition is deprecated and ignored: notifications go where " +
+				"their Notifications says");
+		}
 		this.position = position;
 		return this;
 	}
@@ -284,6 +300,14 @@ public class Notification implements Serializable
 	{
 		this.cssClass = cssClass;
 		return this;
+	}
+
+	/**
+	 * @return whether the notification has no icon, not even its type's
+	 */
+	boolean isWithoutIcon()
+	{
+		return noIcon;
 	}
 
 	/**

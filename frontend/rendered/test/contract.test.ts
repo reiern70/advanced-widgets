@@ -57,8 +57,9 @@ describe('the contracts', () => {
 			for (const part of contract.parts.filter((each) => each.in)) {
 				expect(parts, `${contract.widget}: ${part.name} in`).toContain(part.in);
 			}
-			const named = Object.values(contract.states).flatMap((state) => [...state.parts, ...(state.absent ?? []),
-				...Object.keys(state.classes ?? {}), ...Object.keys(state.lacks ?? {}), ...Object.keys(state.texts ?? {})]);
+			const named = Object.values(contract.states).flatMap((state) => [...state.parts, ...(state.optional ?? []),
+				...(state.absent ?? []), ...Object.keys(state.classes ?? {}), ...Object.keys(state.lacks ?? {}),
+				...Object.keys(state.texts ?? {})]);
 			for (const name of [...named, ...contract.events.map(({ part }) => part)]) {
 				expect(parts, `${contract.widget}: ${name}`).toContain(name);
 			}
@@ -166,6 +167,47 @@ describe('a fixture that breaks the clipboard\'s contract', () => {
 		expect(checkFixture(clipboard, 'idle', idle.replace('<template>', '<template><a href=" javascript:go()">x</a>')))
 			.toEqual(['a javascript: URL in href of <a>']);
 		expect(checkInline(document.createElement('div'))).toEqual([]);
+	});
+});
+
+describe('a fixture of the notifications\' contract', () => {
+	const notifications = CONTRACTS['../contract/notifications.json'];
+	const written = FIXTURES['../contract/notifications/written.html'];
+
+	it('may give a notification a type of the application\'s own, by a name', () => {
+		const typed = written.replace('data-type="info" data-timeout', 'data-type="note-2" data-timeout');
+		expect(typed).not.toBe(written);
+		expect(checkFixture(notifications, 'written', typed)).toEqual([]);
+		expect(checkFixture(notifications, 'written', typed.replace('note-2', 'Note 2')))
+			.toEqual(['written has data-type="Note 2", not one of /^[a-z][a-z0-9-]*$/']);
+	});
+
+	it('may leave out the button closing a notification, which keeps its contract where there is one', () => {
+		const button = '<button type="submit" class="antilia-notification-close" title="Close" aria-label="Close">×</button>';
+		expect(written).toContain(button);
+		expect(checkFixture(notifications, 'written', written.replace(button, ''))).toEqual([]);
+		expect(checkFixture(notifications, 'written', written.replace(button, button.replace('submit', 'reset'))))
+			.toEqual(['written-close has type="reset", not one of submit, button']);
+	});
+});
+
+describe('a server\'s event on a part', () => {
+	const tabs = CONTRACTS['../contract/tabs.json'];
+	const settings = FIXTURES['../contract/tabs/settings.html'];
+	const root = 'data-antilia-tabs=""';
+
+	it('is the URL in data-antilia-on-<event> of the part the contract fires it on', () => {
+		expect(settings).toContain(root);
+		expect(checkFixture(tabs, 'chosen', settings.replace(root, `${root} data-antilia-on-select="/settings?select"`)))
+			.toEqual([]);
+	});
+
+	it('is no other event, nor on another part', () => {
+		expect(checkFixture(tabs, 'chosen', settings.replace(root, `${root} data-antilia-on-close="/settings?close"`)))
+			.toEqual(['root has data-antilia-on-close, which the contract does not name']);
+		expect(checkFixture(tabs, 'chosen', settings.replace('role="tablist"',
+			'role="tablist" data-antilia-on-select="/settings?select"')))
+			.toEqual(['list has data-antilia-on-select, which the contract does not name']);
 	});
 });
 

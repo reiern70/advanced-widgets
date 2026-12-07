@@ -40,6 +40,7 @@ import org.junit.jupiter.api.Test;
 
 import com.antiliacode.widgets.button.AjaxDownloadButton;
 import com.antiliacode.widgets.demo.DemoCases;
+import com.antiliacode.widgets.demo.Shown;
 import com.antiliacode.widgets.demo.WicketApplication;
 
 /**
@@ -183,16 +184,14 @@ class DownloadsPageTest
 
 		ended(button(1), "success");
 		String response = tester.getLastResponseAsString();
-		assertTrue(response.contains("Wicket.Notifications.show("), response);
-		assertTrue(response.contains("\"type\":\"success\",\"title\":\"Downloaded\",\"body\":" +
-			"\"countries.csv: Through a hidden iframe.\""), response);
+		assertEquals(List.of("success Downloaded countries.csv: Through a hidden iframe."),
+			Shown.textsIn(response), response);
 		assertTrue(response.contains("Wicket.Button.busy(\"" + button(1).getMarkupId() +
 			"\",false);"), response);
 
 		ended(button(1), "failed");
-		assertTrue(tester.getLastResponseAsString().contains("\"type\":\"error\",\"title\":" +
-			"\"Download failed\",\"body\":\"The server could not send countries.csv: Through a " +
-			"hidden iframe.\""));
+		assertEquals(List.of("error Download failed The server could not send countries.csv: " +
+			"Through a hidden iframe."), Shown.textsIn(tester.getLastResponseAsString()));
 	}
 
 	@Test
@@ -307,7 +306,7 @@ class DownloadsPageTest
 		tester.executeAjaxEvent(form + ":download", "click");
 		String response = tester.getLastResponseAsString();
 		assertFalse(response.contains("Wicket.AjaxDownload.initiate("), response);
-		assertTrue(response.contains("\"type\":\"error\""), response);
+		assertEquals("error", Shown.in(response).get(0).type(), response);
 
 		formTester = tester.newFormTester(form);
 		formTester.setValue("title", "Países del Sur!");
@@ -327,8 +326,9 @@ class DownloadsPageTest
 		assertEquals(4, csv.split("\r\n").length, csv);
 
 		ended(button, "success");
-		assertTrue(tester.getLastResponseAsString().contains("\"body\":\"paises-del-sur.csv: " +
-			"Into the browser.\""), tester.getLastResponseAsString());
+		assertEquals("paises-del-sur.csv: Into the browser.",
+			Shown.in(tester.getLastResponseAsString()).get(0).body(),
+			tester.getLastResponseAsString());
 	}
 
 	@Test

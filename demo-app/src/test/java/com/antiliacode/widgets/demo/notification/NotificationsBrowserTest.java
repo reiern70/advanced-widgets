@@ -44,6 +44,9 @@ class NotificationsBrowserTest extends FrameworkAppsTestCase
 {
 	private static final String SHOWN = ".antilia-notification:not(.antilia-notification-leaving)";
 
+	/** The bar counting a notification's time down, which one that stays leaves hidden or out. */
+	private static final String COUNTDOWN = ".antilia-notification-countdown:not([hidden])";
+
 	private void open(SeleniumBrowser browser, String framework)
 	{
 		open(browser, framework, "notifications");
@@ -102,7 +105,7 @@ class NotificationsBrowserTest extends FrameworkAppsTestCase
 		assertEquals("alert", notification.getDomAttribute("role"));
 		assertEquals("Oops", text(notification, ".antilia-notification-title"));
 		assertEquals("Something broke.", text(notification, ".antilia-notification-body"));
-		assertTrue(notification.findElements(By.cssSelector(".antilia-notification-countdown"))
+		assertTrue(notification.findElements(By.cssSelector(COUNTDOWN))
 			.isEmpty(), "stays until closed");
 		assertEquals(1, notification.findElements(By.cssSelector(".antilia-notification-icon"))
 			.size());
@@ -132,7 +135,7 @@ class NotificationsBrowserTest extends FrameworkAppsTestCase
 			".antilia-notifications-stack-top-right .antilia-notification-success");
 		assertEquals("status", notification.getDomAttribute("role"));
 		assertEquals(1, notification.findElements(
-			By.cssSelector(".antilia-notification-countdown")).size());
+			By.cssSelector(COUNTDOWN)).size());
 
 		new Actions(driver).moveToElement(notification).perform();
 		wait.until(d -> notification.getDomAttribute("class").contains(
@@ -198,14 +201,14 @@ class NotificationsBrowserTest extends FrameworkAppsTestCase
 
 		show("info", "Info", "Goes.", "top-left", "-1");
 		WebElement info = waitForOne(".antilia-notifications-stack-top-left .antilia-notification-info");
-		assertEquals(1, info.findElements(By.cssSelector(".antilia-notification-countdown")).size(),
+		assertEquals(1, info.findElements(By.cssSelector(COUNTDOWN)).size(),
 			"the timeout of the notifications");
 
 		app().findElement(By.cssSelector(".notifications-demo__check input")).click();
 		show("error", "Broken", "The server <strong>stopped</strong>.", "top-left", "-1");
 		WebElement error = waitForOne(
 			".antilia-notifications-stack-top-left .antilia-notification-error");
-		assertTrue(error.findElements(By.cssSelector(".antilia-notification-countdown")).isEmpty(),
+		assertTrue(error.findElements(By.cssSelector(COUNTDOWN)).isEmpty(),
 			"an error stays until closed");
 		assertEquals("stopped", text(error, ".antilia-notification-body strong"));
 		assertEquals("The server stopped.", text(error, ".antilia-notification-body"));

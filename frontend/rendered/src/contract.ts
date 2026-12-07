@@ -48,6 +48,8 @@ export interface Attribute {
 	required: boolean;
 	/** The values it may take; any when left out. */
 	values?: string[];
+	/** The pattern of the values it may take, besides `values`; any when left out. */
+	pattern?: string;
 	/** Whether a server chooses its value, which is then not compared: any value, or a URL of the page's origin. */
 	server?: 'value' | 'url';
 }
@@ -60,6 +62,8 @@ export interface State {
 	required?: boolean;
 	/** The parts it has. */
 	parts: string[];
+	/** The parts it may have, checked where it has them. */
+	optional?: string[];
 	/** The parts it has not. */
 	absent?: string[];
 	/** The classes parts have in this state, by the parts' names. */
@@ -163,8 +167,21 @@ function ofPageOrigin(value: string): boolean {
 	}
 }
 
+/** @returns whether an attribute's value is one it may take */
+function allowed(rule: Attribute, value: string): boolean {
+	if (!rule.values && !rule.pattern) {
+		return true;
+	}
+	return (rule.values ?? []).includes(value) || (rule.pattern !== undefined && new RegExp(rule.pattern).test(value));
+}
+
+/** @returns the attributes of a server's events on a part: `data-antilia-on-<event>`, whose value is the event's URL */
+function eventAttributes(contract: Contract, part: Part): string[] {
+	return contract.events.filter((event) => event.part === part.name).map(({ name }) => `data-antilia-on-${name}`);
+}
+
 /** @returns the problems of a part found in a fixture */
-function checkPart(part: Part, element: Element): string[] {
+function checkPart(contract: Contract, part: Part, element: Element): string[] {
 	const problems: string[] = [];
 	for (const name of part.classes ?? []) {
 		if (!element.classList.contains(name)) {
@@ -177,14 +194,16 @@ function checkPart(part: Part, element: Element): string[] {
 			if (rule.required) {
 				problems.push(`${part.name} has no ${name}`);
 			}
-		} else if (rule.values && !rule.values.includes(value)) {
-			problems.push(`${part.name} has ${name}="${value}", not one of ${rule.values.join(', ')}`);
+		} else if (!allowed(rule, value)) {
+			const may = [...(rule.values ?? []), ...(rule.pattern === undefined ? [] : [`/${rule.pattern}/`])];
+			problems.push(`${part.name} has ${name}="${value}", not one of ${may.join(', ')}`);
 		} else if (rule.server === 'url' && !ofPageOrigin(value)) {
 			problems.push(`${part.name} has ${name}="${value}", not a URL of the page's origin`);
 		}
 	}
+	const events = eventAttributes(contract, part);
 	for (const { name } of Array.from(element.attributes)) {
-		if (name.startsWith('data-antilia-') && !(name in (part.attributes ?? {}))) {
+		if (name.startsWith('data-antilia-') && !(name in (part.attributes ?? {})) && !events.includes(name)) {
 			problems.push(`${part.name} has ${name}, which the contract does not name`);
 		}
 	}
@@ -212,7 +231,16 @@ export function checkFixture(contract: Contract, state: string, html: string): s
 		} else if (!element) {
 			problems.push(`${state} has no ${name} (${part.selector})`);
 		} else {
-			problems.push(...checkPart(part, element));
+			problems.push(...checkPart(contract, part, element));
+		}
+	}
+	for (const name of expected.optional ?? []) {
+		const part = contract.parts.find((each) => each.name === name);
+		const element = find(contract, body, name);
+		if (!part) {
+			problems.push(`${state} names ${name}, which is no part`);
+		} else if (element) {
+			problems.push(...checkPart(contract, part, element));
 		}
 	}
 	for (const name of expected.absent ?? []) {

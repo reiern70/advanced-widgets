@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Locale;
 
 import org.apache.wicket.util.tester.FormTester;
@@ -25,7 +26,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.antiliacode.widgets.demo.Shown;
 import com.antiliacode.widgets.demo.WicketApplication;
+import com.antiliacode.widgets.notification.NotificationPosition;
+import com.antiliacode.widgets.notification.Notifications;
 import com.github.openjson.JSONObject;
 
 /**
@@ -56,10 +60,21 @@ class NotificationsPageTest
 		return page.getNotifications().getMarkupId();
 	}
 
+	private List<Shown> shown()
+	{
+		return Shown.in(tester.getLastResponseAsString());
+	}
+
+	private List<String> shownTexts()
+	{
+		return Shown.textsIn(tester.getLastResponseAsString());
+	}
+
 	@Test
 	void rendersTheNotificationsAndTheFormsWithTheirDefaults()
 	{
-		tester.assertContains("Wicket.Notifications.attach\\(\"" + id() + "\"");
+		tester.assertContains("id=\"" + id() + "\"><div class=\"antilia-notifications\" " +
+			"data-antilia-notifications=\"top-right\"");
 		tester.assertContains("data-demo=\"notifications\"");
 		tester.assertContains("antilia-notifications.*\\.css");
 		tester.assertContains("NotificationsPage.*\\.css");
@@ -71,7 +86,10 @@ class NotificationsPageTest
 			"errors until closed</option>");
 		tester.assertModelValue("themed:showForm:html", false);
 		tester.assertContains("<option value=\"0\">Until closed</option>");
-		assertFalse(tester.getLastResponseAsString().contains("Wicket.Notifications.show"));
+		assertTrue(shown().isEmpty());
+		// the notifications of the other positions render once used
+		assertFalse(tester.getLastResponseAsString().contains("data-antilia-notifications=\"" +
+			"bottom-left\""));
 	}
 
 	@Test
@@ -83,12 +101,26 @@ class NotificationsPageTest
 		form.setValue("message", "Something broke.");
 		form.select("position", 4);
 		form.select("timeout", 4);
-		form.submit("show");
+		form.submit();
 		tester.executeAjaxEvent("themed:showForm:show", "click");
 
-		tester.assertContains("Wicket.Notifications.show\\(\"" + id() + "\", \\{\"type\":\"error\"," +
-			"\"title\":\"Oops\",\"body\":\"Something broke.\",\"timeout\":0,\"position\":" +
-			"\"bottom-center\"\\}\\);");
+		// the notifications of the position render with it
+		Notifications at = page.notificationsAt(NotificationPosition.BOTTOM_CENTER);
+		String bottom = at.getMarkupId();
+		tester.assertComponentOnAjaxResponse(at);
+		tester.assertContains("data-antilia-notifications=\"bottom-center\"");
+		assertEquals(List.of("error Oops Something broke."), shownTexts());
+		assertEquals(bottom + "~1", shown().get(0).id());
+		assertEquals(0, shown().get(0).timeout());
+
+		// and are there from then on
+		form = tester.newFormTester("themed:showForm");
+		form.setValue("title", "Again");
+		form.select("position", 4);
+		form.submit();
+		tester.executeAjaxEvent("themed:showForm:show", "click");
+		assertFalse(tester.getLastResponseAsString().contains("data-antilia-notifications="));
+		assertEquals(List.of(bottom + "~2"), shown().stream().map(Shown::id).toList());
 	}
 
 	@Test
@@ -100,9 +132,10 @@ class NotificationsPageTest
 		form.submit();
 		tester.executeAjaxEvent("themed:showForm:show", "click");
 
-		tester.assertContains("\\{\"type\":\"success\",\"title\":\"Saved\",\"body\":\"The user " +
-			"\\\\u003cstrong\\\\u003eAda\\\\u003c\\\\/strong\\\\u003e was saved.\",\"html\":true," +
-			"\"position\":\"top-right\"\\}");
+		assertEquals(List.of("success Saved The user <strong>Ada</strong> was saved."),
+			shownTexts());
+		assertEquals(5000, shown().get(0).timeout());
+		assertEquals(id() + "~1", shown().get(0).id());
 	}
 
 	@Test
@@ -113,8 +146,9 @@ class NotificationsPageTest
 		form.submit();
 		tester.executeAjaxEvent("themed:showForm:show", "click");
 
-		tester.assertContains("\\{\"type\":\"note\",\"title\":\"Saved\"");
-		tester.assertContains("\"icon\":\"" + NotificationsPage.NOTE_ICON + "\"");
+		assertEquals("note", shown().get(0).type());
+		assertEquals("Saved", shown().get(0).title());
+		assertEquals(NotificationsPage.NOTE_ICON, shown().get(0).icon());
 	}
 
 	@Test
@@ -126,9 +160,21 @@ class NotificationsPageTest
 
 		NotificationsPage next = (NotificationsPage)tester.getLastRenderedPage();
 		assertTrue(next != page, "a new page");
-		tester.assertContains("Wicket.Notifications.show\\(\"" +
-			next.getNotifications().getMarkupId() + "\", \\{\"type\":\"success\"," +
-			"\"title\":\"Welcome back\",\"body\":\"The changes were saved.\"");
+		assertEquals(List.of("success Welcome back The changes were saved."), shownTexts());
+		assertEquals(next.getNotifications().getMarkupId() + "~1", shown().get(0).id());
+	}
+
+	@Test
+	void showsTheNotificationOnANewPageWhereTheFormSays()
+	{
+		FormTester form = tester.newFormTester("themed:showForm");
+		form.select("position", 3);
+		form.submit("showAfterRedirect");
+
+		NotificationsPage next = (NotificationsPage)tester.getLastRenderedPage();
+		assertEquals(next.notificationsAt(NotificationPosition.BOTTOM_LEFT).getMarkupId() + "~1",
+			shown().get(0).id());
+		tester.assertModelValue("themed:showForm:position", NotificationPosition.BOTTOM_LEFT);
 	}
 
 	@Test
@@ -136,7 +182,8 @@ class NotificationsPageTest
 	{
 		tester.clickLink("themed:showForm:closeAll");
 
-		tester.assertContains("Wicket.Notifications.closeAll\\(\"" + id() + "\"\\);");
+		tester.assertContains("Wicket.Event.publish\\(\"/antilia/call/antilia.notifications." +
+			"close-all\", \\{\\}\\);");
 	}
 
 	@Test
@@ -144,8 +191,8 @@ class NotificationsPageTest
 	{
 		tester.executeAjaxEvent("themed:saveForm:save", "click");
 
-		tester.assertContains("Wicket.Notifications.show\\(\"" + id() + "\", \\{\"type\":\"error\"," +
-			"\"title\":\"Error\",\"body\":\"'Name' is required.\"\\}\\);");
+		assertEquals(List.of("error Error &#039;Name&#039; is required."), shownTexts());
+		assertEquals(id() + "~1", shown().get(0).id());
 	}
 
 	@Test
@@ -155,8 +202,7 @@ class NotificationsPageTest
 		form.setValue("name", " Ada ");
 		tester.executeAjaxEvent("themed:saveForm:save", "click");
 
-		tester.assertContains("\\{\"type\":\"success\",\"title\":\"Success\",\"body\":" +
-			"\"Hello, Ada! Your name was saved.\"\\}");
+		assertEquals(List.of("success Success Hello, Ada! Your name was saved."), shownTexts());
 	}
 
 	@Test
@@ -181,6 +227,7 @@ class NotificationsPageTest
 		assertEquals("Die Nachricht ist HTML", texts.getString("html"));
 		assertEquals("Standard: 5 Sekunden, Fehler bis geschlossen",
 			texts.getJSONObject("timeouts").getString("-1"));
-		assertTrue(tester.getLastResponseAsString().contains("\"label\":\"Mitteilungen\""));
+		assertEquals("Mitteilungen", texts.getString("label"));
+		tester.assertContains("aria-label=\"Mitteilungen\"");
 	}
 }

@@ -15,43 +15,56 @@ package com.antiliacode.widgets.notification;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 import org.apache.wicket.Application;
 import org.apache.wicket.Component;
 import org.apache.wicket.ajax.AjaxRequestTarget;
+import org.apache.wicket.behavior.Behavior;
 import org.apache.wicket.event.IEvent;
 import org.apache.wicket.feedback.FeedbackCollector;
 import org.apache.wicket.feedback.FeedbackMessage;
 import org.apache.wicket.feedback.IFeedback;
 import org.apache.wicket.feedback.IFeedbackMessageFilter;
 import org.apache.wicket.markup.ComponentTag;
+import org.apache.wicket.markup.MarkupStream;
 import org.apache.wicket.markup.head.CssHeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.head.JavaScriptHeaderItem;
-import org.apache.wicket.markup.head.OnDomReadyHeaderItem;
 import org.apache.wicket.markup.html.WebMarkupContainer;
+import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.panel.FeedbackPanel;
+import org.apache.wicket.markup.html.panel.IMarkupSourcingStrategy;
+import org.apache.wicket.markup.html.panel.PanelMarkupSourcingStrategy;
 import org.apache.wicket.request.cycle.RequestCycle;
 import org.apache.wicket.request.resource.CssResourceReference;
 import org.apache.wicket.request.resource.JavaScriptResourceReference;
 import org.apache.wicket.request.resource.ResourceReference;
 import org.apache.wicket.resource.CoreLibrariesContributor;
 import org.apache.wicket.util.lang.Args;
+import org.apache.wicket.util.string.Strings;
 import org.apache.wicket.util.visit.IVisit;
 
 import com.antiliacode.widgets.ScriptJson;
 import com.github.openjson.JSONObject;
 
+import com.antiliacode.widgets.theme.ILook;
+import com.antiliacode.widgets.theme.LookAspect;
 import com.antiliacode.widgets.theme.LookPart;
 import com.antiliacode.widgets.theme.Looks;
 
 /**
  * Notifications, as toasts: short messages stacked in a corner of the browser window, or in the
- * middle of its top or bottom edge, the same script of the core ({@code Wicket.Notifications}
- * from {@link #JS}) showing them as the {@code Notifications} of React and Svelte do. Each one has
- * a header, with the icon of its type, a title and a button closing it, and a body; it stays until
+ * middle of its top or bottom edge. The component writes the markup of the notifications' contract
+ * of {@code @antilia/rendered} ({@code contract/notifications.json}), every notification it shows
+ * included, and {@link #JS} runs that package's module on it, as Bails does. Each one has a
+ * header, with the icon of its type, a title and a button closing it, and a body; it stays until
  * the user closes it, or goes after a timeout, which a bar along its bottom counts down and which
  * waits while the pointer is over it or the focus in it.
  *
@@ -63,7 +76,8 @@ import com.antiliacode.widgets.theme.Looks;
  * </pre>
  *
  * {@link #show(Notification)} shows a notification via Ajax in an Ajax request, otherwise when the
- * page renders next; {@link SessionNotifications#show(Notification)} shows one wherever the session
+ * page renders next: the component writes it into the stack of the notifications arriving, which
+ * the module moves into the stack shown; {@link SessionNotifications#show(Notification)} shows one wherever the session
  * renders notifications next, also after a redirect. The feedback messages of the page and of the
  * session, as a {@link FeedbackPanel} shows them, become notifications too, unless
  * {@link #setShowFeedback(boolean) told otherwise}: errors, warnings, successes and the others as
@@ -73,7 +87,7 @@ import com.antiliacode.widgets.theme.Looks;
  * {@link #setErrorTimeout(Duration) told otherwise}. Put the component in the page's theme, as one
  * of the body for example: the notifications are in the colors of the
  * {@link com.antiliacode.widgets.theme.Theme theme} it is in.
- * Its tag is a {@code div}, which the script stacks the notifications in.
+ * Its tag is a {@code div}, which holds the element of the notifications.
  * <p>
  * <strong>Escaping:</strong> the feedback messages are text while the component
  * {@link #setEscapeModelStrings(boolean) escapes its model strings}, as by default. Turned off,
@@ -89,7 +103,7 @@ public class Notifications extends WebMarkupContainer implements IFeedback
 {
 	private static final long serialVersionUID = 1L;
 
-	/** The script of the notifications, {@code Wicket.Notifications}. */
+	/** The script of the notifications: {@code @antilia/rendered}'s module, through Wicket's Ajax. */
 	public static final ResourceReference JS = new JavaScriptResourceReference(Notifications.class,
 		"antilia-notifications.js");
 
@@ -99,6 +113,19 @@ public class Notifications extends WebMarkupContainer implements IFeedback
 
 	/** The CSS class of the element of the notifications. */
 	public static final String CSS_CLASS = "antilia-notifications";
+
+	/** The topic of the call closing every notification, which the module registers. */
+	static final String CLOSE_ALL_CALL = "/antilia/call/antilia.notifications.close-all";
+
+	/** The types whose icons the notifications have, paths of SVGs of 24 by 24 (Material Icons). */
+	private static final Map<String, String> ICONS = Map.of(
+		"success", "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 " +
+			"1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z",
+		"error", "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-" +
+			"4h-2V7h2v6z",
+		"warning", "M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z",
+		"info", "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-" +
+			"8h-2V7h2v2z");
 
 	/** How long notifications stay by default. */
 	public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(5);
@@ -120,6 +147,12 @@ public class Notifications extends WebMarkupContainer implements IFeedback
 	/** The notifications shown when the component renders next. */
 	private final List<Notification> pending = new ArrayList<>();
 
+	/** The number of the last notification written, for its id. */
+	private int written;
+
+	/** The stack of the notifications arriving, which an Ajax answer writes anew. */
+	private final WebMarkupContainer incoming;
+
 	/**
 	 * @param id
 	 *            the component id
@@ -128,6 +161,82 @@ public class Notifications extends WebMarkupContainer implements IFeedback
 	{
 		super(id);
 		setOutputMarkupId(true);
+		WebMarkupContainer host = new WebMarkupContainer("host")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onComponentTag(ComponentTag tag)
+			{
+				super.onComponentTag(tag);
+				Looks.addClasses(tag, Looks.of(this), LookPart.NOTIFICATIONS);
+				tag.put("data-antilia-notifications", position.cssName());
+				tag.put("data-max", max);
+				tag.put("data-pause-on-hover", String.valueOf(pauseOnHover));
+			}
+		};
+		add(host);
+		host.add(new Stack("live").add(new Behavior()
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void onComponentTag(Component component, ComponentTag tag)
+			{
+				tag.put("aria-live", "polite");
+				tag.put("aria-relevant", "additions");
+				tag.put("data-antilia-notifications-live", "");
+			}
+		}));
+		WebMarkupContainer form = new WebMarkupContainer("form")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onComponentTag(ComponentTag tag)
+			{
+				super.onComponentTag(tag);
+				// for a page without script, whose button closing a notification posts it; a form
+				// can't be in another
+				if (findParent(Form.class) == null)
+				{
+					tag.put("method", "post");
+				}
+				else
+				{
+					tag.setName("div");
+				}
+			}
+		};
+		host.add(form);
+		incoming = new Stack("incoming")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onComponentTag(ComponentTag tag)
+			{
+				super.onComponentTag(tag);
+				tag.put("data-antilia-notifications-incoming", "");
+			}
+
+			@Override
+			public void onComponentTagBody(MarkupStream markupStream, ComponentTag openTag)
+			{
+				replaceComponentTagBody(markupStream, openTag, writeIncoming());
+			}
+		};
+		form.add(incoming.setOutputMarkupId(true));
+		for (NotificationType type : NotificationType.values())
+		{
+			host.add(new Template(type));
+		}
+	}
+
+	@Override
+	protected IMarkupSourcingStrategy newMarkupSourcingStrategy()
+	{
+		return PanelMarkupSourcingStrategy.get(false);
 	}
 
 	/**
@@ -141,14 +250,11 @@ public class Notifications extends WebMarkupContainer implements IFeedback
 	public Notifications show(Notification notification)
 	{
 		Args.notNull(notification, "notification");
+		pending.add(notification);
 		AjaxRequestTarget target = RequestCycle.get().find(AjaxRequestTarget.class).orElse(null);
 		if (target != null && isRendered())
 		{
-			target.appendJavaScript(getShowScript(notification));
-		}
-		else
-		{
-			pending.add(notification);
+			target.add(incoming);
 		}
 		return this;
 	}
@@ -162,8 +268,10 @@ public class Notifications extends WebMarkupContainer implements IFeedback
 	public Notifications closeAll()
 	{
 		pending.clear();
-		RequestCycle.get().find(AjaxRequestTarget.class).ifPresent(target -> target.appendJavaScript(
-			"Wicket.Notifications.closeAll(" + ScriptJson.quote(getMarkupId()) + ");"));
+		// before the answer writes the notifications it shows
+		RequestCycle.get().find(AjaxRequestTarget.class).ifPresent(target -> target.prependJavaScript(
+			"Wicket.Event.publish(" + ScriptJson.quote(CLOSE_ALL_CALL) + ", " +
+				ScriptJson.of(new JSONObject()) + ");"));
 		return this;
 	}
 
@@ -430,9 +538,10 @@ public class Notifications extends WebMarkupContainer implements IFeedback
 		{
 			List<Notification> notifications = new ArrayList<>(SessionNotifications.take());
 			notifications.addAll(collectFeedback());
-			for (Notification notification : notifications)
+			if (notifications.isEmpty() == false)
 			{
-				target.appendJavaScript(getShowScript(notification));
+				pending.addAll(notifications);
+				target.add(incoming);
 			}
 		}
 	}
@@ -442,7 +551,6 @@ public class Notifications extends WebMarkupContainer implements IFeedback
 	{
 		checkComponentTag(tag, "div");
 		super.onComponentTag(tag);
-		Looks.addClasses(tag, Looks.of(this), LookPart.NOTIFICATIONS);
 	}
 
 	@Override
@@ -450,40 +558,216 @@ public class Notifications extends WebMarkupContainer implements IFeedback
 	{
 		super.renderHead(response);
 		renderHeadItems(response);
-		response.render(OnDomReadyHeaderItem.forScript("Wicket.Notifications.attach(" +
-			ScriptJson.quote(getMarkupId()) + ", " + ScriptJson.of(getOptions()) + ");"));
+	}
+
+	/**
+	 * @return the notifications arriving, written: those to be shown, of the session and of the
+	 *         feedback messages, which are then shown; the newest, as many as a stack shows, the
+	 *         newest first at the top and last at the bottom
+	 */
+	private String writeIncoming()
+	{
 		List<Notification> notifications = new ArrayList<>(pending);
 		pending.clear();
 		notifications.addAll(SessionNotifications.take());
 		notifications.addAll(collectFeedback());
-		for (Notification notification : notifications)
+		ILook look = Looks.of(this);
+		List<String> markup = new ArrayList<>();
+		for (Notification notification : notifications.subList(Math.max(0,
+			notifications.size() - max), notifications.size()))
 		{
-			response.render(OnDomReadyHeaderItem.forScript(getShowScript(notification)));
+			written++;
+			markup.add(write(look, notification, getMarkupId() + "~" + written));
+		}
+		if (position.cssName().startsWith("top"))
+		{
+			Collections.reverse(markup);
+		}
+		return String.join("", markup);
+	}
+
+	/**
+	 * @param type
+	 *            a type of notification, any text
+	 * @return the type as the contract names it: lower case, its runs of other characters than
+	 *         letters, digits and hyphens a hyphen, none at its end; {@code info} when it starts
+	 *         with no letter
+	 */
+	static String typeName(String type)
+	{
+		String name = type.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9-]+", "-")
+			.replaceAll("-+$", "");
+		return name.matches("[a-z][a-z0-9-]*") ? name : "info";
+	}
+
+	/**
+	 * @param type
+	 *            the name of a type
+	 * @return the part of the looks coloring the type, {@code null} for a type with none
+	 */
+	private static LookPart colorOf(String type)
+	{
+		for (LookPart part : LookPart.values())
+		{
+			if (part.getAspect() == LookAspect.COLOR &&
+				part.name().equals("NOTIFICATION_" + type.toUpperCase(Locale.ROOT).replace('-', '_')))
+			{
+				return part;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * @param type
+	 *            the name of a type
+	 * @return how long a notification of the type stays, unless it says otherwise
+	 */
+	private Duration timeoutOf(String type)
+	{
+		return NotificationType.ERROR.cssName().equals(type) ? errorTimeout : timeout;
+	}
+
+	/**
+	 * Writes a notification as the contract has it: shown when {@code id} is given, in the stack
+	 * of those arriving; else the template of its type.
+	 *
+	 * @param look
+	 *            the look the notifications are in
+	 * @param notification
+	 *            the notification
+	 * @param id
+	 *            its id; {@code null} for a template
+	 * @return its markup
+	 */
+	private String write(ILook look, Notification notification, String id)
+	{
+		String type = typeName(notification.getType());
+		LookPart color = colorOf(type);
+		LinkedHashSet<String> classes = new LinkedHashSet<>(
+			Arrays.asList(look.getPartClasses(LookPart.NOTIFICATION, color).split("\\s+")));
+		if (color == null)
+		{
+			classes.add("antilia-notification-" + type);
+		}
+		if (Strings.isEmpty(notification.getCssClass()) == false)
+		{
+			classes.addAll(Arrays.asList(notification.getCssClass().trim().split("\\s+")));
+		}
+		boolean urgent = type.equals("error") || type.equals("warning");
+		Duration stays = notification.getTimeout() != null ? notification.getTimeout()
+			: timeoutOf(type);
+		StringBuilder markup = new StringBuilder("<div class=\"")
+			.append(escape(String.join(" ", classes)))
+			.append('"');
+		if (id != null)
+		{
+			markup.append(" id=\"").append(escape(id)).append("\" aria-labelledby=\"")
+				.append(escape(id)).append("-title\"");
+		}
+		markup.append(" role=\"").append(urgent ? "alert" : "status")
+			.append("\" aria-atomic=\"true\" data-type=\"").append(type)
+			.append("\" data-timeout=\"").append(stays.toMillis()).append("\"><div class=\"")
+			.append(escape(look.getPartClasses(LookPart.NOTIFICATION_HEADER))).append("\">");
+		String icon = notification.isWithoutIcon() ? null
+			: notification.getIcon() != null ? notification.getIcon() : ICONS.get(type);
+		if (icon != null)
+		{
+			markup.append("<svg class=\"")
+				.append(escape(look.getPartClasses(LookPart.NOTIFICATION_ICON)))
+				.append("\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\">")
+				.append("<path d=\"").append(escape(icon)).append("\"></path></svg>");
+		}
+		markup.append("<span class=\"")
+			.append(escape(look.getPartClasses(LookPart.NOTIFICATION_TITLE))).append('"');
+		if (id != null)
+		{
+			markup.append(" id=\"").append(escape(id)).append("-title\"");
+		}
+		markup.append('>').append(escape(notification.getTitle())).append("</span>");
+		if (notification.isClosable())
+		{
+			String close = escape(getString("Notifications.close"));
+			// a written one posts the stack's form without script; in a form of the page it would
+			// post that form, so it waits for the script there
+			markup.append("<button type=\"")
+				.append(id == null || findParent(Form.class) != null ? "button" : "submit")
+				.append("\" class=\"")
+				.append(escape(look.getPartClasses(LookPart.NOTIFICATION_CLOSE)))
+				.append("\" title=\"").append(close).append("\" aria-label=\"").append(close)
+				.append("\">×</button>");
+		}
+		markup.append("</div>");
+		String body = notification.getBody();
+		if (id == null || Strings.isEmpty(body) == false)
+		{
+			markup.append("<div class=\"")
+				.append(escape(look.getPartClasses(LookPart.NOTIFICATION_BODY))).append("\">")
+				.append(notification.isEscapeBody() ? escape(body) : Strings.defaultIfEmpty(body, ""))
+				.append("</div>");
+		}
+		return markup.append("<div class=\"")
+			.append(escape(look.getPartClasses(LookPart.NOTIFICATION_COUNTDOWN)))
+			.append("\" hidden=\"\"></div></div>").toString();
+	}
+
+	/** @return the text escaped for markup, nothing for {@code null} */
+	private static String escape(String text)
+	{
+		return text == null ? "" : Strings.escapeMarkup(text).toString();
+	}
+
+	/**
+	 * A stack of notifications, in the corner or the edge the notifications go to.
+	 */
+	private class Stack extends WebMarkupContainer
+	{
+		private static final long serialVersionUID = 1L;
+
+		Stack(String id)
+		{
+			super(id);
+		}
+
+		@Override
+		protected void onComponentTag(ComponentTag tag)
+		{
+			super.onComponentTag(tag);
+			Looks.addClasses(tag, Looks.of(this), LookPart.NOTIFICATION_STACK);
+			tag.append("class", "antilia-notifications-stack-" + position.cssName(), " ");
+			tag.put("aria-label", getString("Notifications.label"));
 		}
 	}
 
 	/**
-	 * @return the script showing a notification
+	 * The template of the notifications of a type that the answers' calls show.
 	 */
-	private String getShowScript(Notification notification)
+	private class Template extends WebMarkupContainer
 	{
-		return "Wicket.Notifications.show(" + ScriptJson.quote(getMarkupId()) + ", " +
-			ScriptJson.of(notification.toJson()) + ");";
-	}
+		private static final long serialVersionUID = 1L;
 
-	/**
-	 * @return the options of {@code Wicket.Notifications.attach}
-	 */
-	private JSONObject getOptions()
-	{
-		return new JSONObject()
-			.put("position", position.cssName())
-			.put("timeout", timeout.toMillis())
-			.put("errorTimeout", errorTimeout.toMillis())
-			.put("max", max)
-			.put("pauseOnHover", pauseOnHover)
-			.put("closeLabel", getString("Notifications.close"))
-			.put("label", getString("Notifications.label"));
+		private final NotificationType type;
+
+		Template(NotificationType type)
+		{
+			super(type.cssName());
+			this.type = type;
+		}
+
+		@Override
+		protected void onComponentTag(ComponentTag tag)
+		{
+			super.onComponentTag(tag);
+			tag.put("data-antilia-notification", type.cssName());
+		}
+
+		@Override
+		public void onComponentTagBody(MarkupStream markupStream, ComponentTag openTag)
+		{
+			replaceComponentTagBody(markupStream, openTag, write(Looks.of(this),
+				Notification.of(type, null).setTitle(getString("Notifications." + type.cssName())),
+				null));
+		}
 	}
 
 	/**

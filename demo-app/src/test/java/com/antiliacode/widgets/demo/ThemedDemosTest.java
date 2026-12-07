@@ -251,14 +251,16 @@ class ThemedDemosTest extends WicketTestCase
 		String response = tester.getLastResponseAsString();
 		for (String type : List.of("success", "error", "warning", "info"))
 		{
-			assertTrue(response.contains("{\"type\":\"" + type + "\",\"title\":"), type);
-			assertTrue(response.contains("--antilia-theme-" + type + " color of the theme"), type);
+			assertTrue(Shown.in(response).stream().anyMatch(shown -> shown.type().equals(type) &&
+				shown.timeout() == 0 && shown.body().contains("--antilia-theme-" + type +
+				" color of the theme")), type);
 		}
-		assertTrue(response.contains("Wicket.Notifications.attach("), response);
+		assertTrue(response.contains("data-antilia-notifications=\"top-right\""), response);
 
 		tester.clickLink("preview:tabs:panel:again");
-		tester.assertContains("Wicket.Notifications.closeAll");
-		tester.assertContains("\\{\"type\":\"error\",\"title\":\"Error\"");
+		tester.assertContains("antilia\\.notifications\\.close-all");
+		assertTrue(Shown.in(tester.getLastResponseAsString()).stream().anyMatch(shown ->
+			shown.type().equals("error") && shown.title().equals("Error")));
 	}
 
 	private String bodyClass()

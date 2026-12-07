@@ -103,6 +103,7 @@ public final class ContractFixtures
 		"aria-describedby", "aria-details", "aria-errormessage", "aria-flowto", "aria-labelledby",
 		"aria-owns", "for", "form", "headers", "list", "popovertarget");
 
+
 	/**
 	 * HTML's boolean attributes, whose value {@code ""} and their own name mean the same: Wicket
 	 * writes {@code selected="selected"} where a fixture has {@code selected=""}.
@@ -142,6 +143,31 @@ public final class ContractFixtures
 	public static void checkStates(WicketTester tester, String widget, Set<String> browser,
 		Map<String, Supplier<? extends WebPage>> pages, Locale locale)
 	{
+		checkStates(tester, widget, browser, pages, locale, null);
+	}
+
+	/**
+	 * Renders each fixture of each state of the widget's contract that a server writes and checks
+	 * the widget's element in it, the root of the fixture, which the component holds: the pages
+	 * have to render every such fixture, and only those.
+	 *
+	 * @param tester
+	 *            the tester, whose session's locale becomes {@code locale}
+	 * @param widget
+	 *            the widget, the name of its contract
+	 * @param browser
+	 *            the states only a browser reaches, which no server writes
+	 * @param pages
+	 *            the page of each fixture the server writes, by the fixture's name
+	 * @param locale
+	 *            the locale the fixtures are written in
+	 * @param root
+	 *            the attribute of the widget's element, the first in the component's markup
+	 *            having it; {@code null} for the component's element
+	 */
+	public static void checkStates(WicketTester tester, String widget, Set<String> browser,
+		Map<String, Supplier<? extends WebPage>> pages, Locale locale, String root)
+	{
 		JSONObject contract = contract(widget);
 		JSONObject states = contract.getJSONObject("states");
 		Set<String> covered = new TreeSet<>();
@@ -165,6 +191,10 @@ public final class ContractFixtures
 				tester.getSession().setLocale(locale);
 				tester.startPage(pages.get(name).get());
 				String written = rendered(tester.getLastResponseAsString());
+				if (root != null)
+				{
+					written = markup(root(parse(written), root));
+				}
 				assertEquals(List.of(), check(contract, fixture(widget, name), written,
 					state + " " + name), state + " " + name + ": " + written);
 				covered.add(name);
@@ -231,6 +261,69 @@ public final class ContractFixtures
 	{
 		int from = page.indexOf(FIXTURE) + FIXTURE.length();
 		return page.substring(from, page.lastIndexOf("</div>"));
+	}
+
+	/**
+	 * @param element
+	 *            an element
+	 * @param attribute
+	 *            an attribute
+	 * @return the element, or the first in it, having the attribute
+	 */
+	public static Element root(Element element, String attribute)
+	{
+		List<Element> all = new ArrayList<>(List.of(element));
+		for (int i = 0; i < all.size(); i++)
+		{
+			if (all.get(i).hasAttribute(attribute))
+			{
+				return all.get(i);
+			}
+			all.addAll(elements(all.get(i)));
+		}
+		throw new AssertionError("no element having " + attribute);
+	}
+
+	/**
+	 * @param element
+	 *            an element
+	 * @return its markup, as {@link #parse(String)} reads it
+	 */
+	public static String markup(Element element)
+	{
+		StringBuilder markup = new StringBuilder("<").append(element.getTagName());
+		NamedNodeMap attributes = element.getAttributes();
+		for (int i = 0; i < attributes.getLength(); i++)
+		{
+			markup.append(' ').append(attributes.item(i).getNodeName()).append("=\"")
+				.append(escape(attributes.item(i).getNodeValue())).append('"');
+		}
+		if (element.getFirstChild() == null &&
+			VOIDS.matcher("<" + element.getTagName() + ">").matches())
+		{
+			return markup.append("/>").toString();
+		}
+		markup.append('>');
+		for (Node child = element.getFirstChild(); child != null; child = child.getNextSibling())
+		{
+			if (child instanceof Element each)
+			{
+				markup.append(markup(each));
+			}
+			else if (child.getNodeType() == Node.TEXT_NODE ||
+				child.getNodeType() == Node.CDATA_SECTION_NODE)
+			{
+				markup.append(escape(child.getNodeValue()));
+			}
+		}
+		return markup.append("</").append(element.getTagName()).append('>').toString();
+	}
+
+	/** @return the text escaped for XML */
+	private static String escape(String text)
+	{
+		return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+			.replace("\"", "&quot;");
 	}
 
 	private static String read(Path path)
@@ -689,30 +782,44 @@ public final class ContractFixtures
 	 * @param root
 	 *            an element
 	 * @return the data-antilia-* attributes in it the contract does not name, or of a value it
-	 *         does not allow; the contract's events, {@code data-antilia-on-<event>}, aside
+	 *         does not allow, by its values or its pattern; the contract's events,
+	 *         {@code data-antilia-on-<event>}, aside
 	 */
 	public static List<String> checkAttributes(JSONObject contract, Element root)
 	{
+		// the values of an attribute in any part; none for any value
 		Map<String, Set<String>> named = new HashMap<>();
+		Map<String, List<Pattern>> patterns = new HashMap<>();
+		Set<String> free = new HashSet<>();
 		JSONArray parts = contract.getJSONArray("parts");
 		for (int i = 0; i < parts.length(); i++)
 		{
 			JSONObject attributes = parts.getJSONObject(i).optJSONObject("attributes");
 			for (String attribute : attributes == null ? Set.<String> of() : attributes.keySet())
 			{
-				JSONArray values = attributes.getJSONObject(attribute).optJSONArray("values");
-				Set<String> allowed = new HashSet<>();
+				JSONObject rule = attributes.getJSONObject(attribute);
+				JSONArray values = rule.optJSONArray("values");
+				Set<String> allowed = named.computeIfAbsent(attribute, name -> new HashSet<>());
 				for (int v = 0; values != null && v < values.length(); v++)
 				{
 					allowed.add(values.getString(v));
 				}
-				named.put(attribute, allowed);
+				if (rule.has("pattern"))
+				{
+					patterns.computeIfAbsent(attribute, name -> new ArrayList<>())
+						.add(Pattern.compile(rule.getString("pattern")));
+				}
+				else if (values == null)
+				{
+					free.add(attribute);
+				}
 			}
 		}
 		JSONArray events = contract.optJSONArray("events");
 		for (int i = 0; events != null && i < events.length(); i++)
 		{
 			named.put(EVENT + events.getJSONObject(i).getString("name"), Set.of());
+			free.add(EVENT + events.getJSONObject(i).getString("name"));
 		}
 		List<String> problems = new ArrayList<>();
 		List<Element> all = new ArrayList<>(List.of(root));
@@ -729,16 +836,20 @@ public final class ContractFixtures
 				{
 					continue;
 				}
-				if (named.containsKey(attribute) == false)
+				Set<String> allowed = named.get(attribute);
+				List<Pattern> matching = patterns.getOrDefault(attribute, List.of());
+				if (allowed == null)
 				{
 					problems.add(element.getTagName() + " has " + attribute +
 						", which the contract does not name");
 				}
-				else if (named.get(attribute).isEmpty() == false &&
-					named.get(attribute).contains(value) == false)
+				else if (free.contains(attribute) == false && allowed.contains(value) == false &&
+					matching.stream().noneMatch(pattern -> pattern.matcher(value).find()))
 				{
+					List<String> may = new ArrayList<>(new TreeSet<>(allowed));
+					matching.forEach(pattern -> may.add("/" + pattern.pattern() + "/"));
 					problems.add(element.getTagName() + " has " + attribute + "=\"" + value +
-						"\", not one of " + new TreeSet<>(named.get(attribute)));
+						"\", not one of " + may);
 				}
 			}
 		}

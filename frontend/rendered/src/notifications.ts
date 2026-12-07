@@ -14,9 +14,10 @@
 
 /*
  * The notifications whose markup a server writes (contract/notifications.json): it moves those of a render into the
- * live stack, closes each after its time, by its button, with Escape or past the stack's maximum, waits while the
- * pointer or the focus is in one, and shows those an answer calls for from the server's templates. It writes no markup
- * and no text as markup: it moves the server's elements, clones its templates and sets texts.
+ * live stack, closes each after its time, by its button, with Escape where it has one, past the stack's maximum or all
+ * at once by an answer's call, waits while the pointer or the focus is in one, and shows those an answer calls for from
+ * the server's templates. It writes no markup and no text as markup: it moves the server's elements, clones its
+ * templates and sets texts.
  */
 
 import type { Adapter, Unsubscribe } from './adapter.js';
@@ -60,6 +61,9 @@ export const PENDING = 50;
 
 /** The name of the function an answer calls to show a notification. */
 export const SHOW = 'antilia.notifications.show';
+
+/** The call of an answer closing every notification shown, and those of calls not shown yet. */
+export const CLOSE_ALL = 'antilia.notifications.close-all';
 
 /** A notification on the page, and its countdown. */
 interface Shown {
@@ -320,7 +324,7 @@ function listen(page: Page, live: HTMLElement): void {
 	}, options);
 	live.addEventListener('keydown', (event) => {
 		const notification = of(event);
-		if (notification && event.key === 'Escape') {
+		if (notification && event.key === 'Escape' && notification.element.querySelector(`.${CLOSE}`)) {
 			// Escape closes the notification the focus is in, and nothing around it, as a dialog.
 			event.preventDefault();
 			event.stopPropagation();
@@ -405,6 +409,17 @@ function show(page: Page, sent: unknown): void {
 	}
 }
 
+/** Closes every notification of the page's hosts, and forgets those of calls not shown yet. */
+function closeAll(page: Page): void {
+	page.pending = [];
+	page.hosts.filter((host) => host.isConnected).forEach((host) => {
+		const live = liveOf(host);
+		if (live) {
+			staying(host, live).forEach((element) => close(shown.get(element)!));
+		}
+	});
+}
+
 /** Shows the notifications of calls that wait, in the host shown last; those past its maximum would go at once. */
 function flush(page: Page): void {
 	page.flushing = false;
@@ -433,8 +448,12 @@ function fromTemplate(host: HTMLElement, sent: Sent): HTMLElement | null {
 		console.error(`@antilia/rendered: ${SHOW}: the notifications have no template of the level ${sent.level}`);
 		return null;
 	}
-	made += 1;
-	copy.id = `${host.id || 'antilia-notifications'}~${made}`;
+	const prefix = host.id || 'antilia-notifications';
+	// past the ids of the notifications the server wrote, which may count as these do
+	do {
+		made += 1;
+	} while (host.ownerDocument.getElementById(`${prefix}~${made}`));
+	copy.id = `${prefix}~${made}`;
 	const title = copy.querySelector<HTMLElement>(`.${TITLE}`);
 	if (title) {
 		if (sent.title !== '') {
@@ -460,6 +479,7 @@ function fromTemplate(host: HTMLElement, sent: Sent): HTMLElement | null {
  * answers call for; once for a document.
  *
  * @param adapter the server's, which tells of the elements an update puts into the page or takes out, and calls SHOW
+ *        and CLOSE_ALL
  * @param document the document
  * @returns stops them
  */
@@ -477,6 +497,7 @@ export function startNotifications(adapter: Adapter, document: Document = window
 	};
 	const unsubscribe = [
 		adapter.register(SHOW, (sent) => show(page, sent)),
+		adapter.register(CLOSE_ALL, () => closeAll(page)),
 		adapter.onNodeAdded((element) => start(page, element)),
 		adapter.onNodeRemoving((element) => removing(page, element))
 	];
