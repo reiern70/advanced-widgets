@@ -14,3 +14,4 @@
 
 export { type Adapter, type Field, type Fields, type FieldValue, fieldsOf, noServer, routeOf,
 	type Unsubscribe } from './adapter.js';
+export { startClipboard } from './clipboard.js';
