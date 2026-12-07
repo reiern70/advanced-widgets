@@ -13,26 +13,39 @@
  */
 package com.antiliacode.widgets.datepicker;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.WeekFields;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import org.apache.wicket.Application;
 import org.apache.wicket.Component;
 import org.apache.wicket.WicketRuntimeException;
-import org.apache.wicket.behavior.Behavior;
+import org.apache.wicket.ajax.IAjaxRegionMarkupIdProvider;
 import org.apache.wicket.markup.ComponentTag;
 import org.apache.wicket.markup.head.CssHeaderItem;
+import org.apache.wicket.markup.head.HeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.head.JavaScriptHeaderItem;
-import org.apache.wicket.markup.head.OnDomReadyHeaderItem;
+import org.apache.wicket.markup.html.form.FormComponent;
+import org.apache.wicket.markup.parser.XmlPullParser;
+import org.apache.wicket.markup.parser.XmlTag;
+import org.apache.wicket.markup.transformer.AbstractTransformerBehavior;
 import org.apache.wicket.model.IComponentAssignedModel;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.request.resource.CssResourceReference;
 import org.apache.wicket.request.resource.JavaScriptResourceReference;
 import org.apache.wicket.request.resource.ResourceReference;
-import org.apache.wicket.resource.CoreLibrariesContributor;
+import org.apache.wicket.util.string.Strings;
 
-import com.antiliacode.widgets.ScriptJson;
+import com.antiliacode.widgets.theme.ILook;
+import com.antiliacode.widgets.theme.LookPart;
+import com.antiliacode.widgets.theme.Looks;
 import com.github.openjson.JSONObject;
 
 /**
@@ -40,45 +53,65 @@ import com.github.openjson.JSONObject;
  * 2026-10-09T14:30, into a date picker that takes the colors of the
  * {@link com.antiliacode.widgets.theme.Theme theme} it is in.
  * <p>
- * Everything happens in the browser: {@code Wicket.DatePicker} from {@link #JS} hides the input and
- * puts a text field, a button and a calendar next to it. The text field shows the date the way the
- * {@link #setLocale(Locale) locale} writes it, 09.10.2026 in Germany and 10/09/2026 in the United
- * States, and reads it back typed so; the calendar names the months and days in the language of the
- * locale and starts the week on its first day, which this behavior takes from {@link WeekFields}
- * when the locale has a country; for a language alone, such as German, the script takes the first
- * day of its likeliest country (Monday for German and Spanish, where Java answers Sunday), as the
- * React and Svelte pickers do. A time has the clock of the locale. The texts of the buttons come
- * from the bundles, in the language of the session. The input stays in the page and holds the value
- * as ISO text: a form posts it as always, and a change fires the input's {@code change} event, so
- * an {@code AjaxFormComponentUpdatingBehavior} on it is notified. Text that is no date is posted as
- * typed, for the converter of the component to refuse.
+ * The behavior writes the date picker of {@code @antilia/rendered}'s contract around the input,
+ * which becomes an {@code <input type="date">}, or {@code type="datetime-local"}, holding the value
+ * as ISO text: a text field showing the date the way the {@link #setLocale(Locale) locale} writes it,
+ * 09.10.2026 in Germany and 10/09/2026 in the United States, a button and a calendar, with the names
+ * of the months and the days of the locale, the first day of its week, which a locale of a
+ * language alone, such as German, takes from its likeliest country, and its clock; the Unicode
+ * extensions {@code fw} and {@code hc} of the locale choose another first day or clock. The texts of
+ * the buttons come from the bundles, in the language of the session. {@link #JS} reads typed text
+ * and draws the calendar in the browser, with no inline script or style, so the picker works under
+ * a strict Content Security Policy; without script, the page shows the input itself. A form posts
+ * the input as always, and a change fires its {@code change} event, so an
+ * {@code AjaxFormComponentUpdatingBehavior} on it is notified. Text that is no date stays in the
+ * field, shown invalid, and posts no date.
  * <p>
  * The calendar is used with the mouse, touch or the keyboard: the arrow keys move by a day or a
  * week, Page Up and Page Down by a month, with Shift by a year, Enter chooses and Escape closes; its
- * title shows the months of the year, and then the years, to choose from. The script needs no
- * inline style, so the picker works under a strict Content Security Policy.
- * <p>
- * While open, the calendar is shown in a layer at the end of the body of the page, the one of
- * {@link com.antiliacode.widgets.modal.Modal}, under the field or above it where there is no room
- * below, and follows the field as the page or a box around it scrolls: a box that scrolls or hides
- * what overflows, such as a side panel with
- * {@link com.antiliacode.widgets.scrollbar.ScrollbarBehavior}, does not cut it off. It keeps its
- * id, {@code <input id>-calendar}, and goes back next to the field when it closes. {@link DatePicker} and
- * {@link DateTimePicker} are the form components with this behavior.
+ * title shows the months of the year, and then the years, to choose from. While open, it is shown
+ * in the top layer, under the field or above it where there is no room below. Its id is
+ * {@code <input id>-calendar}; an Ajax update of the component replaces the whole date picker,
+ * {@code <input id>-datepicker}. {@link DatePicker} and {@link DateTimePicker} are the form
+ * components with this behavior.
  *
  * @since 11.0.0
  */
-public class DatePickerBehavior extends Behavior
+public class DatePickerBehavior extends AbstractTransformerBehavior
+	implements
+		IAjaxRegionMarkupIdProvider
 {
 	private static final long serialVersionUID = 1L;
 
-	/** The script of the date picker, {@code Wicket.DatePicker}. */
+	/** The script of the date pickers, after Wicket's Ajax. */
 	public static final ResourceReference JS = new JavaScriptResourceReference(
-		DatePickerBehavior.class, "antilia-date-picker.js");
+		DatePickerBehavior.class, "antilia-date-picker.js")
+	{
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public List<HeaderItem> getDependencies()
+		{
+			List<HeaderItem> dependencies = new ArrayList<>(super.getDependencies());
+			dependencies.add(JavaScriptHeaderItem.forReference(
+				Application.get().getJavaScriptLibrarySettings().getWicketAjaxReference()));
+			return dependencies;
+		}
+	};
 
 	/** The style sheet of the date picker. */
 	public static final ResourceReference CSS = new CssResourceReference(DatePickerBehavior.class,
 		"antilia-date-picker.css");
+
+	/** The style sheet showing the input of a date picker where no script runs. */
+	public static final ResourceReference SERVER_CSS = new CssResourceReference(
+		DatePickerBehavior.class, "antilia-date-picker-server.css");
+
+	/** The class of the input. */
+	private static final String NATIVE = "antilia-datepicker-native";
+
+	/** The title of twelve years, from the first to the last. */
+	private static final String YEARS_TITLE = "{first} \u2013 {last}";
 
 	private final boolean time;
 
@@ -234,6 +267,33 @@ public class DatePickerBehavior extends Behavior
 				"A DatePickerBehavior can only be attached to an <input>, not to <" +
 					tag.getName() + "> of " + component);
 		}
+		tag.put("type", time ? "datetime-local" : "date");
+		if (minimum != null)
+		{
+			tag.put("min", minimum);
+		}
+		if (maximum != null)
+		{
+			tag.put("max", maximum);
+		}
+		CharSequence classes = tag.getAttribute("class");
+		if (classes == null || !List.of(classes.toString().trim().split("\\s+")).contains(NATIVE))
+		{
+			tag.append("class", NATIVE, " ");
+		}
+		if (component instanceof FormComponent<?> field && !field.isValid())
+		{
+			tag.put("aria-invalid", "true");
+		}
+	}
+
+	/**
+	 * @return the id of the wrapper, which an Ajax update of the component replaces
+	 */
+	@Override
+	public String getAjaxRegionMarkupId(Component component)
+	{
+		return component.getMarkupId() + "-datepicker";
 	}
 
 	@Override
@@ -241,9 +301,6 @@ public class DatePickerBehavior extends Behavior
 	{
 		super.renderHead(component, response);
 		renderHeadItems(response);
-		response.render(OnDomReadyHeaderItem.forScript("Wicket.DatePicker.attach(" +
-			ScriptJson.quote(component.getMarkupId()) + ", " +
-			ScriptJson.of(newOptions(component)) + ");"));
 	}
 
 	@Override
@@ -265,8 +322,275 @@ public class DatePickerBehavior extends Behavior
 	}
 
 	/**
-	 * @return the options of the script: the locale, the dates taken and the texts
+	 * Writes the input in the contract's wrapper, with the field, the calendar and the template.
 	 */
+	@Override
+	public CharSequence transform(Component component, CharSequence output) throws Exception
+	{
+		Map<String, String> input = inputOf(output);
+		ILook look = Looks.of(component);
+		CalendarLocale calendar = new CalendarLocale(resolveLocale(component), time);
+		JSONObject texts = texts(component, time);
+		String id = component.getMarkupId();
+		boolean disabled = input.containsKey("disabled");
+		StringBuilder markup = new StringBuilder(output.length() + 4096);
+		markup.append("<div class=\"").append(classes(look, LookPart.DATEPICKER));
+		if (time)
+		{
+			markup.append(" antilia-datepicker-time");
+		}
+		if (disabled)
+		{
+			markup.append(" antilia-datepicker-disabled");
+		}
+		if ("true".equals(input.get("aria-invalid")))
+		{
+			markup.append(" antilia-datepicker-invalid");
+		}
+		markup.append('"');
+		attribute(markup, "id", getAjaxRegionMarkupId(component));
+		attribute(markup, "data-antilia-datepicker", "");
+		attribute(markup, "data-outside-class", look.getPartClasses(LookPart.DATEPICKER_DAY_OUTSIDE));
+		attribute(markup, "data-pattern", calendar.pattern);
+		if (time)
+		{
+			attribute(markup, "data-am", calendar.am);
+			attribute(markup, "data-pm", calendar.pm);
+			attribute(markup, "data-step", String.valueOf(minuteStep));
+		}
+		attribute(markup, "data-first-day", String.valueOf(calendar.firstDay));
+		if (minimum != null)
+		{
+			attribute(markup, "data-min", minimum);
+		}
+		if (maximum != null)
+		{
+			attribute(markup, "data-max", maximum);
+		}
+		attribute(markup, "data-day-label", calendar.dayLabel);
+		attribute(markup, "data-month-title", calendar.monthTitle);
+		attribute(markup, "data-years-title", YEARS_TITLE);
+		for (String name : List.of("previousMonth", "nextMonth", "previousYear", "nextYear",
+			"previousYears", "nextYears", "chooseMonth", "chooseYear"))
+		{
+			attribute(markup, "data-" + name.replaceAll("([A-Z])", "-$1").toLowerCase(Locale.ROOT),
+				texts.getString(name));
+		}
+		markup.append('>').append(output);
+		writeField(markup, look, id, input, calendar, texts, placeholderText(component));
+		writePopup(markup, look, id, calendar, texts);
+		writeTemplate(markup, look, calendar);
+		return markup.append("</div>");
+	}
+
+	/** Writes the field: the box showing the date as the locale writes it, and the button. */
+	private void writeField(StringBuilder markup, ILook look, String id, Map<String, String> input,
+		CalendarLocale calendar, JSONObject texts, String placeholder)
+	{
+		markup.append("<div class=\"").append(classes(look, LookPart.DATEPICKER_FIELD))
+			.append("\"><input class=\"").append(classes(look, LookPart.DATEPICKER_TEXT))
+			.append('"');
+		attribute(markup, "id", id + "-text");
+		markup.append(" type=\"text\" autocomplete=\"off\" spellcheck=\"false\" maxlength=\"64\"");
+		attribute(markup, "placeholder",
+			placeholder != null ? placeholder : calendar.placeholder(texts.getString("symbols")));
+		attribute(markup, "lang", calendar.lang);
+		attribute(markup, "value", shown(input.getOrDefault("value", ""), calendar));
+		// the input is out of the assistive technologies' way: the box tells for it
+		for (String name : List.of("aria-required", "aria-invalid", "aria-describedby", "disabled",
+			"readonly"))
+		{
+			if (input.containsKey(name))
+			{
+				attribute(markup, name, input.get(name));
+			}
+			else if (name.equals("aria-required") && input.containsKey("required"))
+			{
+				attribute(markup, name, "true");
+			}
+		}
+		markup.append("><button class=\"").append(classes(look, LookPart.DATEPICKER_TOGGLE))
+			.append("\" type=\"button\" aria-haspopup=\"dialog\" aria-expanded=\"false\"");
+		attribute(markup, "aria-controls", id + "-calendar");
+		attribute(markup, "aria-label", texts.getString("open"));
+		attribute(markup, "title", texts.getString("open"));
+		if (input.containsKey("disabled") || input.containsKey("readonly"))
+		{
+			markup.append(" disabled=\"\"");
+		}
+		markup.append("><span class=\"").append(classes(look, LookPart.DATEPICKER_ICON))
+			.append("\"></span></button></div>");
+	}
+
+	/** Writes the calendar, hidden: its header, its empty body, the clock of a time, its buttons. */
+	private void writePopup(StringBuilder markup, ILook look, String id, CalendarLocale calendar,
+		JSONObject texts)
+	{
+		markup.append("<div class=\"").append(classes(look, LookPart.DATEPICKER_POPUP)).append('"');
+		attribute(markup, "id", id + "-calendar");
+		markup.append(" role=\"dialog\" aria-modal=\"true\" hidden=\"\" popover=\"manual\"><div class=\"")
+			.append(classes(look, LookPart.DATEPICKER_HEADER)).append("\"><button class=\"")
+			.append(classes(look, LookPart.DATEPICKER_PREVIOUS)).append("\" type=\"button\"");
+		labelled(markup, texts.getString("previousMonth"));
+		markup.append("></button><button class=\"").append(classes(look, LookPart.DATEPICKER_TITLE))
+			.append("\" type=\"button\"");
+		attribute(markup, "id", id + "-title");
+		markup.append(" aria-live=\"polite\"");
+		attribute(markup, "title", texts.getString("chooseMonth"));
+		markup.append("></button><button class=\"").append(classes(look, LookPart.DATEPICKER_NEXT))
+			.append("\" type=\"button\"");
+		labelled(markup, texts.getString("nextMonth"));
+		markup.append("></button></div><div class=\"").append(classes(look, LookPart.DATEPICKER_BODY))
+			.append("\" data-view=\"days\"></div>");
+		if (time)
+		{
+			markup.append("<div class=\"").append(classes(look, LookPart.DATEPICKER_CLOCK))
+				.append("\"><input class=\"").append(classes(look, LookPart.DATEPICKER_HOUR))
+				.append("\" type=\"number\" inputmode=\"numeric\" min=\"")
+				.append(calendar.hour12 ? 1 : 0).append("\" max=\"").append(calendar.hour12 ? 12 : 23)
+				.append("\" step=\"1\"");
+			labelled(markup, texts.getString("hour"));
+			markup.append("><span class=\"").append(classes(look, LookPart.DATEPICKER_COLON))
+				.append("\">:</span><input class=\"").append(classes(look, LookPart.DATEPICKER_MINUTE))
+				.append("\" type=\"number\" inputmode=\"numeric\" min=\"0\" max=\"59\" step=\"")
+				.append(minuteStep).append('"');
+			labelled(markup, texts.getString("minute"));
+			markup.append('>');
+			if (calendar.hour12)
+			{
+				markup.append("<button class=\"").append(classes(look, LookPart.DATEPICKER_PERIOD))
+					.append("\" type=\"button\"></button>");
+			}
+			markup.append("</div>");
+		}
+		markup.append("<div class=\"").append(classes(look, LookPart.DATEPICKER_FOOTER))
+			.append("\"><button class=\"").append(classes(look, LookPart.DATEPICKER_TODAY))
+			.append("\" type=\"button\">").append(escape(texts.getString(time ? "now" : "today")))
+			.append("</button><button class=\"").append(classes(look, LookPart.DATEPICKER_CLEAR))
+			.append("\" type=\"button\">").append(escape(texts.getString("clear")))
+			.append("</button>");
+		if (time)
+		{
+			markup.append("<button class=\"").append(classes(look, LookPart.DATEPICKER_CLOSE))
+				.append("\" type=\"button\">").append(escape(texts.getString("close")))
+				.append("</button>");
+		}
+		markup.append("</div></div>");
+	}
+
+	/** Writes the template: the parts the script copies, and the names of the months and days. */
+	private static void writeTemplate(StringBuilder markup, ILook look, CalendarLocale calendar)
+	{
+		markup.append("<template><table class=\"").append(classes(look, LookPart.DATEPICKER_DAYS))
+			.append("\" role=\"grid\"><thead><tr><th scope=\"col\"></th></tr></thead><tbody><tr>")
+			.append("<td role=\"gridcell\"><button class=\"")
+			.append(classes(look, LookPart.DATEPICKER_DAY))
+			.append("\" type=\"button\"></button></td></tr></tbody></table><div class=\"")
+			.append(classes(look, LookPart.DATEPICKER_MONTHS)).append("\"></div><button class=\"")
+			.append(classes(look, LookPart.DATEPICKER_MONTH))
+			.append("\" type=\"button\"></button><div class=\"")
+			.append(classes(look, LookPart.DATEPICKER_YEARS)).append("\"></div><button class=\"")
+			.append(classes(look, LookPart.DATEPICKER_YEAR)).append("\" type=\"button\"></button>");
+		names(markup, "data-months", calendar.months);
+		names(markup, "data-months-short", calendar.monthsShort);
+		names(markup, "data-weekdays", calendar.weekdays);
+		names(markup, "data-weekdays-short", calendar.weekdaysShort);
+		markup.append("</template>");
+	}
+
+	private static void names(StringBuilder markup, String list, List<String> names)
+	{
+		markup.append("<ol ").append(list).append("=\"\">");
+		for (String name : names)
+		{
+			markup.append("<li>").append(escape(name)).append("</li>");
+		}
+		markup.append("</ol>");
+	}
+
+	/** The value of the input as the box shows it: its date as the locale writes it, else as is. */
+	private String shown(String value, CalendarLocale calendar)
+	{
+		if (value.isBlank())
+		{
+			return "";
+		}
+		try
+		{
+			return calendar.format(time ? LocalDateTime.parse(value.trim())
+				: LocalDate.parse(value.trim()).atStartOfDay());
+		}
+		catch (DateTimeParseException e)
+		{
+			return value;
+		}
+	}
+
+	/** @return the placeholder of the box set, {@code null} for the pattern's */
+	private String placeholderText(Component component)
+	{
+		if (placeholder == null)
+		{
+			return null;
+		}
+		IModel<String> text = placeholder instanceof IComponentAssignedModel<String> assigned
+			? assigned.wrapOnAssignment(component) : placeholder;
+		String value = text.getObject();
+		text.detach();
+		return value;
+	}
+
+	/** @return the attributes of the input in {@code output}, unescaped, by their names */
+	private static Map<String, String> inputOf(CharSequence output) throws Exception
+	{
+		XmlPullParser parser = new XmlPullParser();
+		parser.parse(output);
+		for (XmlTag tag = parser.nextTag(); tag != null; tag = parser.nextTag())
+		{
+			if (tag.getNamespace() == null && "input".equalsIgnoreCase(tag.getName()) &&
+				!tag.isClose())
+			{
+				Map<String, String> attributes = new LinkedHashMap<>();
+				for (String name : tag.getAttributes().keySet())
+				{
+					CharSequence value = tag.getAttribute(name);
+					attributes.put(name.toLowerCase(Locale.ROOT),
+						value == null ? "" : Strings.unescapeMarkup(value.toString()).toString());
+				}
+				return attributes;
+			}
+		}
+		throw new WicketRuntimeException("No <input> in " + output);
+	}
+
+	private static void labelled(StringBuilder markup, String label)
+	{
+		attribute(markup, "aria-label", label);
+		attribute(markup, "title", label);
+	}
+
+	private static void attribute(StringBuilder markup, String name, String value)
+	{
+		markup.append(' ').append(name).append("=\"").append(escape(value)).append('"');
+	}
+
+	private static String classes(ILook look, LookPart... parts)
+	{
+		return escape(look.getPartClasses(parts));
+	}
+
+	private static String escape(String text)
+	{
+		return Strings.escapeMarkup(text).toString();
+	}
+
+	/**
+	 * @param component
+	 *            the input
+	 * @return the options of the script that drew the date picker in the browser before
+	 * @deprecated the date picker is written on the server, and nothing reads these options
+	 */
+	@Deprecated(since = "11.0.0")
 	protected JSONObject newOptions(Component component)
 	{
 		Locale chosen = resolveLocale(component);
@@ -290,16 +614,10 @@ public class DatePickerBehavior extends Behavior
 		{
 			options.put("minuteStep", minuteStep);
 		}
-		if (placeholder != null)
+		String text = placeholderText(component);
+		if (text != null)
 		{
-			IModel<String> text = placeholder instanceof IComponentAssignedModel<String> assigned
-				? assigned.wrapOnAssignment(component) : placeholder;
-			String value = text.getObject();
-			text.detach();
-			if (value != null)
-			{
-				options.put("placeholder", value);
-			}
+			options.put("placeholder", text);
 		}
 		JSONObject texts = texts(component, time);
 		for (String name : JSONObject.getNames(texts))
@@ -350,15 +668,16 @@ public class DatePickerBehavior extends Behavior
 	}
 
 	/**
-	 * Renders what the date picker needs in the browser: {@link #JS} and {@link #CSS}.
+	 * Renders what the date picker needs in the browser: {@link #JS}, {@link #CSS} and
+	 * {@link #SERVER_CSS}.
 	 *
 	 * @param response
 	 *            the header response
 	 */
 	public static void renderHeadItems(IHeaderResponse response)
 	{
-		CoreLibrariesContributor.contribute(Application.get(), response);
 		response.render(JavaScriptHeaderItem.forReference(JS));
 		response.render(CssHeaderItem.forReference(CSS));
+		response.render(CssHeaderItem.forReference(SERVER_CSS));
 	}
 }

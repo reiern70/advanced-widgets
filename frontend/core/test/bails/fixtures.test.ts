@@ -22,7 +22,6 @@
 
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 
-import type { DatePickerOptions } from '../../src/date-picker.js';
 import type { BailsApi } from '../../src/bails/host.js';
 import type { AutocompleteOptions } from '../../src/bails/widgets/autocomplete.js';
 import type { ChipsOptions } from '../../src/bails/widgets/chips.js';
@@ -34,7 +33,6 @@ import autocomplete from '../../src/bails/fixtures/autocomplete.json';
 import chips from '../../src/bails/fixtures/chips.json';
 import dataTableRows from '../../src/bails/fixtures/data-table-rows.json';
 import dataTable from '../../src/bails/fixtures/data-table.json';
-import datePicker from '../../src/bails/fixtures/date-picker.json';
 import dialog from '../../src/bails/fixtures/dialog.json';
 import menu from '../../src/bails/fixtures/menu.json';
 import tabs from '../../src/bails/fixtures/tabs.json';
@@ -70,7 +68,6 @@ const FIXTURES: Record<string, Record<string, unknown>> = {
 	chips: chips satisfies Cases<ChipsOptions, typeof chips>,
 	'data-table': dataTable satisfies Cases<TableOptions, typeof dataTable>,
 	'data-table-rows': dataTableRows satisfies Cases<Rows, typeof dataTableRows>,
-	'date-picker': datePicker satisfies Cases<DatePickerOptions, typeof datePicker>,
 	dialog: dialog satisfies Cases<DialogSettings, typeof dialog>,
 	menu: menu satisfies Cases<MenuOptions, typeof menu>,
 	tabs: tabs satisfies Cases<TabsOptions, typeof tabs>
@@ -116,19 +113,6 @@ const PAGES: Record<string, { markup: (attribute: string, options: never) => str
 			'<tr class="ant-data-table-headers"><th></th></tr></thead><tbody></tbody></table>',
 		started: () => {
 			expect(document.querySelector('table')!.getAttribute('data-antilia')).toBe('data-table');
-		}
-	},
-	'date-picker': {
-		markup: (attribute) =>
-			`<div class="antilia-datepicker" data-antilia="date-picker" data-antilia-options='${attribute}'>` +
-			'<input name="day"></div>',
-		started: (options: DatePickerOptions) => {
-			if (options.placeholder) {
-				expect(document.querySelector(`input[placeholder="${options.placeholder}"]`)).not.toBeNull();
-			}
-			if (options.open) {
-				expect(document.querySelector(`[aria-label="${options.open}"]`)).not.toBeNull();
-			}
 		}
 	},
 	dialog: {
@@ -203,7 +187,6 @@ async function mounter() {
 		import('../../src/bails/widgets/autocomplete.js'),
 		import('../../src/bails/widgets/chips.js'),
 		import('../../src/bails/widgets/data-table.js'),
-		import('../../src/bails/widgets/date-picker.js'),
 		import('../../src/bails/widgets/dialog.js'),
 		import('../../src/bails/widgets/menu.js'),
 		import('../../src/bails/widgets/tabs.js')

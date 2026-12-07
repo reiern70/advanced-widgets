@@ -13,20 +13,39 @@
  */
 
 /*
- * antilia-date-picker.js: registers Wicket.DatePicker for DatePickerBehavior, which calls
- * Wicket.DatePicker.attach(id, options), and Wicket.Layer, the layer at the end of the body where
- * the open calendar is shown.
+ * antilia-date-picker.js: the date pickers of @antilia/rendered on the markup DatePickerBehavior writes, started with
+ * the Wicket adapter once the document is ready; Wicket.Layer, the layer at the end of the body; and Wicket.DatePicker,
+ * deprecated: attach(id, options) and of(input) do nothing, as the server writes the date picker.
  */
 
-import { DatePicker } from '../date-picker.js';
+import { wicketAdapter } from '@antilia/rendered/adapters/wicket';
+import { startDatePickers } from '@antilia/rendered/date-picker';
+
 import { Layer } from '../layer.js';
 import { useWicketHost, wicket } from './host.js';
 
 const Wicket = wicket();
 if (Wicket.DatePicker === undefined) {
-	useWicketHost();
-	Wicket.DatePicker = DatePicker;
+	Wicket.DatePicker = {
+		/** @deprecated DatePickerBehavior writes the date picker on the server: nothing to attach. */
+		attach(): null {
+			return null;
+		},
+		/** @deprecated DatePickerBehavior writes the date picker on the server: its input holds the date. */
+		of(): null {
+			return null;
+		}
+	};
+	const start = (): void => {
+		startDatePickers(wicketAdapter());
+	};
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', start, { once: true });
+	} else {
+		start();
+	}
 }
 if (Wicket.Layer === undefined) {
+	useWicketHost();
 	Wicket.Layer = Layer;
 }
