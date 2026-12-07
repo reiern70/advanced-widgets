@@ -29,7 +29,6 @@ import org.openqa.selenium.WebElement;
 
 import com.antiliacode.widgets.demo.Dropdowns;
 import com.antiliacode.widgets.demo.SeleniumBrowser;
-import com.antiliacode.widgets.demo.Toasts;
 import com.antiliacode.widgets.demo.frameworks.FrameworkAppsTestCase;
 
 /**
@@ -147,12 +146,18 @@ class DatePickerBrowserTest extends FrameworkAppsTestCase
 		field("born").sendKeys("nonsense", Keys.TAB);
 
 		wait.until(d -> "true".equals(field("born").getDomAttribute("aria-invalid")));
-		assertEquals("nonsense", input("born").getDomProperty("value"));
+		assertEquals("nonsense", field("born").getDomProperty("value"));
 		if ("wicket".equals(framework))
 		{
-			wait.until(d -> Toasts.latest(d).equals("The value of 'Born' is not a valid date."));
-			assertTrue(Toasts.newest(driver).getDomAttribute("class").contains(
-				"antilia-notification-error"));
+			// the text stays in the field, and the input posts no date
+			assertEquals("", input("born").getDomProperty("value"));
+			wait.until(d -> choices().startsWith("Born nothing;"));
+			assertTrue(wrapper("born").getDomAttribute("class").contains(
+				"antilia-datepicker-invalid"));
+		}
+		else
+		{
+			assertEquals("nonsense", input("born").getDomProperty("value"));
 		}
 	}
 
@@ -167,9 +172,17 @@ class DatePickerBrowserTest extends FrameworkAppsTestCase
 
 		toggle("deadline").click();
 		wait.until(d -> popup("deadline").isDisplayed());
-		// in the layer at the end of the body, not cut off by the box
-		assertTrue(popup("deadline").findElements(By.xpath("ancestor::*[contains(@class," +
-			"'antilia-layer')]")).size() > 0);
+		// in the top layer, or in the layer at the end of the body, not cut off by the box
+		if ("wicket".equals(framework))
+		{
+			assertEquals(Boolean.TRUE, ((JavascriptExecutor)driver).executeScript(
+				"return arguments[0].matches(':popover-open')", popup("deadline")));
+		}
+		else
+		{
+			assertTrue(popup("deadline").findElements(By.xpath("ancestor::*[contains(@class," +
+				"'antilia-layer')]")).size() > 0);
+		}
 		assertTrue(shownWhole(popup("deadline")), "the box cuts the calendar off");
 		assertTrue(popup("deadline").getRect().getY() >= field("deadline").getRect().getY() +
 			field("deadline").getRect().getHeight());

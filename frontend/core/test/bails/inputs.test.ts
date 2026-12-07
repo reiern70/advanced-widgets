@@ -44,37 +44,6 @@ function page(html: string, id: string): HTMLElement {
 	return document.getElementById(id)!;
 }
 
-describe('the date picker', () => {
-	test('starts over the input inside its wrapper, in the locale and with the texts the server gave', async () => {
-		const wrapper = page(
-			'<div class="antilia-datepicker" id="leaves" data-antilia="date-picker" data-antilia-options=\'{"locale":"es","time":false,"open":"Elegir fecha"}\'>' +
-				'<input type="date" id="leaves-control" name="leaves" value="2027-03-14"></div>',
-			'leaves'
-		);
-
-		await import('../../src/bails/widgets/date-picker.js');
-
-		const input = document.getElementById('leaves-control') as HTMLInputElement;
-		expect(input.classList.contains('antilia-datepicker-native')).toBe(true);
-		expect(input.parentElement).toBe(wrapper);
-		expect(input.value).toBe('2027-03-14');
-		const field = wrapper.querySelector<HTMLInputElement>('input:not(#leaves-control)')!;
-		expect(field.value).toBe('14/03/2027');
-		expect(wrapper.querySelector('button')!.getAttribute('aria-label')).toBe('Elegir fecha');
-	});
-
-	test('is taken away by destroy, which shows the input again', async () => {
-		const { startDatePicker } = await import('../../src/bails/widgets/date-picker.js');
-		const wrapper = page('<div class="antilia-datepicker" id="d"><input type="date" name="d"></div>', 'd');
-
-		const started = startDatePicker(wrapper, null) as Started;
-		started.destroy();
-
-		expect(wrapper.querySelector('button')).toBeNull();
-		expect(wrapper.querySelector('input')!.classList.contains('antilia-datepicker-native')).toBe(false);
-	});
-});
-
 describe('the chips', () => {
 	test('suggest the values that have the words typed, regardless of case and accents, and the text typed', async () => {
 		const { suggest } = await import('../../src/bails/widgets/chips.js');

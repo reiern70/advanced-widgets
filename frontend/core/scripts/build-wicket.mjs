@@ -103,6 +103,7 @@ const STYLES = [
 	['styles/data-table.css', 'com/antiliacode/widgets/dynamicdatatable/ant-data-table.css'],
 	['styles/data-table-check.svg', 'com/antiliacode/widgets/dynamicdatatable/data-table-check.svg'],
 	['styles/date-picker.css', 'com/antiliacode/widgets/datepicker/antilia-date-picker.css'],
+	['styles/server/date-picker.css', 'com/antiliacode/widgets/datepicker/antilia-date-picker-server.css'],
 	['styles/desktop.css', 'com/antiliacode/widgets/desktop/antilia-desktop.css'],
 	['styles/dropdown.css', 'com/antiliacode/widgets/dropdown/antilia-dropdown.css'],
 	['styles/server/dropdown.css', 'com/antiliacode/widgets/dropdown/antilia-dropdown-server.css'],

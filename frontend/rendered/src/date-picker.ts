@@ -32,12 +32,12 @@
  * time keeps the calendar open as a day is chosen, for its clock; Close closes it.
  *
  * What is typed into the box is read, as it is left or by Enter, as the pattern writes a date: its numbers in the
- * pattern's order, a year of two digits in this century, and the word of the afternoon; text that is no date empties
- * the field, and a date out of the range shows invalid, which the server refuses. Enter that reads typed text sends no
- * form: it does once the box shows the date. The <input> sends its input and change events as the browser's own would,
- * so a form and the server take it as from any field; the box's and the clock's own events go no further than this
- * module. The <input> is kept out of sight and out of the keyboard's way, and a <label> that names it gives the box its
- * name and the focus, and the calendar its name.
+ * pattern's order, a year of two digits in this century, and the word of the afternoon; text that is no date stays in
+ * the box, shown invalid, and empties the <input>, and a date out of the range shows invalid, which the server
+ * refuses. Enter that reads typed text sends no form: it does once the box shows the date. The <input> sends its
+ * input and change events as the browser's own would, so a form and the server take it as from any field; the box's
+ * and the clock's own events go no further than this module. The <input> is kept out of sight and out of the
+ * keyboard's way, and a <label> that names it gives the box its name and the focus, and the calendar its name.
  *
  * It writes no markup: it sets attributes and classes, text with textContent, the calendar's place through the CSSOM,
  * and copies the template's parts. A MutationObserver on each date picker restores, idempotently, what an update takes
@@ -190,8 +190,11 @@ interface Memory extends Changes {
 	pm: boolean;
 	/** Whether the date typed is out of the range. */
 	outside: boolean;
-	/** The value of the <input> as the server wrote it, and whether the server refused it. */
+	/** Whether the text typed is no date. */
+	unreadable: boolean;
+	/** The value of the <input> and the text of the box as the server wrote them, and whether it refused the value. */
 	renderedValue: string | null;
+	renderedText: string | null;
 	renderedInvalid: boolean;
 }
 
@@ -278,7 +281,9 @@ function memoryOf(host: HTMLElement): Memory {
 			minute: '',
 			pm: false,
 			outside: false,
+			unreadable: false,
 			renderedValue: null,
+			renderedText: null,
 			renderedInvalid: false,
 			accepted: parts ? [parts.input.value] : [],
 			pending: 0,
@@ -607,7 +612,7 @@ function clockOf(host: HTMLElement, memory: Memory, moment: Moment | null): void
 		memory.pm = false;
 		return;
 	}
-	memory.hour = String(twelve ? ((moment.hour + 11) % 12) + 1 : moment.hour);
+	memory.hour = digits(twelve ? ((moment.hour + 11) % 12) + 1 : moment.hour);
 	memory.minute = digits(moment.minute);
 	memory.pm = moment.hour >= 12;
 }
@@ -619,15 +624,17 @@ function outOfRange(host: HTMLElement, moment: Moment): boolean {
 }
 
 /**
- * Writes `moment` into the <input> as ISO text, and into the box as the pattern writes it, or empties them for null;
- * the <input> sends its events when its value changed.
+ * Writes `moment` into the <input> as ISO text, and into the box as the pattern writes it, or empties the <input> for
+ * null, the box then keeping `unreadable`, typed text that is no date, shown invalid; the <input> sends its events when
+ * its value changed.
  */
-function write(host: HTMLElement, parts: Parts, moment: Moment | null): void {
+function write(host: HTMLElement, parts: Parts, moment: Moment | null, unreadable = ''): void {
 	const memory = memoryOf(host);
 	const value = moment ? iso(moment, isTime(host)) : '';
-	memory.text = moment ? format(host, moment) : '';
+	memory.text = moment ? format(host, moment) : unreadable;
 	memory.written = memory.text;
 	memory.outside = moment !== null && outOfRange(host, moment);
+	memory.unreadable = moment === null && unreadable !== '';
 	if (isTime(host)) {
 		clockOf(host, memory, moment);
 	}
@@ -649,13 +656,16 @@ function restore(host: HTMLElement): void {
 	}
 	const memory = memoryOf(host);
 	const { input, text, toggle, popup } = parts;
-	if (memory.renderedValue !== input.defaultValue) {
-		// The server wrote the date picker: its date is the one it took, and the one a form reset gives back.
+	if (memory.renderedValue !== input.defaultValue || memory.renderedText !== text.defaultValue) {
+		// The server wrote the date picker, its date or its text: its date is the one it took, and the one a form reset
+		// gives back.
 		memory.renderedValue = input.defaultValue;
-		memory.renderedInvalid = host.classList.contains(INVALID) && !memory.outside;
+		memory.renderedText = text.defaultValue;
+		memory.renderedInvalid = host.classList.contains(INVALID) && !memory.outside && !memory.unreadable;
 		memory.text = text.defaultValue;
 		memory.written = text.defaultValue;
 		memory.outside = false;
+		memory.unreadable = false;
 		if (isTime(host)) {
 			clockOf(host, memory, valueOf(host, parts));
 		}
@@ -669,7 +679,7 @@ function restore(host: HTMLElement): void {
 	if (text.value !== memory.text) {
 		text.value = memory.text;
 	}
-	const invalid = memory.renderedInvalid || memory.outside;
+	const invalid = memory.renderedInvalid || memory.outside || memory.unreadable;
 	if (host.classList.contains(INVALID) !== invalid) {
 		host.classList.toggle(INVALID, invalid);
 	}
@@ -727,6 +737,7 @@ function showPopup(host: HTMLElement, parts: Parts, open: boolean): void {
 		}
 		style(popup, 'left', null);
 		style(popup, 'top', null);
+		style(popup, 'line-height', null);
 		if (host.classList.contains(UP)) {
 			host.classList.remove(UP);
 		}
@@ -741,6 +752,10 @@ function showPopup(host: HTMLElement, parts: Parts, open: boolean): void {
 	if (!popup.classList.contains(RAISED)) {
 		popup.classList.add(RAISED);
 	}
+	// The calendar keeps the line height of the field's text, in pixels: one without a unit would make its smaller
+	// texts' lines lower than the field's.
+	const height = viewOf(host).getComputedStyle(host).lineHeight;
+	style(popup, 'line-height', height.endsWith('px') ? height : null);
 	placePopup(host, parts);
 }
 
@@ -754,8 +769,9 @@ function placePopup(host: HTMLElement, parts: Parts): void {
 	const up = box.height > below && above > below;
 	const top = up ? Math.max(MARGIN, field.top - GAP - box.height) : field.bottom + GAP;
 	const left = Math.max(MARGIN, Math.min(field.left, view.innerWidth - MARGIN - box.width));
-	style(parts.popup, 'left', `${left}px`);
-	style(parts.popup, 'top', `${top}px`);
+	// On whole pixels, so that the calendar's text is not blurred.
+	style(parts.popup, 'left', `${Math.round(left)}px`);
+	style(parts.popup, 'top', `${Math.round(top)}px`);
 	if (host.classList.contains(UP) !== up) {
 		host.classList.toggle(UP, up);
 	}
@@ -788,6 +804,19 @@ function draw(host: HTMLElement, parts: Parts, memory: Memory): void {
 	}
 }
 
+/** `text` with its first letter in upper case, as the language of the box writes it. */
+function capitalized(parts: Parts, text: string): string {
+	const [first = ''] = text;
+	const lang = parts.text.closest('[lang]')?.getAttribute('lang') || undefined;
+	let upper: string;
+	try {
+		upper = first.toLocaleUpperCase(lang);
+	} catch {
+		upper = first.toUpperCase();
+	}
+	return upper + text.slice(first.length);
+}
+
 /** Sets the header: its title, and the labels of its buttons and of the title. */
 function header(parts: Parts, host: HTMLElement, title: string, previous: string, next: string, choose: string | null) {
 	if (parts.title.textContent !== title) {
@@ -815,7 +844,8 @@ function monthTitle(host: HTMLElement, parts: Parts, day: Day): string {
 /** Draws the days of the month of the day that has the focus, six weeks from the week of its first day. */
 function drawDays(host: HTMLElement, parts: Parts, memory: Memory, value: Moment | null, present: Day): void {
 	const focus = memory.focus;
-	header(parts, host, monthTitle(host, parts, focus), 'data-previous-month', 'data-next-month', 'data-choose-month');
+	header(parts, host, capitalized(parts, monthTitle(host, parts, focus)), 'data-previous-month', 'data-next-month',
+		'data-choose-month');
 	const table = copied(parts.template, PART_DAYS);
 	const headRow = table?.querySelector('thead tr');
 	const heading = headRow?.querySelector('th');
@@ -1041,8 +1071,8 @@ function chooseDay(host: HTMLElement, parts: Parts, day: Day): void {
 }
 
 /**
- * Reads what was typed into the box, and writes the date it is, or empties the field for text that is none; whether
- * the box held other text than the date's.
+ * Reads what was typed into the box, and writes the date it is, empties the field for nothing, or keeps text that is no
+ * date in the box, shown invalid, with the <input> empty; whether the box held other text than the date's.
  */
 function commitTyped(host: HTMLElement, parts: Parts): boolean {
 	const memory = memoryOf(host);
@@ -1050,7 +1080,8 @@ function commitTyped(host: HTMLElement, parts: Parts): boolean {
 	if (typed === memory.written) {
 		return false;
 	}
-	write(host, parts, typed === '' ? null : parseTyped(host, typed));
+	const moment = typed === '' ? null : parseTyped(host, typed);
+	write(host, parts, moment, moment === null ? typed : '');
 	return true;
 }
 
@@ -1347,6 +1378,7 @@ function onReset(event: Event): void {
 			memory.text = parts.text.defaultValue;
 			memory.written = parts.text.defaultValue;
 			memory.outside = false;
+			memory.unreadable = false;
 			if (isTime(host)) {
 				clockOf(host, memory, valueOf(host, parts));
 			}
@@ -1429,6 +1461,7 @@ export function startDatePickers(adapter: Adapter, page: Document = document): U
 				memory.text = moment ? format(host, moment) : value;
 				memory.written = memory.text;
 				memory.outside = false;
+				memory.unreadable = false;
 				if (isTime(host)) {
 					clockOf(host, memory, moment);
 				}

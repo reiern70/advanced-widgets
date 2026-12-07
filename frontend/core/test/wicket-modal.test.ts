@@ -13,7 +13,7 @@
  */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { type DatePicker, Layer, LAYER_CARRIER_CLASS, type ModalDialog } from '../src/index.js';
+import { DatePicker, Layer, LAYER_CARRIER_CLASS, type ModalDialog } from '../src/index.js';
 
 type Subscriber = (event: unknown, payload: unknown) => void;
 
@@ -118,8 +118,7 @@ describe('Wicket.Modal in the layer', () => {
 		document.querySelector('.modal-dialog-content')!.insertAdjacentHTML('beforeend',
 			'<input id="d">');
 		modal().attach('o', {});
-		const picker = new (window.Wicket!.DatePicker as typeof DatePicker)(
-			document.getElementById('d') as HTMLInputElement);
+		const picker = new DatePicker(document.getElementById('d') as HTMLInputElement);
 		picker.open();
 		const carriers = document.querySelectorAll('.antilia-layer > .' + LAYER_CARRIER_CLASS);
 		expect(carriers).toHaveLength(2);

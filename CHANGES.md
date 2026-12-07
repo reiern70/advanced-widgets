@@ -65,6 +65,7 @@ What 11.0.0-RC12 has, and:
 - The upload fields' contract and module take what `ResumableUploadField` sets: a button picker, the files at most and at once, a start by hand, a warning before leaving the page, no question on reconnecting, nothing remembered or recalled, uploads a server offers to continue, the events `uploaded`, `failed` and `canceled` and the calls `antilia.upload.start`, `pause`, `resume` and `cancel`; a contract's state may be `required: false`, and an attribute's value the server's (`server`) (#213).
 - `ResumableUploadField` writes the upload fields' contract markup and uploads with `@antilia/rendered`'s module, with no inline script, the field's grant on every request; `Wicket.Upload.resumable` and the timing settings stay, deprecated and unused, and the core's and Bails' copies of the uploader are gone (#213).
 - `Notifications` writes the notifications' contract markup, every notification included, and shows them with `@antilia/rendered`'s module; `Notification.setPosition` and `Wicket.Notifications` are deprecated, the contract takes a type of one's own, a notification without a close button and a call closing all (#213, #240).
+- `DatePickerBehavior` writes the date picker contract's markup, with the locale's pattern, names and first day of the week from Java's CLDR, and starts `@antilia/rendered`'s module, with no inline script; `Wicket.DatePicker.attach` and `of` stay, deprecated (#213).
 
 **Upgrading:**
 
@@ -73,6 +74,7 @@ What 11.0.0-RC12 has, and:
   `--antilia-theme-primary-dark`, as before.
 - An Ajax update of a drop-down replaces its wrapper, `<id>-dropdown` (#213): a test asserting the drop-down itself with `WicketTester.assertComponentOnAjaxResponse(component)`, which looks for `getMarkupId()`, looks for `<component id="<id>-dropdown"` instead.
 - `ResumableUploadField` (#213): an Ajax update replaces `<id>-upload`; its callback takes the module's events (`event=uploaded`, `failed`, `canceled`), not `error` and `filesInfo`; `getClientSideResumeQuestionCallBack` is not called, the module asks above its rows; `start`/`pause`/`resume`/`cancelUpload` publish the module's calls, with no `Wicket.Timer.<id>`; its messages write sizes as `100 B`, not `100 bytes`.
+- The date picker's input is a native `date` or `datetime-local` one, out of sight while scripts run and the field where none run, the text box beside it is `<id>-text`, and its calendar opens in the top layer instead of `.antilia-layer` (#213). An Ajax update replaces its wrapper, `<id>-datepicker`, which `WicketTester.assertComponentOnAjaxResponse` looks for. Text the picker cannot read stays in the box, marked invalid, and posts no date: a required picker says it is required instead of that the text is no date.
 
 ## 11.0.0-RC12 (2026-12-04)
 

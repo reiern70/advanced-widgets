@@ -422,6 +422,19 @@ describe('the calendar', () => {
 		expect(isOpen()).toBe(false);
 	});
 
+	it('keeps the line height of the field\'s text, in pixels, while open', () => {
+		page('chosen.html');
+		host().style.lineHeight = '21px';
+		toggle().click();
+		expect(popup().style.lineHeight).toBe('21px');
+		toggle().click();
+		expect(popup().style.lineHeight).toBe('');
+
+		host().style.lineHeight = 'normal';
+		toggle().click();
+		expect(popup().style.lineHeight).toBe('');
+	});
+
 	it('opens one calendar at a time', () => {
 		document.body.innerHTML = fixture('chosen.html') + fixture('empty.html');
 		stop = startDatePickers(noServer);
@@ -468,6 +481,32 @@ describe('the calendar', () => {
 		expect(month(2).textContent).toBe('2');
 		title().click();
 		expect(title().textContent).toBe('2017 – 2028');
+	});
+
+	it('writes the first letter of the month\'s title in upper case, as the language of the box does', () => {
+		const spanish = (html: string, lang: string) => html
+			.replace('data-month-title="{month} {year}"', 'data-month-title="{month} de {year}"')
+			.replace('<li>January</li>', '<li>enero</li>')
+			.replace('lang="en"', `lang="${lang}"`);
+		document.body.innerHTML = spanish(fixture('chosen.html'), 'es');
+		stop = startDatePickers(noServer);
+		toggle().click();
+		expect(title().textContent).toBe('Enero de 2027');
+		expect(day('2027-01-05').getAttribute('aria-label')).toBe('Tuesday, enero 5, 2027');
+		title().click();
+		expect(month(1).getAttribute('aria-label')).toBe('enero de 2027');
+		stop();
+
+		document.body.innerHTML = spanish(fixture('chosen.html'), 'tr').replace('<li>enero</li>', '<li>istanbul</li>');
+		stop = startDatePickers(noServer);
+		toggle().click();
+		expect(title().textContent).toBe('İstanbul de 2027');
+		stop();
+
+		document.body.innerHTML = spanish(fixture('chosen.html'), 'not a language');
+		stop = startDatePickers(noServer);
+		toggle().click();
+		expect(title().textContent).toBe('Enero de 2027');
 	});
 });
 
@@ -633,19 +672,53 @@ describe('what is typed', () => {
 		expect(heard).toEqual(['input:2027-01-07', 'change:2027-01-07']);
 	});
 
-	it('empties the field when it is no date, or nothing', () => {
-		page('chosen.html');
-		type('soon');
-		expect(native().value).toBe('');
-		expect(text().value).toBe('');
+	it('keeps text that is no date in the box, shown invalid, and empties the field: the contract\'s unreadable state',
+		() => {
+			page('empty.html');
+			const heard = events();
+			type(' soon ');
 
-		type('1/7/27');
+			expect(native().value).toBe('');
+			expect(text().value).toBe('soon');
+			expect(check('unreadable')).toEqual([]);
+			expect(unplaced()).toBe(serialized(fixture('unreadable.html')));
+			expect(heard).toEqual([]);
+
+			expect(key(text(), 'Enter').defaultPrevented).toBe(false);
+			type('1/7/27');
+			expect(native().value).toBe('2027-01-07');
+			expect(host().classList.contains('antilia-datepicker-invalid')).toBe(false);
+			expect(text().hasAttribute('aria-invalid')).toBe(false);
+		});
+
+	it('empties the field for text that is no date, or for nothing', () => {
+		page('chosen.html');
+		const heard = events();
 		type('2/30/2027');
 		expect(native().value).toBe('');
+		expect(text().value).toBe('2/30/2027');
+		expect(heard).toEqual(['input:', 'change:']);
 
 		type('1/7/27');
 		type('');
 		expect(native().value).toBe('');
+		expect(text().value).toBe('');
+		expect(host().classList.contains('antilia-datepicker-invalid')).toBe(false);
+	});
+
+	it('keeps text that is no date through an update, and forgets it as the server writes another date', async () => {
+		page('chosen.html');
+		type('soon');
+		host().setAttribute('data-step', '1');
+		await observed();
+		expect(text().value).toBe('soon');
+		expect(text().getAttribute('aria-invalid')).toBe('true');
+
+		native().defaultValue = '2027-01-09';
+		text().defaultValue = '01/09/2027';
+		await observed();
+		expect(text().value).toBe('01/09/2027');
+		expect(text().hasAttribute('aria-invalid')).toBe(false);
 	});
 
 	it('shows a date out of the range invalid: the contract\'s outside state', () => {
@@ -723,6 +796,19 @@ describe('what is typed', () => {
 
 		expect(text().value).toBe('1/2');
 	});
+
+	it('shows the text the server writes for the same date, as in the pattern of another language', async () => {
+		page('chosen.html');
+		text().value = '1/2';
+		text().dispatchEvent(new Event('input', { bubbles: true }));
+
+		host().setAttribute('data-pattern', 'dd.MM.yyyy');
+		text().defaultValue = '05.01.2027';
+		await observed();
+
+		expect(text().value).toBe('05.01.2027');
+		expect(native().value).toBe('2027-01-05');
+	});
 });
 
 describe('the clock', () => {
@@ -732,7 +818,7 @@ describe('the clock', () => {
 
 		expect(unplaced()).toBe(serialized(fixture('time-open.html')));
 		expect(check('time-open')).toEqual([]);
-		expect(hour().value).toBe('2');
+		expect(hour().value).toBe('02');
 		expect(minute().value).toBe('30');
 	});
 
@@ -789,7 +875,7 @@ describe('the clock', () => {
 		page('time-24.html');
 		toggle().click();
 
-		expect(hour().value).toBe('9');
+		expect(hour().value).toBe('09');
 		expect(minute().value).toBe('15');
 		hour().value = '21';
 		hour().dispatchEvent(new Event('change', { bubbles: true }));
@@ -1054,5 +1140,15 @@ describe('the calendar\'s place', () => {
 		window.dispatchEvent(new Event('scroll'));
 
 		expect(popup().style.top).toBe('84px');
+	});
+
+	it('is on whole pixels', () => {
+		page('chosen.html');
+		box(part('.antilia-datepicker-field'), { top: 100.2, bottom: 130.7, left: 20.4, width: 200 });
+		box(popup(), { height: 300, width: 280 });
+		toggle().click();
+
+		expect(popup().style.top).toBe('135px');
+		expect(popup().style.left).toBe('20px');
 	});
 });

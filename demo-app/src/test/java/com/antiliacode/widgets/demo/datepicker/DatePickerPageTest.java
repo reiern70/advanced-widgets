@@ -14,6 +14,7 @@
 package com.antiliacode.widgets.demo.datepicker;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
@@ -55,11 +56,15 @@ class DatePickerPageTest
 	void rendersSixPickersInTheLocaleOfTheSession()
 	{
 		String page = tester.getLastResponseAsString();
-		assertEquals(6, page.split(Pattern.quote("Wicket.DatePicker.attach("), -1).length - 1);
-		tester.assertContains(Pattern.quote("\"locale\":\"en-US\",\"firstDayOfWeek\":0"));
-		tester.assertContains(Pattern.quote("\"max\":\"" + LocalDate.now() + "\""));
-		tester.assertContains(Pattern.quote("\"minuteStep\":15"));
+		assertEquals(6, page.split(Pattern.quote("data-antilia-datepicker=\"\""), -1).length - 1);
+		assertEquals(6, page.split(Pattern.quote("data-pattern=\"MM/dd/yyyy"), -1).length - 1);
+		assertEquals(6, page.split(Pattern.quote("lang=\"en-US\""), -1).length - 1);
+		assertFalse(page.contains("Wicket.DatePicker"), page);
+		tester.assertContains(Pattern.quote("data-first-day=\"0\""));
+		tester.assertContains(Pattern.quote("data-max=\"" + LocalDate.now() + "\""));
+		tester.assertContains(Pattern.quote("data-step=\"15\""));
 		tester.assertContains(Pattern.quote("value=\"1990-05-17\""));
+		tester.assertContains(Pattern.quote("value=\"05/17/1990\""));
 		tester.assertContains(Pattern.quote(
 			"Born May 17, 1990; contract from nothing; appointment "));
 	}
@@ -83,10 +88,13 @@ class DatePickerPageTest
 
 		tester.assertComponentOnAjaxResponse("themed:form");
 		String response = tester.getLastResponseAsString();
-		assertEquals(6, response.split(Pattern.quote("\"locale\":\"de-DE\",\"firstDayOfWeek\":1"),
-			-1).length - 1, response);
+		assertEquals(6, response.split(Pattern.quote("data-pattern=\"dd.MM.yyyy"), -1).length - 1,
+			response);
+		assertEquals(6, response.split(Pattern.quote("data-first-day=\"1\""), -1).length - 1,
+			response);
+		assertEquals(6, response.split(Pattern.quote("lang=\"de-DE\""), -1).length - 1, response);
 		// the texts stay in the language of the session
-		tester.assertContains(Pattern.quote("\"today\":\"Today\""));
+		tester.assertContains(Pattern.quote(">Today</button>"));
 	}
 
 	@Test
