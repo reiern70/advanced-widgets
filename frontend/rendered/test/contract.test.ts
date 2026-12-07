@@ -16,6 +16,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ANTILIA_LOOK, LOOK_PARTS } from '../../core/src/look.js';
+import { CALL_NAME } from '../src/adapter.js';
 import { checkFixture, checkInline, checkStyles, type Contract } from '../src/contract.js';
 
 /** The contracts, by their paths. */
@@ -64,6 +65,16 @@ describe('the contracts', () => {
 			const fixtures = Object.values(contract.states).flatMap((state) => state.fixtures);
 			expect(fixtures.map((name) => `../contract/${contract.widget}/${name}`).sort(), contract.widget)
 				.toEqual(Object.keys(FIXTURES).filter((path) => path.startsWith(`../contract/${contract.widget}/`)).sort());
+		}
+	});
+
+	it('name the functions an answer calls as an adapter registers them, each once', () => {
+		for (const contract of Object.values(CONTRACTS)) {
+			const names = (contract.calls ?? []).map(({ name }) => name);
+			expect(new Set(names).size, contract.widget).toBe(names.length);
+			for (const name of names) {
+				expect(name, contract.widget).toMatch(CALL_NAME);
+			}
 		}
 	});
 

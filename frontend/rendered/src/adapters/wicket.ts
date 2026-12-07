@@ -12,12 +12,14 @@
  * limitations under the License.
  */
 
-import { type Adapter, type Field, type Fields, fieldsOf, routeOf, type Unsubscribe } from '../adapter.js';
+import { type Adapter, type Call, type CallPhase, callOf, checkCallName, type Field, type Fields, fieldsFrom, fieldsOf,
+	routeOf, sameOrigin, type Unsubscribe, withQuery } from '../adapter.js';
 
 /** The attributes of a call of Wicket's Ajax the adapter sends. */
 export interface WicketCallAttributes {
 	u: string;
 	m: 'POST';
+	e: string;
 	c?: string;
 	ep: Field[];
 }
@@ -40,27 +42,58 @@ export interface WicketGlobal {
 /** The attribute whose callback URL takes an event, followed by the event's name. */
 export const WICKET_EVENT_PREFIX = 'data-antilia-on-';
 
+/** The topic of the function of the name an answer calls, followed by the name. */
+export const WICKET_CALL_TOPIC = '/antilia/call/';
+
+/** The topics of a call's moments, and the names Wicket gives them. */
+const CALL_TOPICS: ReadonlyArray<[CallPhase, string, string]> = [
+	['start', 'AJAX_CALL_INIT', '/ajax/call/init'],
+	['success', 'AJAX_CALL_SUCCESS', '/ajax/call/success'],
+	['done', 'AJAX_CALL_DONE', '/ajax/call/done']
+];
+
+/** The names of the functions registered through the adapter, by the Wicket they are registered with. */
+const registered = new WeakMap<WicketGlobal, Set<string>>();
+
 /** The page's Wicket. */
 function pageWicket(): WicketGlobal | undefined {
 	return (window as { Wicket?: WicketGlobal }).Wicket;
 }
 
-/**
- * @returns the URL, when it is http or https and of the page's origin; else null
- */
-export function sameOrigin(url: string | null, document: Document): string | null {
-	if (url === null || url.trim() === '') {
+/** The URL of the element's own callback of the event, of the page's origin; null for none. */
+function callbackOf(element: Element, event: string): string | null {
+	return sameOrigin(element.getAttribute(WICKET_EVENT_PREFIX + event), element.ownerDocument);
+}
+
+/** The call of the attributes of one of Wicket's: its element by its id, its event and its fields. */
+function readCall(kept: Record<string, unknown>): Call | null {
+	const { c, e, ep, event: cause } = kept;
+	const element = typeof c === 'string' && c !== '' ? document.getElementById(c) : null;
+	const type = (cause as { type?: unknown } | null | undefined)?.type;
+	const named = Array.isArray(e) ? e.find((each: unknown) => typeof each === 'string') : e;
+	const event = typeof type === 'string' && type !== '' ? type : named;
+	return element && typeof event === 'string' && event !== '' ? { element, event, fields: fieldsFrom(ep) } : null;
+}
+
+/** Subscribes the subscriber to the topic of Wicket's events; null without them. */
+function subscribed(page: WicketGlobal | undefined, topic: string, subscriber: Subscriber): Unsubscribe | null {
+	const events = page?.Event;
+	if (!events?.subscribe) {
 		return null;
 	}
-	try {
-		const resolved = new URL(url, document.baseURI);
-		const page = new URL(document.URL);
-		return (resolved.protocol === 'http:' || resolved.protocol === 'https:') && resolved.origin === page.origin
-			? url
-			: null;
-	} catch {
-		return null;
-	}
+	events.subscribe(topic, subscriber);
+	return () => events.unsubscribe?.(topic, subscriber);
+}
+
+/** Calls the listener with each element the topic of Wicket's events tells of. */
+function onNode(page: WicketGlobal | undefined, key: string, topic: string, listener: (element: Element) => void):
+	Unsubscribe {
+	const subscriber: Subscriber = (_event, element) => {
+		if (element instanceof Element) {
+			listener(element);
+		}
+	};
+	return subscribed(page, page?.Event?.Topic?.[key] ?? topic, subscriber) ?? (() => undefined);
 }
 
 /**
@@ -77,11 +110,11 @@ export function wicketAdapter(wicket: () => WicketGlobal | undefined = pageWicke
 			if (!route || !page || !Call) {
 				return false;
 			}
-			const url = sameOrigin(route.getAttribute(WICKET_EVENT_PREFIX + event), element.ownerDocument);
+			const url = callbackOf(route, event);
 			if (!url) {
 				return false;
 			}
-			const attributes: WicketCallAttributes = { u: url, m: 'POST', ep: fieldsOf(fields) };
+			const attributes: WicketCallAttributes = { u: url, m: 'POST', e: event, ep: fieldsOf(fields) };
 			if (route.id) {
 				attributes.c = route.id;
 			}
@@ -90,19 +123,53 @@ export function wicketAdapter(wicket: () => WicketGlobal | undefined = pageWicke
 			new Call().ajax(attributes);
 			return true;
 		},
+		takes(element: Element, event: string): boolean {
+			return !!wicket()?.Ajax?.Call && routeOf(element, WICKET_EVENT_PREFIX, event) === element &&
+				callbackOf(element, event) !== null;
+		},
 		onNodeAdded(listener: (element: Element) => void): Unsubscribe {
-			const events = wicket()?.Event;
-			if (!events?.subscribe) {
+			return onNode(wicket(), 'DOM_NODE_ADDED', '/dom/node/added', listener);
+		},
+		onNodeRemoving(listener: (element: Element) => void): Unsubscribe {
+			return onNode(wicket(), 'DOM_NODE_REMOVING', '/dom/node/removing', listener);
+		},
+		onCall(listener: (call: Call, phase: CallPhase) => void): Unsubscribe {
+			const page = wicket();
+			const stops = CALL_TOPICS.map(([phase, key, topic]) =>
+				subscribed(page, page?.Event?.Topic?.[key] ?? topic, (_event, kept) => {
+					const call = callOf(kept, readCall);
+					if (call) {
+						listener(call, phase);
+					}
+				})
+			);
+			return () => stops.forEach((stop) => stop?.());
+		},
+		register(name: string, fn: (args: unknown) => void): Unsubscribe {
+			checkCallName(name);
+			const page = wicket();
+			if (!page?.Event?.subscribe) {
 				return () => undefined;
 			}
-			const topic = events.Topic?.DOM_NODE_ADDED ?? '/dom/node/added';
-			const subscriber: Subscriber = (_event, element) => {
-				if (element instanceof Element) {
-					listener(element);
+			const names = registered.get(page) ?? new Set<string>();
+			registered.set(page, names);
+			if (names.has(name)) {
+				throw new Error(`@antilia/rendered: a function is registered as "${name}" already`);
+			}
+			names.add(name);
+			const stop = subscribed(page, WICKET_CALL_TOPIC + name, (_event, args) => fn(args))!;
+			let live = true;
+			return () => {
+				if (live) {
+					live = false;
+					names.delete(name);
+					stop();
 				}
 			};
-			events.subscribe(topic, subscriber);
-			return () => events.unsubscribe?.(topic, subscriber);
+		},
+		resourceUrl(url: string, fields: Fields = {}): string | null {
+			const own = sameOrigin(url, document);
+			return own === null ? null : withQuery(own, fields);
 		},
 		token(): string | null {
 			return null;

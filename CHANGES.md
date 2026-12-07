@@ -47,6 +47,7 @@ What 11.0.0-RC12 has, and:
   any other link.
 - The style sheets, themes and looks move to `@antilia/rendered` (#213, #212), unchanged for users.
 - `@antilia/rendered` has the copy buttons' module for server-written markup, `startClipboard` (#213).
+- `@antilia/rendered`'s adapters tell of elements taken out and of calls, register what answers call, make modules' URLs (#217).
 
 **Upgrading:**
 
