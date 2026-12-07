@@ -36,6 +36,9 @@ export const BAILS_EVENT_PREFIX = 'data-bails-on-';
 /** The name of the meta element of the request token. */
 export const BAILS_TOKEN = 'bails-token';
 
+/** The header of the request token on a module's own requests. */
+export const BAILS_TOKEN_HEADER = 'Bails-Token';
+
 /** The name of the meta element of the page's state, which a module's own request carries as BAILS_STATE_PARAM. */
 export const BAILS_STATE = 'bails-state';
 
@@ -136,6 +139,11 @@ export function bailsAdapter(client: () => BailsClient | undefined = pageClient)
 		},
 		token(): string | null {
 			return meta(BAILS_TOKEN);
+		},
+		headers(): Readonly<Record<string, string>> {
+			const token = meta(BAILS_TOKEN);
+			const headers: Record<string, string> = token === null ? {} : { [BAILS_TOKEN_HEADER]: token };
+			return Object.freeze(headers);
 		}
 	};
 }

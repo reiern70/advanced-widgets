@@ -15,7 +15,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Call, CallPhase } from '../src/adapter.js';
-import { type BailsClient, bailsAdapter, BAILS_STATE, BAILS_TOKEN } from '../src/adapters/bails.js';
+import { type BailsClient, bailsAdapter, BAILS_STATE, BAILS_TOKEN, BAILS_TOKEN_HEADER } from '../src/adapters/bails.js';
 
 type Subscriber = (event: unknown, payload: unknown) => void;
 
@@ -250,5 +250,17 @@ describe('the adapter of a page Bails wrote', () => {
 		document.head.innerHTML = `<meta name="${BAILS_TOKEN}" content="tok-1">`;
 		expect(adapter.token()).toBe('tok-1');
 		expect(adapter.name).toBe('bails');
+	});
+
+	it('gives a module\'s own requests the request token in its header, and no header without a token', () => {
+		const adapter = bailsAdapter(() => undefined);
+
+		expect(adapter.headers()).toEqual({});
+		document.head.innerHTML = `<meta name="${BAILS_TOKEN}" content="">`;
+		expect(adapter.headers()).toEqual({});
+		document.head.innerHTML = `<meta name="${BAILS_TOKEN}" content="tok-2">`;
+		expect(adapter.headers()).toEqual({ [BAILS_TOKEN_HEADER]: 'tok-2' });
+		expect(BAILS_TOKEN_HEADER).toBe('Bails-Token');
+		expect(Object.isFrozen(adapter.headers())).toBe(true);
 	});
 });

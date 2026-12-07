@@ -259,8 +259,10 @@ describe('the adapter of a page Wicket wrote', () => {
 		}
 	});
 
-	it('has no request token', () => {
+	it('has no request token, and no headers for a module\'s own requests', () => {
 		expect(wicketAdapter().token()).toBeNull();
+		expect(wicketAdapter().headers()).toEqual({});
+		expect(Object.isFrozen(wicketAdapter().headers())).toBe(true);
 		expect(wicketAdapter().name).toBe('wicket');
 	});
 });

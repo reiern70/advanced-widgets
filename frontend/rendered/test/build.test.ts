@@ -89,7 +89,7 @@ describe('the build of the modules', () => {
 	}, 30_000);
 
 	test('bundles the widgets\' modules and the adapters, the banner first', () => {
-		expect(MODULES).toEqual(['autocomplete', 'clipboard', 'dropdown', 'menu', 'notifications', 'tabs', 'adapters/bails', 'adapters/wicket']);
+		expect(MODULES).toEqual(['autocomplete', 'clipboard', 'dropdown', 'menu', 'notifications', 'tabs', 'uploader', 'adapters/bails', 'adapters/wicket']);
 		expect([...bundled.keys()]).toEqual(MODULES.map((module) => `${module}.js`));
 		for (const [file, text] of bundled) {
 			expect(text.startsWith(`${BANNER}\n`), file).toBe(true);
@@ -108,6 +108,7 @@ describe('the build of the modules', () => {
 		expect(bundled.get('menu.js')).toMatch(/\n {2}startMenu\n\};\n$/);
 		expect(bundled.get('notifications.js')).toMatch(/\n {2}startNotifications\n\};\n$/);
 		expect(bundled.get('tabs.js')).toMatch(/\n {2}startTabs\n\};\n$/);
+		expect(bundled.get('uploader.js')).toMatch(/\n {2}startUploader\n\};\n$/);
 		expect(bundled.get('adapters/bails.js')).toMatch(/\n {2}bailsAdapter\n\};\n$/);
 		expect(bundled.get('adapters/wicket.js')).toMatch(/\n {2}wicketAdapter\n\};\n$/);
 	});
@@ -140,6 +141,6 @@ describe('the package', () => {
 			expect(path).toMatch(/^(styles\/.+\.(css|svg)|contract\/.+\.(json|html)|dist\/.+\.(js|d\.ts|js\.map|css|json))$/);
 		}
 		expect(Object.keys(pkg.exports)).toEqual(['.', './adapters/bails', './adapters/wicket', './autocomplete', './clipboard', './contract',
-			'./contract/*', './css/*', './dropdown', './menu', './modules/*', './notifications', './styles/*', './tabs']);
+			'./contract/*', './css/*', './dropdown', './menu', './modules/*', './notifications', './styles/*', './tabs', './uploader']);
 	}, 30_000);
 });

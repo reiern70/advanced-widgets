@@ -77,6 +77,9 @@ export interface Adapter {
 
 	/** The token the server checks on a module's own requests; null when it checks none. */
 	token(): string | null;
+
+	/** The headers a module's own request carries for the server to check it; a module sends them to the page's origin only. */
+	headers(): Readonly<Record<string, string>>;
 }
 
 /** A page without a server to talk to. */
@@ -92,7 +95,8 @@ export const noServer: Adapter = Object.freeze({
 		return () => undefined;
 	},
 	resourceUrl: () => null,
-	token: () => null
+	token: () => null,
+	headers: () => Object.freeze({})
 });
 
 /** The names of events, which name attributes too. */

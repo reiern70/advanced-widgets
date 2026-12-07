@@ -165,6 +165,15 @@ describe('a contract that a fixture cannot keep', () => {
 			.toEqual(['idle names nothing, which is no part', 'idle has no a (p)']);
 	});
 
+	it('finds a rule of a list of selectors whatever lines the sheet breaks it into', () => {
+		const rule = { sheet: 'x.css', selector: 'p .a, p .b', declarations: { display: 'none' } };
+		const broken: Contract = { ...clipboard, states: { idle: { fixtures: [], parts: [], styles: [rule] } } };
+
+		expect(checkStyles(broken, () => 'p .a,\n\tp  .b {\n\tdisplay: none;\n}')).toEqual([]);
+		expect(checkStyles(broken, () => 'p .a, p .c { display: none; }'))
+			.toEqual(['x.css has no p .a, p .b { display: none } for idle']);
+	});
+
 	it('wants a rule a style sheet has not', () => {
 		const rule = { sheet: 'server/clipboard.css', selector: '[data-antilia-copy]', declarations: { display: 'none' } };
 		const broken: Contract = { ...clipboard, states: { idle: { fixtures: [], parts: [], styles: [rule,

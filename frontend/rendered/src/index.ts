@@ -20,3 +20,4 @@ export { startDropdowns } from './dropdown.js';
 export { startMenu } from './menu.js';
 export { startNotifications } from './notifications.js';
 export { startTabs } from './tabs.js';
+export { startUploader } from './uploader.js';
