@@ -16,10 +16,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { THEME_PROPERTIES } from '../src/look.js';
-import chips from '../styles/chips.css?raw';
-import themeCss from '../../../ui-components/src/main/java/com/antiliacode/widgets/theme/antilia-theme.css?raw';
-import bootstrapLook from '../../../ui-components/src/main/java/com/antiliacode/widgets/theme/antilia-look-bootstrap.css?raw';
-import daisyuiLook from '../../../ui-components/src/main/java/com/antiliacode/widgets/theme/antilia-look-daisyui.css?raw';
+import chips from '@antilia/rendered/styles/chips.css?raw';
+import themeCss from '@antilia/rendered/styles/theme/antilia-theme.css?raw';
+import bootstrapLook from '@antilia/rendered/styles/theme/antilia-look-bootstrap.css?raw';
+import daisyuiLook from '@antilia/rendered/styles/theme/antilia-look-daisyui.css?raw';
 
 /*
  * The contrast of the text of the chips to the chips, in every theme of ui-components (#198):
@@ -194,8 +194,8 @@ describe('the text of the chips in the themes (#198)', () => {
 	});
 });
 
-/** The style sheets of the core, by their paths. */
-const STYLES = import.meta.glob<string>('../styles/*.css',
+/** The style sheets of the widgets, by their paths. */
+const STYLES = import.meta.glob<string>('../../rendered/styles/*.css',
 	{ query: '?raw', import: 'default', eager: true });
 
 /** @returns whether a property colors text, rather than a border or a background */
@@ -208,7 +208,7 @@ describe('the dark primary color (#198)', () => {
 	it('colors no text of the components, as it is dark in a dark theme too', () => {
 		const sheets: Record<string, string> = { ...STYLES,
 			'antilia-look-bootstrap.css': bootstrapLook, 'antilia-look-daisyui.css': daisyuiLook };
-		expect(Object.keys(STYLES)).toContain('../styles/chips.css');
+		expect(Object.keys(STYLES)).toContain('../../rendered/styles/chips.css');
 		const offending = Object.entries(sheets).flatMap(([path, css]) => rules(css)
 			.flatMap(({ selector, declarations }) => Object.entries(declarations)
 				.filter(([property, value]) => colorsText(property) &&

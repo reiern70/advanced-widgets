@@ -17,8 +17,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { CSS_CLASS, install, lift,
 	WicketPageLoadingVeil } from '../src/wicket/page-loading-veil.js';
-import veil from '../styles/page-loading-veil.css?raw';
-import noscript from '../styles/page-loading-veil-noscript.css?raw';
+import veil from '@antilia/rendered/styles/page-loading-veil.css?raw';
+import noscript from '@antilia/rendered/styles/page-loading-veil-noscript.css?raw';
 
 type Listener = () => void;
 

@@ -1,0 +1,40 @@
+/*
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/* An upload field whose markup the server writes: the question in the theme's text color, and the file input
+   alone where no script runs. */
+[data-antilia-upload] .antilia-resumable-upload-question {
+	color: var(--antilia-theme-text, inherit);
+}
+
+@media (scripting: none) {
+	[data-antilia-upload] .antilia-file-picker-native {
+		position: static !important;
+		width: auto !important;
+		height: auto !important;
+		margin: 0 0 0.5rem !important;
+		overflow: visible !important;
+		clip: auto !important;
+		clip-path: none !important;
+		white-space: normal !important;
+	}
+
+	[data-antilia-upload] .antilia-file-picker,
+	[data-antilia-upload] .antilia-resumable-upload-toolbar,
+	[data-antilia-upload] .antilia-resumable-upload-question,
+	[data-antilia-upload] .antilia-resumable-upload-announcer,
+	[data-antilia-upload] .antilia-resumable-upload-actions {
+		display: none !important;
+	}
+}

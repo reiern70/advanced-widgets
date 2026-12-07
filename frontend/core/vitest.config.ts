@@ -15,8 +15,7 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-	// the frontend, and the themes of ui-components, whose colors a test checks the style sheets
-	// against
+	// the frontend, @antilia/rendered's style sheets among it, and ui-components' Theme.java, which a test reads
 	server: {
 		fs: { allow: ['..', '../../ui-components/src/main/java/com/antiliacode/widgets/theme'] }
 	},
@@ -25,7 +24,7 @@ export default defineConfig({
 		globals: true,
 		include: ['test/**/*.test.ts'],
 		// the style sheets a test reads as text (?raw), which Vitest gives as empty otherwise
-		css: { include: [/core\/styles\/(bails\/)?[^/]+\.css/, /widgets\/theme\/antilia-[a-z-]+\.css/] },
+		css: { include: [/rendered\/styles\/.+\.css/] },
 		// every run measures the coverage of the sources: a summary on the console, the full
 		// report in coverage/ (index.html, and lcov.info for other tools); the run fails when the
 		// coverage drops below the thresholds, a little under what the tests reach today
