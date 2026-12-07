@@ -27,6 +27,8 @@ import org.apache.wicket.WicketRuntimeException;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.ajax.form.AjaxFormComponentUpdatingBehavior;
 import org.apache.wicket.markup.IMarkupResourceStreamProvider;
+import org.apache.wicket.markup.Markup;
+import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.WebPage;
 import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.model.Model;
@@ -39,17 +41,124 @@ import org.junit.jupiter.api.Test;
 class DropdownTest extends WicketTestCase
 {
 	@Test
-	void attachesTheScriptToTheSelect()
+	void writesTheDropdownAroundTheSelectWithoutInlineScript()
 	{
 		TestPage page = new TestPage();
 		tester.startPage(page);
 
 		tester.assertContains("antilia-dropdown.*\\.js");
 		tester.assertContains("antilia-dropdown.*\\.css");
-		tester.assertContains("Wicket.Dropdown.attach\\(\"" + page.single.getMarkupId() + "\"");
-		tester.assertContains("Wicket.Dropdown.attach\\(\"" + page.multiple.getMarkupId() + "\"");
+		tester.assertContains("antilia-dropdown-server.*\\.css");
+		String body = tester.getLastResponseAsString();
+		assertFalse(body.contains("Wicket.Dropdown"), "no inline script");
+		assertFalse(body.contains("style="), "no inline style");
+		for (Dropdown<?> dropdown : List.of(page.single))
+		{
+			String id = dropdown.getMarkupId();
+			assertTrue(body.contains("<div class=\"antilia-dropdown\" id=\"" + id + "-dropdown\" " +
+				"data-antilia-dropdown=\"\""), body);
+			assertTrue(body.contains("id=\"" + id + "-toggle\""), body);
+			assertTrue(body.contains("id=\"" + id + "-list\""), body);
+		}
+		assertTrue(body.contains("<div class=\"antilia-dropdown antilia-dropdown-multiple\" id=\"" +
+			page.multiple.getMarkupId() + "-dropdown\""), body);
 		assertEquals("multiple", tester.getTagByWicketId("multiple").getAttribute("multiple"));
-		assertFalse(tester.getLastResponseAsString().contains("style="), "no inline style");
+		assertTrue(tester.getTagByWicketId("single").getAttribute("class")
+			.contains("antilia-dropdown-native"));
+		assertEquals(page.single.getMarkupId() + "-dropdown",
+			page.single.getAjaxRegionMarkupId());
+	}
+
+	@Test
+	void replacesItsWholeWrapperInAnAjaxUpdate()
+	{
+		TestPage page = new TestPage();
+		page.single.add(new AjaxFormComponentUpdatingBehavior("change")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onUpdate(AjaxRequestTarget target)
+			{
+				target.add(getComponent());
+			}
+		});
+		tester.startPage(page);
+
+		tester.newFormTester("form", false).select("single", 2);
+		tester.executeAjaxEvent(page.single, "change");
+
+		String answer = tester.getLastResponseAsString();
+		String id = page.single.getMarkupId();
+		assertTrue(answer.contains("<component id=\"" + id + "-dropdown\""), answer);
+		assertTrue(answer.contains("title=\"Cherry\""), answer);
+		assertFalse(answer.contains("Wicket.Dropdown"), answer);
+	}
+
+	@Test
+	void showsItselfInAnAjaxUpdateFromItsPlaceholder()
+	{
+		TestPage page = new TestPage();
+		page.single.setOutputMarkupPlaceholderTag(true);
+		page.single.setVisible(false);
+		page.multiple.add(new AjaxFormComponentUpdatingBehavior("change")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onUpdate(AjaxRequestTarget target)
+			{
+				target.add(page.single.setVisible(true));
+			}
+		});
+		tester.startPage(page);
+		String id = page.single.getMarkupId();
+		assertTrue(tester.getLastResponseAsString().contains("id=\"" + id + "-dropdown\""),
+			"the placeholder has the wrapper's id");
+
+		tester.executeAjaxEvent(page.multiple, "change");
+
+		String answer = tester.getLastResponseAsString();
+		assertTrue(answer.contains("<component id=\"" + id + "-dropdown\""), answer);
+	}
+
+	@Test
+	void readsTheOptionsOfAnySelect()
+	{
+		WebMarkupContainer plain = new WebMarkupContainer("plain");
+		plain.add(new DropdownBehavior());
+		tester.startComponentInPage(plain, Markup.of("<select wicket:id=\"plain\">" +
+				"<option value=\"a\">A &amp; b</option>" +
+				"<optgroup label=\"More\" disabled><option value=\"c\" selected>C</option>" +
+				"</optgroup><option value=\"d\" disabled>  D\n d </option></select>"));
+
+		String body = tester.getLastResponseAsString();
+		assertTrue(body.contains("title=\"C\"><span class=\"antilia-dropdown-value\">C</span>"),
+			body);
+		assertTrue(body.contains("aria-selected=\"false\"><span class=\"antilia-dropdown-text\">" +
+			"A &amp; b</span>"), body);
+		assertTrue(body.contains("<div class=\"antilia-dropdown-group-label\" id=\"" +
+			plain.getMarkupId() + "-group-0\" " +
+			"role=\"presentation\">More</div>"), body);
+		assertTrue(body.contains("aria-selected=\"true\" aria-disabled=\"true\"><span " +
+			"class=\"antilia-dropdown-text\">C</span>"), body);
+		assertTrue(body.contains("aria-disabled=\"true\"><span class=\"antilia-dropdown-text\">" +
+			"D d</span>"), body);
+	}
+
+	@Test
+	void escapesWhatItWrites()
+	{
+		TestPage page = new TestPage();
+		page.single.setChoices(List.of("<b>\"x\"</b>", "Apple"));
+		page.single.setModelObject("<b>\"x\"</b>");
+		page.single.getDropdownBehavior().setPlaceholder(Model.of("<i>"));
+		tester.startPage(page);
+
+		String body = tester.getLastResponseAsString();
+		assertFalse(body.contains("<b>"), body);
+		assertFalse(body.contains("<i>"), body);
+		assertTrue(body.contains("title=\"&lt;b&gt;&quot;x&quot;&lt;/b&gt;\""), body);
 	}
 
 	@Test
@@ -90,27 +199,62 @@ class DropdownTest extends WicketTestCase
 	}
 
 	@Test
-	void passesTheTextsInTheLocaleOfTheSession()
+	void writesTheTextsInTheLocaleOfTheSession()
 	{
 		tester.getSession().setLocale(Locale.GERMAN);
-		tester.startPage(new TestPage());
+		TestPage page = new TestPage();
+		page.multiple.getDropdownBehavior().setFilterThreshold(0);
+		tester.startPage(page);
 
-		tester.assertContains("\"placeholder\":\"Bitte wählen…\"");
-		tester.assertContains("\"filter\":\"Filtern…\"");
-		tester.assertContains("\"noMatch\":\"Keine Treffer\"");
+		tester.assertContains("antilia-dropdown-placeholder\">Bitte wählen…</span>");
+		tester.assertContains("placeholder=\"Filtern…\"");
+		tester.assertContains("hidden=\"\">Keine Treffer</div>");
+		tester.assertContains("data-remove=\"");
 	}
 
 	@Test
-	void passesItsOwnPlaceholderAndFilterThreshold()
+	void writesItsOwnPlaceholderAndFilterThreshold()
 	{
 		TestPage page = new TestPage();
-		page.single.getDropdownBehavior()
+		page.multiple.getDropdownBehavior()
 			.setPlaceholder(Model.of("Pick a fruit"))
 			.setFilterThreshold(0);
 		tester.startPage(page);
 
-		tester.assertContains("\"placeholder\":\"Pick a fruit\"");
-		tester.assertContains("\"filterThreshold\":0");
+		tester.assertContains("antilia-dropdown-placeholder\">Pick a fruit</span>");
+		String body = tester.getLastResponseAsString();
+		assertEquals(1, body.split("class=\"antilia-dropdown-filter\"", -1).length - 1, body);
+	}
+
+	@Test
+	void showsTheTextOfTheOptionOfNoChoiceAsThePlaceholder()
+	{
+		tester.getSession().setLocale(Locale.ENGLISH);
+		TestPage page = new TestPage();
+		page.single.setModelObject(null);
+		page.single.getDropdownBehavior().setPlaceholder(Model.of("Pick a fruit"));
+		tester.startPage(page);
+
+		String body = tester.getLastResponseAsString();
+		assertTrue(body.contains("antilia-dropdown-placeholder\">Choose One</span><span " +
+			"class=\"antilia-dropdown-arrow\">"), body);
+		assertTrue(body.contains("antilia-dropdown-option antilia-dropdown-option-none\""), body);
+		assertTrue(body.contains("<template><span class=\"antilia-dropdown-value\"></span><span " +
+			"class=\"antilia-dropdown-value antilia-dropdown-placeholder\">Choose One</span>"), body);
+	}
+
+	@Test
+	void keepsTheOptionsOfTheScriptThatDrewItBefore()
+	{
+		TestPage page = new TestPage();
+		page.single.getDropdownBehavior().setPlaceholder(Model.of("Pick a fruit"))
+			.setFilterThreshold(0);
+		tester.startPage(page);
+
+		@SuppressWarnings("deprecation")
+		String options = page.single.getDropdownBehavior().newOptions(page.single).toString();
+		assertTrue(options.contains("\"placeholder\":\"Pick a fruit\""), options);
+		assertTrue(options.contains("\"filterThreshold\":0"), options);
 	}
 
 	@Test
@@ -187,7 +331,7 @@ class DropdownTest extends WicketTestCase
 		{
 			add(form);
 			form.add(single, multiple);
-			form.add(new org.apache.wicket.markup.html.WebMarkupContainer("text"));
+			form.add(new WebMarkupContainer("text"));
 		}
 
 		@Override

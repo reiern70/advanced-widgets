@@ -13,6 +13,7 @@
  */
 package com.antiliacode.widgets;
 
+import static com.antiliacode.widgets.ContractFixtures.check;
 import static com.antiliacode.widgets.ContractFixtures.compare;
 import static com.antiliacode.widgets.ContractFixtures.parse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,9 +23,13 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import com.github.openjson.JSONObject;
+
 /**
  * ContractFixtures compares markup as a browser takes it: a boolean attribute's {@code ""} and its
- * name alike, and white space folded.
+ * name alike, white space folded, void elements without end tags, the ids Wicket generates followed
+ * where the markup refers to them, and the attributes the contract allows but does not need left
+ * aside where the fixture has none.
  */
 class ContractFixturesTest
 {
@@ -57,5 +62,44 @@ class ContractFixturesTest
 			problems("<span>A b</span>", "<span>Ab</span>"));
 		assertEquals(List.of("x: span says \"A b\", not \"A b\""),
 			problems("<span>A b</span>", "<span>A b</span>"));
+	}
+
+	@Test
+	void followsTheIdsWicketGenerates()
+	{
+		assertEquals(List.of(), problems(
+			"<div id=\"a\"><button aria-controls=\"a-list\" aria-describedby=\"help a-list\">" +
+				"</button><ul id=\"a-list\"></ul></div>",
+			"<div id=\"x1\"><button aria-controls=\"x1-list\" aria-describedby=\"help x1-list\">" +
+				"</button><ul id=\"x1-list\"></ul></div>"));
+		assertEquals(List.of("x: button has the aria-controls a-toggle, not a-list"),
+			problems("<div><button id=\"a-toggle\" aria-controls=\"a-list\"></button>" +
+				"<ul id=\"a-list\"></ul></div>",
+				"<div><button id=\"x1-toggle\" aria-controls=\"x1-toggle\"></button>" +
+				"<ul id=\"x1-list\"></ul></div>"));
+	}
+
+	@Test
+	void readsVoidElementsWithoutEndTags()
+	{
+		assertEquals(List.of(), problems("<p><input type=\"search\" placeholder=\"a > b\"><br></p>",
+			"<p><input type=\"search\" placeholder=\"a > b\"/><br /></p>"));
+	}
+
+	@Test
+	void leavesAsideTheAttributesTheContractAllowsButDoesNotNeed()
+	{
+		JSONObject contract = new JSONObject("{\"parts\": [{\"selector\": \":scope > select.n\", " +
+			"\"attributes\": {\"size\": {\"required\": false}, \"name\": {\"required\": true}}}]}");
+		assertEquals(List.of(), check(contract, "<select class=\"n\" name=\"a\"></select>",
+			"<select class=\"n\" name=\"a\" size=\"6\"></select>", "x"));
+		assertEquals(List.of("x: select has the size 6, not 4"), check(contract,
+			"<select class=\"n\" name=\"a\" size=\"4\"></select>",
+			"<select class=\"n\" name=\"a\" size=\"6\"></select>", "x"));
+		assertEquals(List.of("x: select has the attributes [class, size], not [class]"),
+			check(contract, "<select class=\"m\"></select>",
+				"<select class=\"m\" size=\"6\"></select>", "x"));
+		assertEquals(List.of("x: select has the attributes [class, size], not [class]"),
+			problems("<select class=\"n\"></select>", "<select class=\"n\" size=\"6\"></select>"));
 	}
 }

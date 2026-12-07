@@ -23,7 +23,6 @@
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import type { DatePickerOptions } from '../../src/date-picker.js';
-import type { DropdownOptions } from '../../src/dropdown.js';
 import type { BailsApi } from '../../src/bails/host.js';
 import type { AutocompleteOptions } from '../../src/bails/widgets/autocomplete.js';
 import type { ChipsOptions } from '../../src/bails/widgets/chips.js';
@@ -39,7 +38,6 @@ import dataTableRows from '../../src/bails/fixtures/data-table-rows.json';
 import dataTable from '../../src/bails/fixtures/data-table.json';
 import datePicker from '../../src/bails/fixtures/date-picker.json';
 import dialog from '../../src/bails/fixtures/dialog.json';
-import dropdown from '../../src/bails/fixtures/dropdown.json';
 import menu from '../../src/bails/fixtures/menu.json';
 import notifications from '../../src/bails/fixtures/notifications.json';
 import tabs from '../../src/bails/fixtures/tabs.json';
@@ -78,7 +76,6 @@ const FIXTURES: Record<string, Record<string, unknown>> = {
 	'data-table-rows': dataTableRows satisfies Cases<Rows, typeof dataTableRows>,
 	'date-picker': datePicker satisfies Cases<DatePickerOptions, typeof datePicker>,
 	dialog: dialog satisfies Cases<DialogSettings, typeof dialog>,
-	dropdown: dropdown satisfies Cases<DropdownOptions, typeof dropdown>,
 	menu: menu satisfies Cases<MenuOptions, typeof menu>,
 	notifications: notifications satisfies Cases<NotificationsSettings, typeof notifications>,
 	tabs: tabs satisfies Cases<TabsOptions, typeof tabs>,
@@ -157,14 +154,6 @@ const PAGES: Record<string, { markup: (attribute: string, options: never) => str
 			}
 		}
 	},
-	dropdown: {
-		markup: (attribute) =>
-			`<div class="antilia-dropdown" data-antilia="dropdown" data-antilia-options='${attribute}'>` +
-			'<select name="country"><option value="pa">Panamá</option><option value="es">España</option></select></div>',
-		started: () => {
-			expect(document.body.textContent).toContain('Panamá');
-		}
-	},
 	menu: {
 		markup: (attribute, options: MenuOptions) =>
 			`<nav id="main" class="antilia-menu antilia-menu-${options.orientation} antilia-menu-${options.design}" ` +
@@ -239,7 +228,6 @@ async function mounter() {
 		import('../../src/bails/widgets/data-table.js'),
 		import('../../src/bails/widgets/date-picker.js'),
 		import('../../src/bails/widgets/dialog.js'),
-		import('../../src/bails/widgets/dropdown.js'),
 		import('../../src/bails/widgets/menu.js'),
 		import('../../src/bails/widgets/notifications.js'),
 		import('../../src/bails/widgets/tabs.js'),

@@ -162,7 +162,8 @@ describe('the drop-downs, as they start', () => {
 
 	it('keep each state the server writes', () => {
 		for (const [name, state] of [['closed.html', 'closed'], ['closed-groups.html', 'closed'],
-			['placeholder.html', 'placeholder'], ['several.html', 'several'], ['disabled.html', 'disabled']]) {
+			['placeholder.html', 'placeholder'], ['placeholder-none-text.html', 'placeholder'], ['several.html', 'several'],
+			['disabled.html', 'disabled']]) {
 			page(name);
 			expect(check(state), name).toEqual([]);
 			stop!();
@@ -257,6 +258,28 @@ describe('the pointer', () => {
 		expect(option(1).getAttribute('aria-selected')).toBe('false');
 		expect(check('closed')).toEqual([]);
 		expect(document.activeElement).toBe(toggle());
+	});
+
+	it('shows the placeholder for the option of no choice, whatever its text, and its text in the list', () => {
+		page('placeholder-none-text.html');
+		const placeholder = '.antilia-dropdown-toggle > .antilia-dropdown-placeholder';
+		expect(part(placeholder).textContent).toBe('Choose One');
+		expect(toggle().hasAttribute('title')).toBe(false);
+		expect(check('placeholder')).toEqual([]);
+
+		toggle().click();
+		option(2).click();
+		expect(select().value).toBe('S');
+		expect(part('.antilia-dropdown-toggle > .antilia-dropdown-value').textContent).toBe('S');
+		expect(toggle().title).toBe('S');
+
+		toggle().click();
+		option(0).click();
+		expect(select().value).toBe('');
+		expect(part(placeholder).textContent).toBe('Choose One');
+		expect(toggle().hasAttribute('title')).toBe(false);
+		expect(option(0).textContent).toBe('Choose One');
+		expect(check('placeholder')).toEqual([]);
 	});
 
 	it('tells nothing when the option chosen is the chosen one, nor for an option of a closed list', () => {

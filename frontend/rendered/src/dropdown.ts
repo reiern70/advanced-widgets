@@ -95,6 +95,9 @@ const TEXT = 'antilia-dropdown-text';
 /** The class of the text shown when the filter matches nothing. */
 const EMPTY = 'antilia-dropdown-empty';
 
+/** The class of the option of no choice, whose <option>'s value is empty: chosen, the button shows the placeholder. */
+const NONE = 'antilia-dropdown-option-none';
+
 /** The options of the listbox, each with the index of its <option>. */
 const OPTIONS = '[role="option"][data-index]';
 
@@ -352,8 +355,9 @@ function draw(host: HTMLElement, parts: Parts): void {
 	}
 	const labels: [number, string][] = [];
 	for (const index of indexes) {
-		const label = textOf(byIndex.get(index) ?? null);
-		if (label !== '') {
+		const item = byIndex.get(index) ?? null;
+		const label = textOf(item);
+		if (label !== '' && !item?.classList.contains(NONE)) {
 			labels.push([index, label]);
 		}
 	}
