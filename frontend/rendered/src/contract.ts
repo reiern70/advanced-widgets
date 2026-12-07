@@ -74,7 +74,7 @@ export interface StyleRule {
 	sheet: string;
 	/** The condition of the @media rule it is in, if any. */
 	media?: string;
-	/** Its selector. */
+	/** Its selector, each run of white space in it one space. */
 	selector: string;
 	/** Declarations it has, by their properties. */
 	declarations: Record<string, string>;
@@ -247,7 +247,8 @@ export function checkStyles(contract: Contract, sheet: (path: string) => string)
 					.flatMap((each) => Array.from(each.cssRules));
 			}
 			const found = rules.find(
-				(each): each is CSSStyleRule => each instanceof CSSStyleRule && each.selectorText === rule.selector
+				(each): each is CSSStyleRule =>
+					each instanceof CSSStyleRule && each.selectorText.replace(/\s+/g, ' ') === rule.selector
 			);
 			for (const [property, value] of Object.entries(rule.declarations)) {
 				if (found?.style.getPropertyValue(property) !== value) {
