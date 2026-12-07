@@ -39,6 +39,7 @@ import com.antiliacode.widgets.codeeditor.CodeEditorLanguage;
 import com.antiliacode.widgets.codeeditor.CodeEditorState;
 import com.antiliacode.widgets.codeeditor.MarkdownPreview;
 import com.antiliacode.widgets.demo.DemoCases;
+import com.antiliacode.widgets.demo.Shown;
 import com.antiliacode.widgets.demo.WicketApplication;
 import com.antiliacode.widgets.event.ClientEventsBehavior;
 import com.antiliacode.widgets.event.IClientEvent;
@@ -458,7 +459,7 @@ class CodeEditorPageTest
 		assertEquals(original, CodeEditorPage.settings().document.getSaved());
 		tester.assertContains("setErrors\\(\\[\\{\"message\":");
 		tester.assertContains("settings.json is not saved: its JSON has an error.");
-		tester.assertContains("Wicket.Notifications");
+		assertEquals(1, Shown.in(tester.getLastResponseAsString()).size());
 
 		// well formed: saved, and the error goes
 		tester.getRequest().getPostParameters().setParameterValue(settings.getInputName(),

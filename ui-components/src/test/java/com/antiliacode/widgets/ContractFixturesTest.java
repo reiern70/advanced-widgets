@@ -14,14 +14,19 @@
 package com.antiliacode.widgets;
 
 import static com.antiliacode.widgets.ContractFixtures.check;
+import static com.antiliacode.widgets.ContractFixtures.checkAttributes;
 import static com.antiliacode.widgets.ContractFixtures.compare;
+import static com.antiliacode.widgets.ContractFixtures.markup;
 import static com.antiliacode.widgets.ContractFixtures.parse;
+import static com.antiliacode.widgets.ContractFixtures.root;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.w3c.dom.Element;
 
 import com.github.openjson.JSONObject;
 
@@ -29,7 +34,8 @@ import com.github.openjson.JSONObject;
  * ContractFixtures compares markup as a browser takes it: a boolean attribute's {@code ""} and its
  * name alike, white space folded, void elements without end tags, the ids Wicket generates followed
  * where the markup refers to them, and the attributes the contract allows but does not need left
- * aside where the fixture has none.
+ * aside where the fixture has none; and takes the URLs of a server's events, and the values of an
+ * attribute's pattern.
  */
 class ContractFixturesTest
 {
@@ -101,5 +107,69 @@ class ContractFixturesTest
 				"<select class=\"m\" size=\"6\"></select>", "x"));
 		assertEquals(List.of("x: select has the attributes [class, size], not [class]"),
 			problems("<select class=\"n\"></select>", "<select class=\"n\" size=\"6\"></select>"));
+	}
+
+	@Test
+	void takesTheUrlsOfTheContractsEventsAsideAndRefusesOthers()
+	{
+		JSONObject contract = new JSONObject("{\"parts\": [{\"name\": \"root\", \"attributes\": " +
+			"{\"data-antilia-tabs\": {\"required\": true}}}], " +
+			"\"events\": [{\"name\": \"select\", \"part\": \"root\", \"fields\": []}]}");
+		String fixture = "<div data-antilia-tabs=\"\"></div>";
+		String written = "<div data-antilia-tabs=\"\" data-antilia-on-select=\"./x?1-1.0-\"></div>";
+
+		assertEquals(List.of(), problems(fixture, written));
+		assertEquals(List.of(), checkAttributes(contract, parse(written)));
+		assertEquals(List.of("div has data-antilia-on-close, which the contract does not name"),
+			checkAttributes(contract, parse("<div data-antilia-on-close=\"./x\"></div>")));
+		assertEquals(List.of("x: div has the attributes [data-antilia-tabs, title], not " +
+			"[data-antilia-tabs]"), problems(fixture, written.replace("<div", "<div title=\"t\"")));
+	}
+
+	@Test
+	void takesTheValuesOfAnAttributesPattern()
+	{
+		JSONObject contract = new JSONObject("{\"parts\": [{\"name\": \"root\", \"attributes\": " +
+			"{\"data-antilia-kind\": {\"required\": true, \"values\": [\"x\"], " +
+			"\"pattern\": \"^[a-z]+$\"}, \"data-antilia-any\": {\"required\": false}}}]}");
+
+		assertEquals(List.of(), checkAttributes(contract,
+			parse("<div data-antilia-kind=\"note\" data-antilia-any=\"Any 1\"></div>")));
+		assertEquals(List.of(), checkAttributes(contract, parse("<div data-antilia-kind=\"x\"></div>")));
+		assertEquals(List.of("div has data-antilia-kind=\"Note 2\", not one of [x, /^[a-z]+$/]"),
+			checkAttributes(contract, parse("<div data-antilia-kind=\"Note 2\"></div>")));
+	}
+
+	@Test
+	void takesTheValuesOfAnAttributeInEveryPart()
+	{
+		JSONObject contract = new JSONObject("{\"parts\": [" +
+			"{\"name\": \"a\", \"attributes\": {\"data-antilia-x\": {\"required\": true, " +
+			"\"values\": [\"a\"]}, \"data-antilia-y\": {\"required\": true, \"values\": [\"a\"]}}}, " +
+			"{\"name\": \"b\", \"attributes\": {\"data-antilia-x\": {\"required\": true, " +
+			"\"values\": [\"b\"]}, \"data-antilia-y\": {\"required\": true}}}]}");
+
+		assertEquals(List.of(), checkAttributes(contract, parse(
+			"<div data-antilia-x=\"a\" data-antilia-y=\"z\"><i data-antilia-x=\"b\"></i></div>")));
+		assertEquals(List.of("i has data-antilia-x=\"c\", not one of [a, b]"),
+			checkAttributes(contract, parse("<i data-antilia-x=\"c\"></i>")));
+	}
+
+	@Test
+	void findsTheElementOfAWidgetInAComponentAndWritesItAgain()
+	{
+		Element component = parse("<div id=\"c\" wicket:id=\"c\"><wicket:panel>" +
+			"<section data-antilia-x=\"1\" title=\"&quot;&lt;&amp;\">A &lt;b&gt; <i>c</i></section>" +
+			"</wicket:panel></div>");
+		Element widget = root(component, "data-antilia-x");
+
+		assertEquals("section", widget.getTagName());
+		assertEquals(component, root(component, "id"));
+		assertEquals("<section data-antilia-x=\"1\" title=\"&quot;&lt;&amp;\">A &lt;b&gt; <i>c</i>" +
+			"</section>", markup(widget));
+		assertEquals(List.of(), problems(markup(widget), markup(parse(markup(widget)))));
+		assertEquals("<p><input type=\"search\"/><br/></p>",
+			markup(parse("<p><input type=\"search\"><br></p>")));
+		assertThrows(AssertionError.class, () -> root(component, "data-antilia-y"));
 	}
 }

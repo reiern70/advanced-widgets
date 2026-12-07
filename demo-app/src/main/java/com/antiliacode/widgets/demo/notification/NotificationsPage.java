@@ -15,7 +15,9 @@ package com.antiliacode.widgets.demo.notification;
 
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.ajax.markup.html.AjaxLink;
@@ -29,9 +31,11 @@ import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.form.IChoiceRenderer;
 import org.apache.wicket.markup.html.form.TextArea;
 import org.apache.wicket.markup.html.form.TextField;
+import org.apache.wicket.markup.repeater.RepeatingView;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.PropertyModel;
 import org.apache.wicket.model.ResourceModel;
+import org.apache.wicket.request.mapper.parameter.PageParameters;
 import org.apache.wicket.request.resource.CssResourceReference;
 
 import com.antiliacode.widgets.button.ButtonBehavior;
@@ -40,6 +44,7 @@ import com.antiliacode.widgets.demo.frameworks.FrameworkTabs;
 import com.antiliacode.widgets.dropdown.Dropdown;
 import com.antiliacode.widgets.notification.Notification;
 import com.antiliacode.widgets.notification.NotificationPosition;
+import com.antiliacode.widgets.notification.Notifications;
 import com.antiliacode.widgets.notification.SessionNotifications;
 import com.github.openjson.JSONObject;
 
@@ -84,11 +89,50 @@ public class NotificationsPage extends DemoPage
 
 	private String name;
 
+	/** The notifications of the other positions than the page's, each rendered once it is used. */
+	private final Map<NotificationPosition, Notifications> elsewhere =
+		new EnumMap<>(NotificationPosition.class);
+
 	/**
 	 * Constructor.
 	 */
 	public NotificationsPage()
 	{
+		this(null);
+	}
+
+	/**
+	 * @param parameters
+	 *            {@code position}, where the form puts its notifications, which a redirect keeps;
+	 *            {@code null} for none
+	 */
+	public NotificationsPage(PageParameters parameters)
+	{
+		super(parameters);
+		String chosen = parameters == null ? null : parameters.get("position").toString(null);
+		for (NotificationPosition each : NotificationPosition.values())
+		{
+			if (each.cssName().equals(chosen))
+			{
+				position = each;
+			}
+		}
+		RepeatingView stacks = new RepeatingView("elsewhere");
+		add(stacks);
+		for (NotificationPosition each : NotificationPosition.values())
+		{
+			if (each != getNotifications().getPosition())
+			{
+				// rendered only once used, so that the session's notifications go to the one the
+				// form chose, as they render before the page's
+				Notifications notifications = new Notifications(stacks.newChildId())
+					.setPosition(each).setShowFeedback(false);
+				notifications.setOutputMarkupPlaceholderTag(true).setVisible(each == position);
+				stacks.add(notifications);
+				elsewhere.put(each, notifications);
+			}
+		}
+
 		WebMarkupContainer themed = newThemedContainer("themed");
 		add(themed);
 
@@ -111,7 +155,16 @@ public class NotificationsPage extends DemoPage
 			@Override
 			protected void onSubmit(AjaxRequestTarget target)
 			{
-				getNotifications().show(newNotification());
+				Notifications notifications = notificationsAt(position);
+				if (notifications.isVisible() == false)
+				{
+					notifications.setVisible(true);
+					if (target != null)
+					{
+						target.add(notifications);
+					}
+				}
+				notifications.show(newNotification());
 			}
 		}.add(new ButtonBehavior(ButtonBehavior.Variant.PRIMARY, ButtonBehavior.Size.MEDIUM)));
 		showForm.add(new Button("showAfterRedirect")
@@ -123,7 +176,8 @@ public class NotificationsPage extends DemoPage
 			{
 				// the session keeps the notification for the new page the redirect goes to
 				SessionNotifications.show(newNotification());
-				setResponsePage(NotificationsPage.class);
+				setResponsePage(NotificationsPage.class,
+					new PageParameters().set("position", position.cssName()));
 			}
 		}.add(new ButtonBehavior()));
 		showForm.add(new AjaxLink<Void>("closeAll")
@@ -133,6 +187,7 @@ public class NotificationsPage extends DemoPage
 			@Override
 			public void onClick(AjaxRequestTarget target)
 			{
+				// the call closes the notifications of every position
 				getNotifications().closeAll();
 			}
 		}.add(new ButtonBehavior()));
@@ -163,12 +218,22 @@ public class NotificationsPage extends DemoPage
 	}
 
 	/**
+	 * @param where
+	 *            a position
+	 * @return the notifications of the position
+	 */
+	Notifications notificationsAt(NotificationPosition where)
+	{
+		return elsewhere.getOrDefault(where, getNotifications());
+	}
+
+	/**
 	 * @return the notification the form says to show
 	 */
 	Notification newNotification()
 	{
 		Notification notification = Notification.of(type, message).setTitle(title)
-			.setPosition(position).setTimeout(timeout < 0 ? null : Duration.ofMillis(timeout))
+			.setTimeout(timeout < 0 ? null : Duration.ofMillis(timeout))
 			.setEscapeBody(!html);
 		return "note".equals(type) ? notification.setIcon(NOTE_ICON) : notification;
 	}

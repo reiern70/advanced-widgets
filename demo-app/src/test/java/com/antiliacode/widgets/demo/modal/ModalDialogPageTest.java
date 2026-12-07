@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.Serializable;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.antiliacode.widgets.demo.DemoSession;
+import com.antiliacode.widgets.demo.Shown;
 import com.antiliacode.widgets.demo.WicketApplication;
 import com.antiliacode.widgets.modal.Modal;
 
@@ -106,7 +108,7 @@ class ModalDialogPageTest
 			Locale.ENGLISH);
 		tester.assertErrorMessages(expected.values().toArray(new Serializable[0]));
 		// the form in the dialog shows its errors, which are not notifications
-		assertFalse(tester.getLastResponseAsString().contains("Wicket.Notifications.show"));
+		assertTrue(Shown.in(tester.getLastResponseAsString()).isEmpty());
 
 		form = tester.newFormTester(FORM);
 		form.setValue("name", "Margaret Hamilton");
@@ -115,8 +117,8 @@ class ModalDialogPageTest
 
 		tester.assertInfoMessages("Added Margaret Hamilton.");
 		// the page's message is a notification of its base page
-		tester.assertContains("Wicket.Notifications.show\\(\"[^\"]+\", \\{\"type\":\"info\"," +
-			"\"title\":\"Information\",\"body\":\"Added Margaret Hamilton.\"\\}\\);");
+		assertEquals(List.of("info Information Added Margaret Hamilton."),
+			Shown.textsIn(tester.getLastResponseAsString()));
 		assertTrue(DemoSession.get().getTeam().list().stream()
 			.anyMatch(member -> member.getName().equals("Margaret Hamilton")));
 	}

@@ -789,8 +789,7 @@ class CodeEditorTest extends WicketTestCase
 		String message = "editor, line 1, column 4: a value was expected, not ']'.";
 		assertEquals(message, sentErrors(editor).getJSONObject(0).getString("message"));
 		// a toast too
-		tester.assertContains("Wicket\\.Notifications\\.show\\(");
-		tester.assertContains("a value was expected");
+		tester.assertContains("data-type=\"error\" data-timeout=\"0\">.*a value was expected");
 
 		// the notifications rendered the message, which Wicket took away: the editor goes on
 		// showing the error, also as the browser sends its state

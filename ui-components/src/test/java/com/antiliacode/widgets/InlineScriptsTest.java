@@ -74,10 +74,9 @@ class InlineScriptsTest extends WicketTestCase
 		List<String> scripts = blocks(SCRIPT, page);
 		assertCleanScripts(scripts, page);
 		// each component wrote the value, escaped
-		for (String component : List.of("Wicket.Notifications.show(", "Wicket.CodeEditor.attach(",
-			"Wicket.MarkdownPreview.attach(", "Wicket.RichTextEditor.attach(", "Wicket.Menu.attach(",
-			"Wicket.Tabs.attach(", "Wicket.Breadcrumb.attach(", "Wicket.Desktop.attach(",
-			"Wicket.DatePicker.attach("))
+		for (String component : List.of("Wicket.CodeEditor.attach(", "Wicket.MarkdownPreview.attach(",
+			"Wicket.RichTextEditor.attach(", "Wicket.Menu.attach(", "Wicket.Tabs.attach(",
+			"Wicket.Breadcrumb.attach(", "Wicket.Desktop.attach(", "Wicket.DatePicker.attach("))
 		{
 			String script = scripts.stream().filter(each -> each.contains(component)).findFirst()
 				.orElseThrow(() -> new AssertionError("no script calls " + component));
@@ -100,8 +99,8 @@ class InlineScriptsTest extends WicketTestCase
 		String response = tester.getLastResponseAsString();
 		List<String> scripts = blocks(SCRIPT, response);
 		assertCleanScripts(scripts, response);
-		for (String component : List.of("Wicket.Notifications.show(", "Wicket.CodeEditor.of(",
-			"Wicket.RichTextEditor.of(", "Wicket.Popover.show("))
+		for (String component : List.of("Wicket.CodeEditor.of(", "Wicket.RichTextEditor.of(",
+			"Wicket.Popover.show("))
 		{
 			assertTrue(scripts.stream().anyMatch(each -> each.contains(component) &&
 				each.contains(ESCAPED)), component + " writes the value: " + response);

@@ -13,87 +13,59 @@
  */
 
 /*
- * antilia-notifications.js: registers Wicket.Notifications for the Notifications of ui-components,
- * which calls Wicket.Notifications.attach(id, options) each time it renders, then show(id,
- * notification) for each notification, on rendering or via Ajax. The notifications go when an
- * update of the page removes the element.
+ * antilia-notifications.js: the notifications of @antilia/rendered on the markup Notifications of ui-components writes,
+ * started with the Wicket adapter once the document is ready; and Wicket.Notifications, deprecated, whose show and
+ * closeAll are the calls Notifications.show and closeAll make in an Ajax answer.
  */
 
-import { Notifications, type NotificationHandle, type NotificationOptions,
-	type NotificationsOptions } from '../notifications.js';
-import { useWicketHost, wicket } from './host.js';
+import { WICKET_CALL_TOPIC, wicketAdapter } from '@antilia/rendered/adapters/wicket';
+import { CLOSE_ALL, SHOW, startNotifications } from '@antilia/rendered/notifications';
 
-const instances = new Map<string, Notifications>();
+import { wicket } from './host.js';
 
-const WicketNotifications = {
+type Publish = (topic: string, ...payload: unknown[]) => void;
 
-	/**
-	 * Makes an element show notifications, again when it was rendered anew.
-	 *
-	 * @param id the markup id of the element
-	 * @param options where notifications go, how long they stay and the texts
-	 */
-	attach(id: string, options: NotificationsOptions): void {
-		const element = document.getElementById(id);
-		const current = instances.get(id);
-		if (current?.element === element) {
-			current.configure(options);
-			return;
-		}
-		current?.destroy();
-		instances.delete(id);
-		if (element) {
-			instances.set(id, new Notifications(element, options));
-		}
-	},
-
-	/**
-	 * Shows a notification.
-	 *
-	 * @param id the markup id of the element of the notifications
-	 * @param notification the type, the title, the body and how long it stays
-	 * @returns the notification shown, nothing when the element is not in the page
-	 */
-	show(id: string, notification: NotificationOptions): NotificationHandle | undefined {
-		return WicketNotifications.of(id)?.show(notification);
-	},
-
-	/**
-	 * Closes every notification of an element.
-	 *
-	 * @param id the markup id of the element
-	 */
-	closeAll(id: string): void {
-		WicketNotifications.of(id)?.closeAll();
-	},
-
-	/**
-	 * @param id the markup id of the element
-	 * @returns the notifications of the element, if it is in the page
-	 */
-	of(id: string): Notifications | undefined {
-		const notifications = instances.get(id);
-		if (notifications && !notifications.element.isConnected) {
-			notifications.destroy();
-			instances.delete(id);
-			return undefined;
-		}
-		return notifications;
-	},
-
-	/**
-	 * Takes the notifications of an element away.
-	 *
-	 * @param id the markup id of the element
-	 */
-	detach(id: string): void {
-		instances.get(id)?.destroy();
-		instances.delete(id);
-	}
-};
+/** Publishes the call of the name, as an Ajax answer does. */
+function call(name: string, payload: unknown): void {
+	(wicket().Event as { publish?: Publish } | undefined)?.publish?.(WICKET_CALL_TOPIC + name, payload);
+}
 
 const Wicket = wicket();
 if (Wicket.Notifications === undefined) {
-	useWicketHost();
-	Wicket.Notifications = WicketNotifications;
+	Wicket.Notifications = {
+		/** @deprecated Notifications writes its markup, which the notifications start on. */
+		attach(): void {},
+
+		/**
+		 * @deprecated Notifications.show(notification) on the server; shows a notification of its type, title, body and
+		 *             timeout, in the notifications of the page, the element aside.
+		 */
+		show(_id: string, notification: unknown): undefined {
+			const { type, title, body, timeout } = (typeof notification === 'object' && notification !== null
+				? notification : {}) as Record<string, unknown>;
+			call(SHOW, { type, title, body, timeout });
+			return undefined;
+		},
+
+		/** @deprecated Notifications.closeAll() on the server; closes every notification of the page. */
+		closeAll(): void {
+			call(CLOSE_ALL, {});
+		},
+
+		/** @deprecated the notifications have no object of their own. */
+		of(): undefined {
+			return undefined;
+		},
+
+		/** @deprecated the notifications of an element go with it. */
+		detach(): void {}
+	};
+	const start = (): void => {
+		startNotifications(wicketAdapter());
+	};
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', start, { once: true });
+	} else {
+		start();
+	}
 }

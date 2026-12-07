@@ -64,6 +64,7 @@ What 11.0.0-RC12 has, and:
 - `DropdownBehavior` writes the drop-down contract's markup and starts `@antilia/rendered`'s module, with no inline script; `Wicket.Dropdown.attach` and `of(select).update()` stay, deprecated (#213).
 - The upload fields' contract and module take what `ResumableUploadField` sets: a button picker, the files at most and at once, a start by hand, a warning before leaving the page, no question on reconnecting, nothing remembered or recalled, uploads a server offers to continue, the events `uploaded`, `failed` and `canceled` and the calls `antilia.upload.start`, `pause`, `resume` and `cancel`; a contract's state may be `required: false`, and an attribute's value the server's (`server`) (#213).
 - `ResumableUploadField` writes the upload fields' contract markup and uploads with `@antilia/rendered`'s module, with no inline script, the field's grant on every request; `Wicket.Upload.resumable` and the timing settings stay, deprecated and unused, and the core's and Bails' copies of the uploader are gone (#213).
+- `Notifications` writes the notifications' contract markup, every notification included, and shows them with `@antilia/rendered`'s module; `Notification.setPosition` and `Wicket.Notifications` are deprecated, the contract takes a type of one's own, a notification without a close button and a call closing all (#213, #240).
 
 **Upgrading:**
 

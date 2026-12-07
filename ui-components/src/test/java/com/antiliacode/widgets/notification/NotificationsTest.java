@@ -15,13 +15,19 @@ package com.antiliacode.widgets.notification;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+import org.apache.wicket.Component;
 import org.apache.wicket.MarkupContainer;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.ajax.markup.html.AjaxLink;
@@ -29,6 +35,7 @@ import org.apache.wicket.feedback.ErrorLevelFeedbackMessageFilter;
 import org.apache.wicket.feedback.FeedbackMessage;
 import org.apache.wicket.markup.IMarkupResourceStreamProvider;
 import org.apache.wicket.markup.html.WebPage;
+import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.link.Link;
 import org.apache.wicket.markup.html.panel.FeedbackPanel;
 import org.apache.wicket.util.resource.IResourceStream;
@@ -39,23 +46,139 @@ import org.junit.jupiter.api.Test;
 
 class NotificationsTest extends WicketTestCase
 {
+	/** A notification written for the browser to show, up to the end of its countdown. */
+	private static final Pattern SHOWN = Pattern.compile("<div class=\"([^\"]*)\" id=\"([^\"]*~\\d+)\" " +
+		"aria-labelledby=\"[^\"]*\" role=\"([a-z]+)\" aria-atomic=\"true\" data-type=\"([^\"]*)\" " +
+		"data-timeout=\"(\\d+)\">(.*?)<div class=\"[^\"]*\" hidden=\"\"></div></div>", Pattern.DOTALL);
+
+	/**
+	 * A notification the component wrote for the browser to show.
+	 *
+	 * @param classes
+	 *            its CSS classes
+	 * @param id
+	 *            its id
+	 * @param role
+	 *            its role
+	 * @param type
+	 *            its type
+	 * @param timeout
+	 *            how long it stays, in milliseconds
+	 * @param inside
+	 *            its markup inside, but its countdown
+	 */
+	private record Shown(String classes, String id, String role, String type, long timeout,
+		String inside)
+	{
+		/** @return its title */
+		String title()
+		{
+			return find("-title\">(.*?)</span>");
+		}
+
+		/** @return its body, {@code null} for none */
+		String body()
+		{
+			return find("<div class=\"antilia-notification-body\">(.*?)</div>");
+		}
+
+		/** @return the path of its icon, {@code null} for none */
+		String icon()
+		{
+			return find("<path d=\"([^\"]*)\">");
+		}
+
+		/** @return whether it has a button closing it */
+		boolean closable()
+		{
+			return inside.contains("<button type=\"submit\" class=\"antilia-notification-close\"");
+		}
+
+		private String find(String regex)
+		{
+			Matcher matcher = Pattern.compile(regex, Pattern.DOTALL).matcher(inside);
+			return matcher.find() ? matcher.group(1) : null;
+		}
+	}
+
+	/** @return the notifications the last response wrote for the browser to show */
+	private List<Shown> shown()
+	{
+		List<Shown> shown = new ArrayList<>();
+		Matcher matcher = SHOWN.matcher(tester.getLastResponseAsString());
+		while (matcher.find())
+		{
+			shown.add(new Shown(matcher.group(1), matcher.group(2), matcher.group(3),
+				matcher.group(4), Long.parseLong(matcher.group(5)), matcher.group(6)));
+		}
+		return shown;
+	}
+
+	/** @return the notifications the last response wrote, as their type, title and body */
+	private List<String> shownTexts()
+	{
+		return shown().stream().map(each -> each.type() + " " + each.title() + " " + each.body())
+			.toList();
+	}
+
+	/** @return the tag of the last response with the attribute */
+	private TagTester tag(String attribute)
+	{
+		List<TagTester> tags = TagTester.createTags(tester.getLastResponseAsString(),
+			tag -> tag.getAttributes().containsKey(attribute), true);
+		assertFalse(tags.isEmpty(), "no tag with " + attribute);
+		return tags.get(0);
+	}
+
+	/** @return the tag of the template of the type */
+	private TagTester template(NotificationType type)
+	{
+		return TagTester.createTagByAttribute(tester.getLastResponseAsString(),
+			"data-antilia-notification", type.cssName());
+	}
+
+	/** @return the stack of the notifications arriving, which an Ajax answer writes anew */
+	private static Component incoming(TestPage page)
+	{
+		return page.notifications.get("host:form:incoming");
+	}
+
 	@Test
-	void rendersAnElementTheScriptStacksTheNotificationsIn()
+	void writesTheElementOfTheNotificationsAsTheContractHasIt()
 	{
 		TestPage page = tester.startPage(new TestPage(page1 -> {
 		}));
 
 		TagTester element = tester.getTagByWicketId("notifications");
-		assertEquals("antilia-notifications", element.getAttribute("class"));
-		String id = page.notifications.getMarkupId();
-		assertEquals(id, element.getAttribute("id"));
-		assertEquals("", element.getValue());
+		assertEquals(page.notifications.getMarkupId(), element.getAttribute("id"));
+		TagTester host = tag("data-antilia-notifications");
+		assertEquals("antilia-notifications", host.getAttribute("class"));
+		assertEquals("top-right", host.getAttribute("data-antilia-notifications"));
+		assertEquals("5", host.getAttribute("data-max"));
+		assertEquals("true", host.getAttribute("data-pause-on-hover"));
+		TagTester live = tag("data-antilia-notifications-live");
+		assertEquals("antilia-notifications-stack antilia-notifications-stack-top-right",
+			live.getAttribute("class"));
+		assertEquals("polite", live.getAttribute("aria-live"));
+		assertEquals("Notifications", live.getAttribute("aria-label"));
+		assertEquals("", live.getValue());
+		assertEquals("post", tag("method").getAttribute("method"));
+		assertEquals("", tag("data-antilia-notifications-incoming").getValue());
+		assertTrue(shown().isEmpty());
+		for (NotificationType type : NotificationType.values())
+		{
+			String template = template(type).getValue();
+			assertTrue(template.contains("data-type=\"" + type.cssName() + "\""), template);
+			assertTrue(template.contains("<button type=\"button\" class=\"antilia-notification-close\" " +
+				"title=\"Close\" aria-label=\"Close\">"), template);
+		}
+		assertTrue(template(NotificationType.SUCCESS).getValue().contains(
+			"<span class=\"antilia-notification-title\">Success</span>"));
+		assertTrue(template(NotificationType.ERROR).getValue().contains("data-timeout=\"0\""));
+		assertTrue(template(NotificationType.INFO).getValue().contains("data-timeout=\"5000\""));
 		tester.assertContains("antilia-notifications.*\\.js");
 		tester.assertContains("antilia-notifications.*\\.css");
-		tester.assertContains("Wicket.Notifications.attach\\(\"" + id + "\", \\{\"position\":" +
-			"\"top-right\",\"timeout\":5000,\"errorTimeout\":0,\"max\":5,\"pauseOnHover\":true," +
-			"\"closeLabel\":\"Close\",\"label\":\"Notifications\"\\}\\);");
-		assertFalse(tester.getLastResponseAsString().contains("Wicket.Notifications.show"));
+		assertFalse(tester.getLastResponseAsString().contains("Wicket.Notifications"), "no script");
 		assertFalse(tester.getLastResponseAsString().contains("style="), "no inline style");
 	}
 
@@ -67,9 +190,18 @@ class NotificationsTest extends WicketTestCase
 			.setPosition(NotificationPosition.BOTTOM_CENTER).setTimeout(Duration.ZERO)
 			.setErrorTimeout(Duration.ofSeconds(20)).setMax(3).setPauseOnHover(false)));
 
-		tester.assertContains("\\{\"position\":\"bottom-center\",\"timeout\":0," +
-			"\"errorTimeout\":20000,\"max\":3," +
-			"\"pauseOnHover\":false,\"closeLabel\":\"Schließen\",\"label\":\"Mitteilungen\"\\}");
+		TagTester host = tag("data-antilia-notifications");
+		assertEquals("bottom-center", host.getAttribute("data-antilia-notifications"));
+		assertEquals("3", host.getAttribute("data-max"));
+		assertEquals("false", host.getAttribute("data-pause-on-hover"));
+		TagTester incoming = tag("data-antilia-notifications-incoming");
+		assertEquals("antilia-notifications-stack antilia-notifications-stack-bottom-center",
+			incoming.getAttribute("class"));
+		assertEquals("Mitteilungen", incoming.getAttribute("aria-label"));
+		assertTrue(template(NotificationType.INFO).getValue().contains("data-timeout=\"0\""));
+		assertTrue(template(NotificationType.ERROR).getValue().contains("data-timeout=\"20000\""));
+		assertTrue(template(NotificationType.WARNING).getValue().contains(
+			"title=\"Schließen\" aria-label=\"Schließen\""));
 	}
 
 	@Test
@@ -78,17 +210,24 @@ class NotificationsTest extends WicketTestCase
 		TestPage page = tester.startPage(new TestPage(test -> test.notifications.show(Notification
 			.success("The user was saved.").setTitle("Saved"))));
 
-		String id = page.notifications.getMarkupId();
-		String response = tester.getLastResponseAsString();
-		tester.assertContains("Wicket.Notifications.show\\(\"" + id + "\", \\{\"type\":\"success\"," +
-			"\"title\":\"Saved\",\"body\":\"The user was saved.\"\\}\\);");
-		assertTrue(response.indexOf("Wicket.Notifications.attach") <
-			response.indexOf("Wicket.Notifications.show"));
+		List<Shown> shown = shown();
+		assertEquals(1, shown.size());
+		Shown saved = shown.get(0);
+		assertEquals(page.notifications.getMarkupId() + "~1", saved.id());
+		assertEquals("antilia-notification antilia-notification-success", saved.classes());
+		assertEquals("status", saved.role());
+		assertEquals("success", saved.type());
+		assertEquals(5000, saved.timeout());
+		assertEquals("Saved", saved.title());
+		assertEquals("The user was saved.", saved.body());
+		assertTrue(saved.closable());
+		assertTrue(saved.icon().startsWith("M12 2C6.48"));
+		assertTrue(tag("data-antilia-notifications-incoming").getValue().contains(saved.id()));
 		assertTrue(page.notifications.getPending().isEmpty());
 
 		// shown once only
 		tester.startPage(page);
-		assertFalse(tester.getLastResponseAsString().contains("Wicket.Notifications.show"));
+		assertTrue(shown().isEmpty());
 	}
 
 	@Test
@@ -103,13 +242,30 @@ class NotificationsTest extends WicketTestCase
 
 		tester.clickLink("ajax");
 
-		tester.assertContains("Wicket.Notifications.show\\(\"" + page.notifications.getMarkupId() +
-			"\", \\{\"type\":\"note\",\"title\":\"Note\",\"body\":\"Remember\",\"timeout\":10000," +
-			"\"closable\":false,\"position\":\"top-left\",\"icon\":\"M0 0h24v24H0z\"," +
-			"\"className\":\"mine\"\\}\\);");
+		tester.assertComponentOnAjaxResponse(incoming(page));
 		tester.assertComponentOnAjaxResponse(page.get("ajax"));
-		assertFalse(tester.getLastResponseAsString().contains("Wicket.Notifications.attach"));
+		List<Shown> shown = shown();
+		assertEquals(1, shown.size());
+		Shown note = shown.get(0);
+		assertEquals(page.notifications.getMarkupId() + "~1", note.id());
+		assertEquals("antilia-notification antilia-notification-note mine", note.classes());
+		assertEquals("status", note.role());
+		assertEquals("note", note.type());
+		assertEquals(10000, note.timeout());
+		assertEquals("Note", note.title());
+		assertEquals("Remember", note.body());
+		assertFalse(note.closable());
+		assertEquals("M0 0h24v24H0z", note.icon());
+		String response = tester.getLastResponseAsString();
+		assertFalse(response.contains("top-left"), "a notification's position is ignored");
+		assertFalse(response.contains("data-antilia-notifications-live"), "only those arriving");
+		assertFalse(response.contains("Wicket.Notifications"), "no script");
 		assertTrue(page.notifications.getPending().isEmpty());
+
+		page.onAjax = target -> page.notifications.show(Notification.of("Note 2!", "Again"));
+		tester.clickLink("ajax");
+		assertEquals(List.of(page.notifications.getMarkupId() + "~2 note-2"), shown().stream()
+			.map(each -> each.id() + " " + each.type()).toList(), "a new id, the type as named");
 	}
 
 	@Test
@@ -122,12 +278,16 @@ class NotificationsTest extends WicketTestCase
 
 		tester.clickLink("link");
 
-		tester.assertContains("Wicket.Notifications.show\\(\"" + page.notifications.getMarkupId() +
-			"\", \\{\"type\":\"warning\",\"body\":\"Careful\",\"icon\":false\\}\\);");
+		List<Shown> shown = shown();
+		assertEquals(1, shown.size());
+		assertEquals("alert", shown.get(0).role());
+		assertEquals("Careful", shown.get(0).body());
+		assertEquals("", shown.get(0).title());
+		assertNull(shown.get(0).icon());
 	}
 
 	@Test
-	void closesAllNotificationsViaAjax()
+	void closesAllNotificationsViaAjaxBeforeShowingThoseOfTheAnswer()
 	{
 		TestPage page = tester.startPage(new TestPage(test -> {
 		}));
@@ -135,8 +295,19 @@ class NotificationsTest extends WicketTestCase
 
 		tester.clickLink("ajax");
 
-		tester.assertContains("Wicket.Notifications.closeAll\\(\"" +
-			page.notifications.getMarkupId() + "\"\\);");
+		String closeAll = "Wicket.Event.publish(\"/antilia/call/antilia.notifications.close-all\", {});";
+		String response = tester.getLastResponseAsString();
+		assertTrue(response.contains(closeAll), response);
+		assertTrue(shown().isEmpty());
+
+		page.onAjax = target -> page.notifications.show(Notification.info("Kept"))
+			.closeAll().show(Notification.info("New"));
+		tester.clickLink("ajax");
+		response = tester.getLastResponseAsString();
+		assertEquals(List.of("info  New"), shownTexts());
+		// Wicket's script runs priority evaluations before it replaces the components
+		assertTrue(Pattern.compile("<priority-evaluate>((?!</priority-evaluate>).)*" +
+			Pattern.quote(closeAll), Pattern.DOTALL).matcher(response).find(), response);
 	}
 
 	@Test
@@ -160,13 +331,11 @@ class NotificationsTest extends WicketTestCase
 			test.fatal("Broken");
 		}));
 
-		String id = page.notifications.getMarkupId();
-		tester.assertContains("Wicket.Notifications.show\\(\"" + id + "\", \\{\"type\":\"error\"," +
-			"\"title\":\"Error\",\"body\":\"Wrong\"\\}\\);");
-		tester.assertContains("\\{\"type\":\"warning\",\"title\":\"Warning\",\"body\":\"Careful\"\\}");
-		tester.assertContains("\\{\"type\":\"success\",\"title\":\"Success\",\"body\":\"Saved\"\\}");
-		tester.assertContains("\\{\"type\":\"info\",\"title\":\"Information\",\"body\":\"Note this\"\\}");
-		tester.assertContains("\\{\"type\":\"error\",\"title\":\"Error\",\"body\":\"Broken\"\\}");
+		// the newest first at the top
+		assertEquals(List.of("error Error Broken", "info Information Note this",
+			"success Success Saved", "warning Warning Careful", "error Error Wrong"), shownTexts());
+		assertEquals(List.of(0L, 5000L, 5000L, 5000L, 0L), shown().stream().map(Shown::timeout)
+			.toList(), "errors stay");
 		assertTrue(page.getFeedbackMessages().toList().stream().allMatch(FeedbackMessage::isRendered));
 	}
 
@@ -180,11 +349,12 @@ class NotificationsTest extends WicketTestCase
 
 		tester.clickLink("ajax");
 
-		tester.assertContains("Wicket.Notifications.show\\(\"" + page.notifications.getMarkupId() +
-			"\", \\{\"type\":\"error\",\"title\":\"Error\",\"body\":\"Mal\"\\}\\);");
+		tester.assertComponentOnAjaxResponse(incoming(page));
+		assertEquals(List.of("error Error Mal"), shownTexts());
 		page.onAjax = target -> page.success("Bien");
 		tester.clickLink("ajax");
-		tester.assertContains("\\{\"type\":\"success\",\"title\":\"Éxito\",\"body\":\"Bien\"\\}");
+		assertEquals(List.of("success Éxito Bien"), shownTexts());
+		assertEquals(page.notifications.getMarkupId() + "~2", shown().get(0).id());
 		assertFalse(tester.getLastResponseAsString().contains("Mal"), "shown once only");
 	}
 
@@ -201,8 +371,7 @@ class NotificationsTest extends WicketTestCase
 
 		tester.clickLink("link");
 
-		tester.assertContains(
-			"\\{\"type\":\"success\",\"title\":\"Success\",\"body\":\"Signed in\"\\}");
+		assertEquals(List.of("success Success Signed in"), shownTexts());
 		assertTrue(tester.getSession().getFeedbackMessages().toList().stream()
 			.allMatch(FeedbackMessage::isRendered));
 
@@ -227,14 +396,13 @@ class NotificationsTest extends WicketTestCase
 		tester.clickLink("link");
 
 		TestPage next = (TestPage)tester.getLastRenderedPage();
-		tester.assertContains("Wicket.Notifications.show\\(\"" + next.notifications.getMarkupId() +
-			"\", \\{\"type\":\"success\",\"title\":\"GitHub\"," +
-			"\"body\":\"You are signed in.\"\\}\\);");
+		assertEquals(List.of("success GitHub You are signed in."), shownTexts());
+		assertEquals(next.notifications.getMarkupId() + "~1", shown().get(0).id());
 		assertTrue(SessionNotifications.getPending().isEmpty());
 		assertFalse(tester.getSession().isTemporary(), "bound, to last until the next request");
 
 		tester.startPage(next);
-		assertFalse(tester.getLastResponseAsString().contains("Wicket.Notifications.show"));
+		assertTrue(shown().isEmpty());
 	}
 
 	@Test
@@ -246,8 +414,8 @@ class NotificationsTest extends WicketTestCase
 
 		tester.clickLink("ajax");
 
-		tester.assertContains("Wicket.Notifications.show\\(\"" + page.notifications.getMarkupId() +
-			"\", \\{\"type\":\"info\",\"body\":\"Elsewhere\"\\}\\);");
+		tester.assertComponentOnAjaxResponse(incoming(page));
+		assertEquals(List.of("info  Elsewhere"), shownTexts());
 		assertTrue(SessionNotifications.getPending().isEmpty());
 	}
 
@@ -261,7 +429,7 @@ class NotificationsTest extends WicketTestCase
 			test.warn("Shown");
 		}));
 
-		tester.assertContains("\"body\":\"Shown\"");
+		assertEquals(List.of("warning Warning Shown"), shownTexts());
 		assertFalse(tester.getLastResponseAsString().contains("Hidden"));
 	}
 
@@ -273,14 +441,17 @@ class NotificationsTest extends WicketTestCase
 			test.error("Elsewhere");
 		}));
 
-		assertFalse(tester.getLastResponseAsString().contains("Wicket.Notifications.show"));
+		assertTrue(shown().isEmpty());
 		assertFalse(page.notifications.isShowFeedback());
 	}
 
 	@Test
 	void letsASubclassChooseTheNotificationOfAFeedbackMessage()
 	{
-		tester.startPage(new TestPage(test -> test.error("Stays"))
+		tester.startPage(new TestPage(test -> {
+			test.error("Stays");
+			test.info("Not shown");
+		})
 		{
 			private static final long serialVersionUID = 1L;
 
@@ -301,19 +472,21 @@ class NotificationsTest extends WicketTestCase
 			}
 		});
 
-		tester.assertContains("\\{\"type\":\"error\",\"title\":\"Error\",\"body\":\"Stays\"," +
-			"\"timeout\":30000\\}");
+		assertEquals(List.of("error Error Stays"), shownTexts());
+		assertEquals(30000, shown().get(0).timeout());
 	}
 
 	@Test
 	void takesABodyOfMarkupWhenToldTo()
 	{
-		TestPage page = tester.startPage(new TestPage(test -> test.notifications.show(Notification
-			.success("<b>Ada</b> was saved.").setEscapeBody(false))));
+		TestPage page = tester.startPage(new TestPage(test -> {
+			test.notifications.show(Notification.success("<b>Ada</b> was saved.")
+				.setEscapeBody(false));
+			test.notifications.show(Notification.info("<b>Bob</b>").setTitle("<i>Title</i>"));
+		}));
 
-		tester.assertContains("\\{\"type\":\"success\"," +
-			"\"body\":\"\\\\u003cb\\\\u003eAda\\\\u003c\\\\/b\\\\u003e was saved.\"," +
-			"\"html\":true\\}");
+		assertEquals(List.of("info &lt;i&gt;Title&lt;/i&gt; &lt;b&gt;Bob&lt;/b&gt;",
+			"success  <b>Ada</b> was saved."), shownTexts());
 		assertFalse(Notification.info("x").toJson().has("html"), "text by default");
 		assertFalse(Notification.info(null).setEscapeBody(false).toJson().has("html"), "no body");
 
@@ -322,7 +495,7 @@ class NotificationsTest extends WicketTestCase
 			page.info("<i>Note</i>");
 		};
 		tester.clickLink("link");
-		tester.assertContains("\"body\":\"\\\\u003ci\\\\u003eNote\\\\u003c\\\\/i\\\\u003e\",\"html\":true");
+		assertEquals(List.of("info Information <i>Note</i>"), shownTexts());
 	}
 
 	@Test
@@ -335,8 +508,7 @@ class NotificationsTest extends WicketTestCase
 			test.info("A notification");
 		}));
 
-		assertFalse(tester.getLastResponseAsString().contains("\"body\":\"In the panel\""));
-		tester.assertContains("\"body\":\"A notification\"");
+		assertEquals(List.of("info Information A notification"), shownTexts());
 		tester.assertContains("In the panel");
 
 		page.feedback.setFilter(null).setOutputMarkupId(true);
@@ -345,13 +517,13 @@ class NotificationsTest extends WicketTestCase
 			target.add(page.feedback);
 		};
 		tester.clickLink("ajax");
-		assertFalse(tester.getLastResponseAsString().contains("Wicket.Notifications.show"));
+		assertTrue(shown().isEmpty());
 		tester.assertComponentOnAjaxResponse(page.feedback);
 
 		// the panel does not render, so the message becomes a notification
 		page.onAjax = target -> page.warn("Not in the panel");
 		tester.clickLink("ajax");
-		tester.assertContains("\"body\":\"Not in the panel\"");
+		assertEquals(List.of("warning Warning Not in the panel"), shownTexts());
 	}
 
 	@Test
@@ -366,9 +538,50 @@ class NotificationsTest extends WicketTestCase
 
 		tester.clickLink("ajax");
 
-		assertFalse(tester.getLastResponseAsString().contains("Wicket.Notifications.show"));
+		assertTrue(shown().isEmpty());
+		assertFalse(tester.getLastResponseAsString().contains("data-antilia-notifications"));
 		assertEquals(1, page.notifications.getPending().size());
 		assertEquals(1, SessionNotifications.getPending().size());
+	}
+
+	@Test
+	void writesTheNewestAsManyAsAStackShowsFirstAtTheTopAndLastAtTheBottom()
+	{
+		TestPage page = tester.startPage(new TestPage(test -> {
+			test.notifications.setMax(2);
+			for (String each : List.of("1", "2", "3"))
+			{
+				test.notifications.show(Notification.info(each));
+			}
+		}));
+
+		String id = page.notifications.getMarkupId();
+		assertEquals(List.of(id + "~2 3", id + "~1 2"), shown().stream()
+			.map(each -> each.id() + " " + each.body()).toList());
+
+		page.notifications.setPosition(NotificationPosition.BOTTOM_LEFT);
+		page.onAjax = target -> List.of("4", "5", "6")
+			.forEach(each -> page.notifications.show(Notification.info(each)));
+		tester.clickLink("ajax");
+		assertEquals(List.of(id + "~3 5", id + "~4 6"), shown().stream()
+			.map(each -> each.id() + " " + each.body()).toList());
+	}
+
+	@Test
+	void writesNoFormInAForm()
+	{
+		tester.startPage(new FormPage());
+
+		assertEquals(1, tester.getLastResponseAsString().split("<form", -1).length - 1,
+			"the page's form only");
+		assertTrue(Pattern.compile("<div[^>]*><section[^>]*data-antilia-notifications-incoming")
+			.matcher(tester.getLastResponseAsString()).find(), tester.getLastResponseAsString());
+		// its close button would post the page's form
+		String incoming = tester.getLastResponseAsString()
+			.split("data-antilia-notifications-incoming", 2)[1];
+		assertTrue(incoming.contains("<button type=\"button\" class=\""), incoming);
+		assertFalse(tester.getLastResponseAsString().contains("type=\"submit\""),
+			tester.getLastResponseAsString());
 	}
 
 	@Test
@@ -386,12 +599,15 @@ class NotificationsTest extends WicketTestCase
 	}
 
 	@Test
-	void namesTheTypesAndPositionsAsTheScriptDoes()
+	void namesTheTypesAndPositionsAsTheContractDoes()
 	{
 		assertEquals("info", NotificationType.INFO.cssName());
 		assertEquals("bottom-right", NotificationPosition.BOTTOM_RIGHT.cssName());
 		assertEquals(NotificationType.INFO, NotificationType.of(new FeedbackMessage(null, "x",
 			FeedbackMessage.DEBUG)));
+		assertEquals("note-2", Notifications.typeName(" Note 2! "));
+		assertEquals("info", Notifications.typeName("2nd"));
+		assertEquals("info", Notifications.typeName("Ärger"));
 		Notification notification = Notification.error("Body").setTitle("Title");
 		assertEquals("error", notification.getType());
 		assertEquals("Body", notification.getBody());
@@ -403,6 +619,29 @@ class NotificationsTest extends WicketTestCase
 		assertEquals(null, notification.getCssClass());
 		assertTrue(notification.isEscapeBody());
 		assertEquals(Duration.ZERO, new Notifications("n").getErrorTimeout());
+	}
+
+	/**
+	 * A page with the notifications in a form.
+	 */
+	public static class FormPage extends WebPage implements IMarkupResourceStreamProvider
+	{
+		private static final long serialVersionUID = 1L;
+
+		FormPage()
+		{
+			Form<Void> form = new Form<>("form");
+			add(form);
+			form.add(new Notifications("notifications").show(Notification.info("Saved")));
+		}
+
+		@Override
+		public IResourceStream getMarkupResourceStream(MarkupContainer container,
+			Class<?> containerClass)
+		{
+			return new StringResourceStream("<html><head></head><body><form wicket:id=\"form\">" +
+				"<div wicket:id=\"notifications\"></div></form></body></html>");
+		}
 	}
 
 	/**

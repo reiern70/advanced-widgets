@@ -29,7 +29,6 @@ import type { ChipsOptions } from '../../src/bails/widgets/chips.js';
 import type { Rows, TableOptions } from '../../src/bails/widgets/data-table.js';
 import type { DialogSettings } from '../../src/bails/widgets/dialog.js';
 import type { MenuOptions } from '../../src/bails/widgets/menu.js';
-import type { NotificationsSettings } from '../../src/bails/widgets/notifications.js';
 import type { TabsOptions } from '../../src/bails/widgets/tabs.js';
 import autocomplete from '../../src/bails/fixtures/autocomplete.json';
 import chips from '../../src/bails/fixtures/chips.json';
@@ -38,7 +37,6 @@ import dataTable from '../../src/bails/fixtures/data-table.json';
 import datePicker from '../../src/bails/fixtures/date-picker.json';
 import dialog from '../../src/bails/fixtures/dialog.json';
 import menu from '../../src/bails/fixtures/menu.json';
-import notifications from '../../src/bails/fixtures/notifications.json';
 import tabs from '../../src/bails/fixtures/tabs.json';
 
 /** The keys of T it cannot do without, not those of its index signature, as Record<string, string> has. */
@@ -75,7 +73,6 @@ const FIXTURES: Record<string, Record<string, unknown>> = {
 	'date-picker': datePicker satisfies Cases<DatePickerOptions, typeof datePicker>,
 	dialog: dialog satisfies Cases<DialogSettings, typeof dialog>,
 	menu: menu satisfies Cases<MenuOptions, typeof menu>,
-	notifications: notifications satisfies Cases<NotificationsSettings, typeof notifications>,
 	tabs: tabs satisfies Cases<TabsOptions, typeof tabs>
 };
 
@@ -171,15 +168,6 @@ const PAGES: Record<string, { markup: (attribute: string, options: never) => str
 			expect(document.getElementById('main-item-file')!.getAttribute('aria-haspopup')).toBe('menu');
 		}
 	},
-	notifications: {
-		markup: (attribute) => `<div id="notes" data-antilia="notifications" data-antilia-options='${attribute}'></div>`,
-		started: (options: NotificationsSettings) => {
-			for (const shown of options.show ?? []) {
-				expect(document.body.textContent).toContain(shown.body);
-				expect(document.body.textContent).toContain(shown.title ?? options.titles?.[shown.type] ?? '');
-			}
-		}
-	},
 	tabs: {
 		markup: (attribute) =>
 			`<div id="settings" class="antilia-tabs" data-antilia="tabs" data-antilia-options='${attribute}' ` +
@@ -218,7 +206,6 @@ async function mounter() {
 		import('../../src/bails/widgets/date-picker.js'),
 		import('../../src/bails/widgets/dialog.js'),
 		import('../../src/bails/widgets/menu.js'),
-		import('../../src/bails/widgets/notifications.js'),
 		import('../../src/bails/widgets/tabs.js')
 	]);
 	return (await import('../../src/bails/mount.js')).mounter;

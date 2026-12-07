@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Adapter, noServer, type Unsubscribe } from '../src/adapter.js';
 import { checkFixture, type Contract } from '../src/contract.js';
 import { startNotifications as exported } from '../src/index.js';
-import { LEAVE, MAX, PENDING, SHOW, startNotifications } from '../src/notifications.js';
+import { CLOSE_ALL, LEAVE, MAX, PENDING, SHOW, startNotifications } from '../src/notifications.js';
 import notifications from '../contract/notifications.json';
 
 /** The fixtures, by their names. */
@@ -230,6 +230,21 @@ describe('the notifications a server writes', () => {
 		expect(outside).toHaveBeenCalledTimes(1);
 	});
 
+	it('of a type of the application\'s own, or without a button, keep the contract, and those stay through Escape',
+		() => {
+			const button = '<button type="submit" class="antilia-notification-close" title="Close" aria-label="Close">×</button>';
+			page(fixture('written.html').replace(button, '').replaceAll('antilia-notification-info" id',
+				'antilia-notification-note" id').replace('data-type="info" data-timeout', 'data-type="note" data-timeout'));
+
+			expect(checkFixture(CONTRACT, 'shown', markup())).toEqual([]);
+			expect(live()[0].dataset.type).toBe('note');
+			const escape = press(live()[0].querySelector('.antilia-notification-body')!, 'Escape');
+			expect(escape.defaultPrevented).toBe(false);
+			expect(bodies()).toEqual(['Hello <b>you</b>.']);
+			vi.advanceTimersByTime(5000);
+			expect(bodies()).toEqual([]);
+		});
+
 	it('ignore what happens outside their notifications, or to one that leaves', () => {
 		page(host('top-right', ['1']));
 		const stack = document.querySelector('[data-antilia-notifications-live]')!;
@@ -399,6 +414,35 @@ describe('the notifications an answer calls for', () => {
 		expect(live()).toEqual([]);
 	});
 
+	it('take no id the page has, as one of the notifications the server wrote', async () => {
+		page(host('top-right', []).replace('<div class="antilia-notifications"', '<div id="h" class="antilia-notifications"'));
+
+		server.call({ body: 'A' });
+		await settled();
+		const made = Number(live()[0].id.replace(/^h~/, ''));
+		document.body.insertAdjacentHTML('beforeend', `<p id="h~${made + 1}"></p>`);
+		server.call({ body: 'B' });
+		await settled();
+		expect(live().map(({ id }) => id)).toEqual([`h~${made + 2}`, `h~${made}`]);
+	});
+
+	it('close all at once, those waiting to show too, by an answer\'s call', async () => {
+		page(host('top-right', ['1', '2']));
+		server.call({ body: '3' });
+
+		server.call(undefined, CLOSE_ALL);
+		expect(bodies()).toEqual([]);
+		await settled();
+		expect(bodies()).toEqual([]);
+		vi.advanceTimersByTime(LEAVE);
+		expect(live()).toEqual([]);
+
+		server.call({}, CLOSE_ALL);
+		server.call({ body: '4' });
+		await settled();
+		expect(bodies()).toEqual(['4']);
+	});
+
 	it('name themselves after a host without an id by the widget', async () => {
 		page(host('top-right', []));
 
@@ -428,12 +472,13 @@ describe('starting the notifications', () => {
 		document.body.innerHTML = host('top-right', ['1']);
 		const first = startNotifications(server.adapter);
 		expect(startNotifications(server.adapter)).toBe(first);
-		expect(server.adapter.register).toHaveBeenCalledTimes(1);
+		expect(server.adapter.register).toHaveBeenCalledTimes(2);
 		expect(server.adapter.register).toHaveBeenCalledWith(SHOW, expect.any(Function));
+		expect(server.adapter.register).toHaveBeenCalledWith(CLOSE_ALL, expect.any(Function));
 
 		first();
 		first();
-		expect(server.stopped).toEqual([`register ${SHOW}`, 'added', 'removing']);
+		expect(server.stopped).toEqual([`register ${SHOW}`, `register ${CLOSE_ALL}`, 'added', 'removing']);
 		live()[0].querySelector<HTMLElement>('.antilia-notification-close')!.click();
 		expect(live()[0].classList.contains('antilia-notification-leaving')).toBe(false);
 
