@@ -53,6 +53,7 @@ What 11.0.0-RC12 has, and:
 - `@antilia/rendered` has the auto-completes' module for server-written markup, `startAutocompletes`, and their contract (#213).
 - `@antilia/rendered` has the tabs' module for server-written markup, `startTabs` (#213).
 - `@antilia/rendered` has the menus' module for server-written markup, `startMenu`, and their contract (#213).
+- `@antilia/rendered` has the upload fields' module for server-written markup, `startUploader`, and adapters give its requests' headers (#213, #220).
 
 **Upgrading:**
 

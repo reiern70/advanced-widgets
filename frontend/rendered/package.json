@@ -51,6 +51,10 @@
 		"./tabs": {
 			"types": "./dist/tabs.d.ts",
 			"import": "./dist/tabs.js"
+		},
+		"./uploader": {
+			"types": "./dist/uploader.d.ts",
+			"import": "./dist/uploader.js"
 		}
 	},
 	"files": [

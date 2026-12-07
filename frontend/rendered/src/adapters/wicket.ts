@@ -173,6 +173,9 @@ export function wicketAdapter(wicket: () => WicketGlobal | undefined = pageWicke
 		},
 		token(): string | null {
 			return null;
+		},
+		headers(): Readonly<Record<string, string>> {
+			return Object.freeze({});
 		}
 	};
 }

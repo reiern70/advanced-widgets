@@ -31,6 +31,8 @@ describe('the adapter of a page without a server', () => {
 		expect(listener).not.toHaveBeenCalled();
 		expect(noServer.resourceUrl('/choices', { term: 'a' })).toBeNull();
 		expect(noServer.token()).toBeNull();
+		expect(noServer.headers()).toEqual({});
+		expect(Object.isFrozen(noServer.headers())).toBe(true);
 	});
 
 	it('refuses to register a function under a name an answer could not call', () => {
