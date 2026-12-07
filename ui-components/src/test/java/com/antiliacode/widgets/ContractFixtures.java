@@ -33,6 +33,9 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -54,9 +57,9 @@ import com.github.openjson.JSONObject;
 /**
  * Checks the markup a component writes against a widget's contract in {@code @antilia/rendered}
  * ({@code frontend/rendered/contract/<widget>.json} and its fixtures): the tags, the attributes,
- * the classes as a set and the texts at every depth, Wicket's ids aside; only the
- * {@code data-antilia-*} attributes the contract names, with the values it allows; and nothing a
- * strict Content Security Policy refuses.
+ * the classes as a set and the texts at every depth, Wicket's ids aside but followed where the
+ * markup refers to them; only the {@code data-antilia-*} attributes the contract names, with the
+ * values it allows; and nothing a strict Content Security Policy refuses.
  */
 public final class ContractFixtures
 {
@@ -65,6 +68,19 @@ public final class ContractFixtures
 
 	/** Wicket's own attributes, left aside: the generated id and, while developing, wicket:id. */
 	private static final Set<String> WICKETS = Set.of("id", "wicket:id");
+
+	/** The tag and classes of the element a part's selector ends with. */
+	private static final Pattern LAST = Pattern.compile("([a-z][a-z0-9]*)?((?:\\.[\\w-]+)*)$");
+
+	/** HTML's void elements, written without their end tag, and their attributes. */
+	private static final Pattern VOIDS = Pattern.compile(
+		"<(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)" +
+			"((?:\\s+[^\\s=/>]+(?:=\"[^\"]*\")?)*)\\s*>");
+
+	/** The attributes that name elements by their ids, which follow the ids Wicket generates. */
+	private static final Set<String> REFERENCES = Set.of("aria-activedescendant", "aria-controls",
+		"aria-describedby", "aria-details", "aria-errormessage", "aria-flowto", "aria-labelledby",
+		"aria-owns", "for", "form", "headers", "list", "popovertarget");
 
 	/**
 	 * HTML's boolean attributes, whose value {@code ""} and their own name mean the same: Wicket
@@ -148,7 +164,10 @@ public final class ContractFixtures
 	{
 		Element element = parse(written);
 		List<String> problems = new ArrayList<>();
-		compare(parse(fixture), element, where, problems);
+		Element expected = parse(fixture);
+		Map<String, String> ids = new HashMap<>();
+		ids(expected, element, ids);
+		compare(expected, element, where, problems, ids, optional(contract));
 		problems.addAll(checkInline(element));
 		problems.addAll(checkAttributes(contract, element));
 		return problems;
@@ -201,18 +220,20 @@ public final class ContractFixtures
 
 	/**
 	 * @param markup
-	 *            the markup of one element, as XML, which the fixtures and Wicket's are
+	 *            the markup of one element, as XML, which the fixtures and Wicket's are but for
+	 *            HTML's void elements, which need no end tag
 	 * @return the element
 	 */
 	public static Element parse(String markup)
 	{
+		String xml = VOIDS.matcher(markup.trim()).replaceAll("<$1$2/>");
 		Element root;
 		try
 		{
 			DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
 			factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
 			root = factory.newDocumentBuilder()
-				.parse(new InputSource(new StringReader("<root>" + markup.trim() + "</root>")))
+				.parse(new InputSource(new StringReader("<root>" + xml + "</root>")))
 				.getDocumentElement();
 		}
 		catch (Exception e)
@@ -281,6 +302,91 @@ public final class ContractFixtures
 	public static void compare(Element expected, Element written, String where,
 		List<String> problems)
 	{
+		Map<String, String> ids = new HashMap<>();
+		ids(expected, written, ids);
+		compare(expected, written, where, problems, ids, List.of());
+	}
+
+	/**
+	 * @param contract
+	 *            the contract
+	 * @return the attributes the contract allows but does not need, by the tag and classes of
+	 *         their part
+	 */
+	private static List<Optional> optional(JSONObject contract)
+	{
+		List<Optional> optional = new ArrayList<>();
+		JSONArray parts = contract.getJSONArray("parts");
+		for (int i = 0; i < parts.length(); i++)
+		{
+			JSONObject part = parts.getJSONObject(i);
+			JSONObject attributes = part.optJSONObject("attributes");
+			String selector = part.optString("selector", "").trim();
+			Matcher last = LAST.matcher(selector.substring(selector.lastIndexOf(' ') + 1));
+			if (attributes == null || last.find() == false)
+			{
+				continue;
+			}
+			Set<String> classes = new TreeSet<>(Arrays.asList(last.group(2).split("\\.")));
+			classes.remove("");
+			for (String attribute : attributes.keySet())
+			{
+				if (attributes.getJSONObject(attribute).optBoolean("required", false) == false)
+				{
+					optional.add(new Optional(last.group(1), classes, attribute));
+				}
+			}
+		}
+		return optional;
+	}
+
+	/**
+	 * An attribute a part may leave out.
+	 *
+	 * @param tag
+	 *            the part's tag, or null for any
+	 * @param classes
+	 *            the part's classes
+	 * @param attribute
+	 *            the attribute
+	 */
+	private record Optional(String tag, Set<String> classes, String attribute)
+	{
+		boolean of(Element element)
+		{
+			Set<String> has = new HashSet<>(
+				Arrays.asList(element.getAttribute("class").trim().split("\\s+")));
+			return (tag == null || tag.equals(element.getTagName())) && has.containsAll(classes);
+		}
+	}
+
+	/**
+	 * Pairs the ids written with the fixture's, element by element.
+	 *
+	 * @param expected
+	 *            the fixture's element
+	 * @param written
+	 *            the element written
+	 * @param ids
+	 *            the fixture's id of each id written
+	 */
+	private static void ids(Element expected, Element written, Map<String, String> ids)
+	{
+		if (expected.hasAttribute("id") && written.hasAttribute("id"))
+		{
+			ids.put(written.getAttribute("id"), expected.getAttribute("id"));
+		}
+		List<Element> wantedChildren = elements(expected);
+		List<Element> gotChildren = elements(written);
+		for (int i = 0; i < Math.min(wantedChildren.size(), gotChildren.size()); i++)
+		{
+			ids(wantedChildren.get(i), gotChildren.get(i), ids);
+		}
+	}
+
+	private static void compare(Element expected, Element written, String where,
+		List<String> problems, Map<String, String> ids, List<Optional> optional)
+	{
 		String name = expected.getTagName();
 		if (name.equals(written.getTagName()) == false)
 		{
@@ -289,6 +395,22 @@ public final class ContractFixtures
 		}
 		Map<String, Object> wanted = attributes(expected);
 		Map<String, Object> got = attributes(written);
+		for (Optional allowed : optional)
+		{
+			if (wanted.containsKey(allowed.attribute()) == false && allowed.of(written))
+			{
+				got.remove(allowed.attribute());
+			}
+		}
+		for (String reference : REFERENCES)
+		{
+			if (got.get(reference) instanceof String value)
+			{
+				got.put(reference, Arrays.stream(value.trim().split("\\s+"))
+					.map(id -> ids.getOrDefault(id, id))
+					.collect(Collectors.joining(" ")));
+			}
+		}
 		if (wanted.keySet().equals(got.keySet()) == false)
 		{
 			problems.add(where + ": " + name + " has the attributes " + got.keySet() + ", not " +
@@ -323,7 +445,7 @@ public final class ContractFixtures
 		}
 		for (int i = 0; i < wantedChildren.size(); i++)
 		{
-			compare(wantedChildren.get(i), gotChildren.get(i), where, problems);
+			compare(wantedChildren.get(i), gotChildren.get(i), where, problems, ids, optional);
 		}
 	}
 
