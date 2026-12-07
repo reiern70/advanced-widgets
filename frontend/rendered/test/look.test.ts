@@ -13,14 +13,14 @@
  */
 
 /*
- * The looks of the widgets for Bails, styles/bails/look.css, have the colors of ui-components' themes default (light,
+ * The looks of the widgets for Bails, styles/bails/look.css, have the colors of the themes default (light,
  * and the browser's) and dark, antilia-theme.css, which name the properties: a change to those themes changes them.
  */
 
 import { describe, expect, test } from 'vitest';
 
-import looks from '../../styles/bails/look.css?raw';
-import themes from '../../../../ui-components/src/main/java/com/antiliacode/widgets/theme/antilia-theme.css?raw';
+import looks from '../styles/bails/look.css?raw';
+import themes from '../styles/theme/antilia-theme.css?raw';
 
 /** The custom properties a rule of a style sheet sets, by their names. */
 function properties(css: string, selector: string): Record<string, string> {

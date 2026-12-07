@@ -19,7 +19,7 @@
  * - <widget>.js: an ES module per widget, from src/bails/widgets/<widget>.ts, with what it takes of the core; the
  *   code the widgets share goes into chunk-<hash>.js, named by a hash of its content, so a page has one mounter and
  *   one host of the core whatever widgets it loads;
- * - <widget>.css: each widget's style sheet, the core's in styles/ and then the glue's own in styles/bails/;
+ * - <widget>.css: each widget's style sheet, from @antilia/rendered (its scripts/styles.mjs);
  * - look.css: the page's colors under a theme, the browser's choice of theme, and the canvas's color scheme under each
  *   theme, from styles/bails/look.css;
  * - themes.css: the twelve themes of ui-components, its antilia-theme.css as it is;
@@ -34,7 +34,6 @@
  *   themes, the looks' style sheets and their table; the fixtures; and every file Bails serves, with its kind: script,
  *   chunk or style.
  *
- * The files of ui-components stay where they are, for Wicket: this build copies them.
  *
  *     node scripts/build-bails.mjs     writes dist/bails
  */
@@ -44,6 +43,10 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { LOOK_STYLES, SHEETS, styles, themesOf } from '../../rendered/scripts/styles.mjs';
+
+export { LOOK_STYLES, themesOf };
+
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Where the build goes. */
@@ -52,34 +55,16 @@ export const OUT = join(root, 'dist', 'bails');
 /** The sources of the glue. */
 const GLUE = join(root, 'src', 'bails');
 
-/** The themes and the looks' style sheets of ui-components. */
-const THEME = join(root, '..', '..', 'ui-components', 'src', 'main', 'java', 'com', 'antiliacode', 'widgets', 'theme');
-
-/** The looks with a style sheet of their own, which the page brings with the framework's: the file each is built to. */
-export const LOOK_STYLES = {
-	bootstrap: { from: 'antilia-look-bootstrap.css', to: 'look-bootstrap.css' },
-	daisyui: { from: 'antilia-look-daisyui.css', to: 'look-daisyui.css' }
-};
-
 /**
- * The widgets: each its module, src/bails/widgets/<name>.ts, the style sheets of the core it takes, from styles/,
- * and those of the glue, from styles/bails/, after them; a widget the server draws alone, as the wizard, has no
- * module (script: false).
+ * The widgets: each its module, src/bails/widgets/<name>.ts, and the style sheets @antilia/rendered gives it; a widget
+ * the server draws alone, as the wizard, has no module (script: false).
  */
-export const WIDGETS = [
-	{ name: 'autocomplete', styles: ['autocomplete.css', 'chips.css', 'scrollbar.css'] },
-	{ name: 'chips', styles: ['autocomplete.css', 'chips.css', 'scrollbar.css'] },
-	{ name: 'clipboard', styles: ['clipboard.css'], own: ['clipboard.css'] },
-	{ name: 'data-table', styles: ['data-table.css'] },
-	{ name: 'date-picker', styles: ['date-picker.css'] },
-	{ name: 'dialog', styles: ['modal.css'] },
-	{ name: 'dropdown', styles: ['dropdown.css', 'chips.css', 'scrollbar.css'] },
-	{ name: 'menu', styles: ['menu.css'] },
-	{ name: 'notifications', styles: ['notifications.css'] },
-	{ name: 'tabs', styles: ['tabs.css', 'menu.css'], own: ['tabs.css'] },
-	{ name: 'uploader', styles: ['button.css', 'progress-bar.css', 'upload.css'] },
-	{ name: 'wizard', styles: ['wizard.css', 'button.css'], script: false }
-];
+export const WIDGETS = SHEETS.map(({ name, styles: sheets, own }) => ({
+	name,
+	styles: sheets,
+	...(own ? { own } : {}),
+	...(name === 'wizard' ? { script: false } : {})
+}));
 
 /** The first line of every script and style sheet. */
 export const BANNER =
@@ -115,24 +100,9 @@ export async function build() {
 	for (const file of scripts.outputFiles) {
 		files.set(file.path.split('/').pop(), file.text);
 	}
-	for (const { name, styles, own = [] } of WIDGETS) {
-		const css = [
-			...styles.map((style) => join(root, 'styles', style)),
-			...own.map((style) => join(root, 'styles', 'bails', style))
-		].map((path) => `@import ${JSON.stringify(path)};`);
-		files.set(`${name}.css`, await stylesheet(css.join('\n')));
+	for (const [file, text] of await styles(BANNER)) {
+		files.set(file, text);
 	}
-	const themeCss = await readFile(join(THEME, 'antilia-theme.css'), 'utf8');
-	const themes = themesOf(themeCss);
-	files.set(
-		'look.css',
-		await stylesheet(looks(await readFile(join(root, 'styles', 'bails', 'look.css'), 'utf8'), themes))
-	);
-	files.set('themes.css', await stylesheet(`@import ${JSON.stringify(join(THEME, 'antilia-theme.css'))};`));
-	for (const { from, to } of Object.values(LOOK_STYLES)) {
-		files.set(to, await stylesheet(`@import ${JSON.stringify(join(THEME, from))};`));
-	}
-	files.set('looks.json', await table(themes));
 	files.set('bails-client.d.ts', await readFile(join(GLUE, 'bails-client.d.ts'), 'utf8'));
 	const fixtures = (await readdir(join(GLUE, 'fixtures'))).filter((file) => file.endsWith('.json')).sort();
 	for (const fixture of fixtures) {
@@ -140,102 +110,6 @@ export async function build() {
 	}
 	files.set('manifest.json', manifest(files, scripts.metafile, fixtures));
 	return files;
-}
-
-/**
- * @param {string} css a style sheet, which may import others
- * @returns {Promise<string>} it with what it imports, minified
- */
-async function stylesheet(css) {
-	const built = await esbuild({
-		stdin: { contents: css, loader: 'css', resolveDir: root },
-		bundle: true,
-		minify: true,
-		legalComments: 'none',
-		charset: 'utf8',
-		loader: { '.svg': 'dataurl' },
-		banner: { css: BANNER },
-		write: false,
-		logLevel: 'silent'
-	});
-	return built.outputFiles[0].text;
-}
-
-/**
- * The page's colors with the browser's dark ones, the declarations of the dark theme for the browser's choice when it
- * prefers dark colors, and the canvas's color scheme under each theme that look.css does not name itself.
- *
- * @param {string} css styles/bails/look.css
- * @param {Array<{ name: string, class: string, dark: boolean }>} themes the themes of antilia-theme.css
- */
-function looks(css, themes) {
-	const dark = /\.antilia-theme-dark\s*\{([^}]*)\}/.exec(css);
-	if (!dark) {
-		throw new Error('styles/bails/look.css has no .antilia-theme-dark');
-	}
-	const canvas = themes
-		.filter((theme) => !css.includes(`body.${theme.class})`))
-		.map((theme) => `:root:has(> body.${theme.class}) {\n\tcolor-scheme: ${theme.dark ? 'dark' : 'light'};\n}\n`);
-	return `${css}\n@media (prefers-color-scheme: dark) {\n.antilia-theme-browser {${dark[1]}}\n}\n${canvas.join('')}`;
-}
-
-/**
- * The themes of antilia-theme.css, in its order: each class that a rule of its own (the class alone, not inside
- * another element) gives a color scheme, and whether the last such rule makes it dark.
- *
- * @param {string} css antilia-theme.css
- * @returns {Array<{ name: string, class: string, dark: boolean }>} the themes
- */
-export function themesOf(css) {
-	const themes = new Map();
-	const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g);
-	for (const [, selectors, body] of rules) {
-		const scheme = /--antilia-theme-color-scheme\s*:\s*(light|dark)\s*;/.exec(body);
-		if (!scheme) {
-			continue;
-		}
-		for (const selector of selectors.split(',').map((part) => part.trim())) {
-			const theme = /^\.antilia-theme-([a-z0-9-]+)$/.exec(selector);
-			if (theme) {
-				themes.set(theme[1], { name: theme[1], class: `antilia-theme-${theme[1]}`, dark: scheme[1] === 'dark' });
-			}
-		}
-	}
-	if (themes.size === 0) {
-		throw new Error('antilia-theme.css has no theme');
-	}
-	return [...themes.values()];
-}
-
-/**
- * The table of the looks, from src/look.ts, which esbuild builds for this script, and the themes.
- *
- * @param {Array<{ name: string, class: string, dark: boolean }>} themes the themes of antilia-theme.css
- * @returns {Promise<string>} looks.json
- */
-async function table(themes) {
-	const built = await esbuild({
-		entryPoints: [join(root, 'src', 'look.ts')],
-		bundle: true,
-		format: 'esm',
-		platform: 'neutral',
-		write: false,
-		logLevel: 'silent'
-	});
-	const source = Buffer.from(built.outputFiles[0].text).toString('base64');
-	const { ANTILIA_LOOK, BOOTSTRAP_LOOK, DAISYUI_LOOK, LOOK_ASPECTS, LOOK_ATTRIBUTE, LOOK_PARTS } = await import(
-		`data:text/javascript;base64,${source}`
-	);
-	const looks = [ANTILIA_LOOK, BOOTSTRAP_LOOK, DAISYUI_LOOK].map((look) => ({
-		name: look.name,
-		style: LOOK_STYLES[look.name]?.to ?? null,
-		classes: look.classes
-	}));
-	return `${JSON.stringify(
-		{ attribute: LOOK_ATTRIBUTE, aspects: LOOK_ASPECTS, parts: LOOK_PARTS, looks, themes },
-		null,
-		'\t'
-	)}\n`;
 }
 
 /**

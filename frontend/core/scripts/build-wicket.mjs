@@ -30,6 +30,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'dist', 'wicket');
 
+/** @antilia/rendered, whose style sheets these are. */
+const rendered = join(root, '..', 'rendered');
+
 const BANNER = [
 	'/*',
 	' * Licensed under the Apache License, Version 2.0 (the "License");',
@@ -88,7 +91,7 @@ const SCRIPTS = [
 	['src/wicket/veil-gaps.ts', 'com/antiliacode/widgets/veil/antilia-veil-gaps.js']
 ];
 
-/** The style sheets and the images they use: their file in styles and their path in ui-components. */
+/** The style sheets and the images they use: their file in @antilia/rendered and their path in ui-components. */
 const STYLES = [
 	['styles/autocomplete.css', 'com/antiliacode/widgets/autocomplete/antilia-autocomplete.css'],
 	['styles/breadcrumb.css', 'com/antiliacode/widgets/breadcrumb/antilia-breadcrumb.css'],
@@ -123,7 +126,12 @@ const STYLES = [
 	['styles/tree.css', 'com/antiliacode/widgets/tree/antilia-tree.css'],
 	['styles/upload.css', 'com/antiliacode/widgets/upload/antilia-upload.css'],
 	['styles/veil-gaps.css', 'com/antiliacode/widgets/veil/antilia-veil-gaps.css'],
-	['styles/wizard.css', 'com/antiliacode/widgets/wizard/antilia-wizard.css']
+	['styles/wizard.css', 'com/antiliacode/widgets/wizard/antilia-wizard.css'],
+	['styles/theme/antilia-theme.css', 'com/antiliacode/widgets/theme/antilia-theme.css'],
+	['styles/theme/antilia-look-bootstrap.css', 'com/antiliacode/widgets/theme/antilia-look-bootstrap.css'],
+	['styles/theme/antilia-look-bootstrap-close.svg',
+		'com/antiliacode/widgets/theme/antilia-look-bootstrap-close.svg'],
+	['styles/theme/antilia-look-daisyui.css', 'com/antiliacode/widgets/theme/antilia-look-daisyui.css']
 ];
 
 await rm(out, { recursive: true, force: true });
@@ -144,7 +152,7 @@ for (const [entry, path] of SCRIPTS) {
 
 for (const [file, path] of STYLES) {
 	await mkdir(dirname(join(out, path)), { recursive: true });
-	await copyFile(join(root, file), join(out, path));
+	await copyFile(join(rendered, file), join(out, path));
 }
 
 /*
