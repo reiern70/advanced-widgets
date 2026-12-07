@@ -66,6 +66,15 @@ public final class ContractFixtures
 	/** Wicket's own attributes, left aside: the generated id and, while developing, wicket:id. */
 	private static final Set<String> WICKETS = Set.of("id", "wicket:id");
 
+	/**
+	 * HTML's boolean attributes, whose value {@code ""} and their own name mean the same: Wicket
+	 * writes {@code selected="selected"} where a fixture has {@code selected=""}.
+	 */
+	private static final Set<String> BOOLEANS = Set.of("allowfullscreen", "async", "autofocus",
+		"autoplay", "checked", "controls", "default", "defer", "disabled", "formnovalidate", "hidden",
+		"inert", "ismap", "itemscope", "loop", "multiple", "muted", "nomodule", "novalidate", "open",
+		"playsinline", "readonly", "required", "reversed", "selected");
+
 	/** The attributes of URLs, which may not hold a script. */
 	private static final Set<String> URLS = Set.of("href", "src", "action", "formaction",
 		"xlink:href", "poster", "data");
@@ -238,9 +247,20 @@ public final class ContractFixtures
 			Node attribute = all.item(i);
 			if (WICKETS.contains(attribute.getNodeName()) == false)
 			{
-				attributes.put(attribute.getNodeName(), attribute.getNodeName().equals("class")
-					? new TreeSet<>(Arrays.asList(attribute.getNodeValue().trim().split("\\s+")))
-					: attribute.getNodeValue());
+				String name = attribute.getNodeName();
+				String value = attribute.getNodeValue();
+				if (name.equals("class"))
+				{
+					attributes.put(name, new TreeSet<>(Arrays.asList(value.trim().split("\\s+"))));
+				}
+				else if (BOOLEANS.contains(name) && value.equalsIgnoreCase(name))
+				{
+					attributes.put(name, "");
+				}
+				else
+				{
+					attributes.put(name, value);
+				}
 			}
 		}
 		return attributes;
@@ -307,7 +327,11 @@ public final class ContractFixtures
 		}
 	}
 
-	/** @return the element's own text, without its children's */
+	/**
+	 * @return the element's own text, without its children's, its runs of white space one space
+	 *         and none at its ends, as a browser shows it: Wicket writes a line before each
+	 *         {@code <option>}
+	 */
 	private static String text(Element element)
 	{
 		StringBuilder text = new StringBuilder();
@@ -319,7 +343,7 @@ public final class ContractFixtures
 				text.append(child.getNodeValue());
 			}
 		}
-		return text.toString();
+		return text.toString().replaceAll("[ \\t\\n\\f\\r]+", " ").strip();
 	}
 
 	/**
