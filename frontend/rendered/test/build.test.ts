@@ -89,7 +89,7 @@ describe('the build of the modules', () => {
 	}, 30_000);
 
 	test('bundles the widgets\' modules and the adapters, the banner first', () => {
-		expect(MODULES).toEqual(['clipboard', 'dropdown', 'notifications', 'adapters/bails', 'adapters/wicket']);
+		expect(MODULES).toEqual(['autocomplete', 'clipboard', 'dropdown', 'notifications', 'adapters/bails', 'adapters/wicket']);
 		expect([...bundled.keys()]).toEqual(MODULES.map((module) => `${module}.js`));
 		for (const [file, text] of bundled) {
 			expect(text.startsWith(`${BANNER}\n`), file).toBe(true);
@@ -102,6 +102,7 @@ describe('the build of the modules', () => {
 			expect(text.match(/^export\b/gm), file).toHaveLength(1);
 			expect(text, file).toMatch(/\nexport \{\n(?: {2}[\w$]+(?: as [\w$]+)?,\n)* {2}[\w$]+(?: as [\w$]+)?\n\};\n$/);
 		}
+		expect(bundled.get('autocomplete.js')).toMatch(/\n {2}startAutocompletes\n\};\n$/);
 		expect(bundled.get('clipboard.js')).toMatch(/\n {2}startClipboard\n\};\n$/);
 		expect(bundled.get('dropdown.js')).toMatch(/\n {2}startDropdowns\n\};\n$/);
 		expect(bundled.get('notifications.js')).toMatch(/\n {2}startNotifications\n\};\n$/);
@@ -113,6 +114,7 @@ describe('the build of the modules', () => {
 		expect(bundled.get('adapters/bails.js')).toContain('function routeOf(');
 		expect(bundled.get('adapters/wicket.js')).toContain('function fieldsOf(');
 		expect(bundled.get('clipboard.js')).not.toContain('function routeOf(');
+		expect(bundled.get('autocomplete.js')).toContain('function follow(');
 		expect(bundled.get('dropdown.js')).toContain('function follow(');
 	});
 });
@@ -135,7 +137,7 @@ describe('the package', () => {
 		for (const path of paths.filter((each) => each !== 'package.json')) {
 			expect(path).toMatch(/^(styles\/.+\.(css|svg)|contract\/.+\.(json|html)|dist\/.+\.(js|d\.ts|js\.map|css|json))$/);
 		}
-		expect(Object.keys(pkg.exports)).toEqual(['.', './adapters/bails', './adapters/wicket', './clipboard', './contract',
+		expect(Object.keys(pkg.exports)).toEqual(['.', './adapters/bails', './adapters/wicket', './autocomplete', './clipboard', './contract',
 			'./contract/*', './css/*', './dropdown', './modules/*', './notifications', './styles/*']);
 	}, 30_000);
 });
