@@ -48,6 +48,9 @@ import com.antiliacode.widgets.dynamicdatatable.IFixedWidthColumn;
 import com.antiliacode.widgets.dynamicdatatable.IFooterColumn;
 import com.antiliacode.widgets.dynamicdatatable.IHideableColumn;
 import com.antiliacode.widgets.table.IMovableColumn;
+import com.antiliacode.widgets.theme.ILook;
+import com.antiliacode.widgets.theme.LookPart;
+import com.antiliacode.widgets.theme.Looks;
 
 /**
  * The table of the users with its rows rendered on the server by Wicket components: a
@@ -133,8 +136,6 @@ public class BeanUsersTablePanel extends UsersTablePanel
 			}
 		};
 		hidden.forEach(column -> table.setColumnVisible(column, false));
-		// the phone numbers copy on a double click
-		table.add(ClipboardCopyBehavior.within());
 		return table;
 	}
 
@@ -273,16 +274,33 @@ public class BeanUsersTablePanel extends UsersTablePanel
 		private static String phones(User user, Component component)
 		{
 			return "<span class=\"user-phones\"><b>" + component.getString("phones.home") +
-				"</b> " + phone(user.getHomePhone()) + "<b>" +
-				component.getString("phones.cell") + "</b> " + phone(user.getCellPhone()) +
-				"</span>";
+				"</b> " + phone(user.getHomePhone(), component) + "<b>" +
+				component.getString("phones.cell") + "</b> " +
+				phone(user.getCellPhone(), component) + "</span>";
 		}
 
-		private static String phone(String number)
+		/**
+		 * @return the number as the clipboard's markup contract wants it, as ClipboardCopyBehavior
+		 *         writes it
+		 */
+		private static String phone(String number, Component component)
 		{
 			String escaped = Strings.escapeMarkup(number != null ? number : "").toString();
-			return "<span data-antilia-copy=\"" + escaped + "\" data-antilia-copy-on=\"dblclick\">" +
-				escaped + "</span>";
+			ILook look = Looks.of(component);
+			return "<span data-antilia-copy=\"" + escaped +
+				"\" data-antilia-copy-on=\"dblclick\" data-antilia-copied=\"" +
+				Strings.escapeMarkup(component.getString("ClipboardCopyBehavior.copied")) +
+				"\" data-antilia-host-class=\"" +
+				Strings.escapeMarkup(look.getPartClasses(LookPart.CLIPBOARD_HOST)) + "\">" +
+				escaped +
+				"<template><span class=\"" +
+				Strings.escapeMarkup(look.getPartClasses(LookPart.CLIPBOARD_COPIED)) +
+				"\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\"><path d=\"M4 12l5 5L20 6\" " +
+				"fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" " +
+				"stroke-linecap=\"round\" stroke-linejoin=\"round\"></path></svg></span>" +
+				"<span class=\"" +
+				Strings.escapeMarkup(look.getPartClasses(LookPart.CLIPBOARD_STATUS)) +
+				"\" role=\"status\"></span></template></span>";
 		}
 
 		@Override

@@ -27,7 +27,6 @@ import type { DropdownOptions } from '../../src/dropdown.js';
 import type { BailsApi } from '../../src/bails/host.js';
 import type { AutocompleteOptions } from '../../src/bails/widgets/autocomplete.js';
 import type { ChipsOptions } from '../../src/bails/widgets/chips.js';
-import type { ClipboardOptions } from '../../src/bails/widgets/clipboard.js';
 import type { Rows, TableOptions } from '../../src/bails/widgets/data-table.js';
 import type { DialogSettings } from '../../src/bails/widgets/dialog.js';
 import type { MenuOptions } from '../../src/bails/widgets/menu.js';
@@ -36,7 +35,6 @@ import type { TabsOptions } from '../../src/bails/widgets/tabs.js';
 import type { UploaderOptions } from '../../src/bails/widgets/uploader.js';
 import autocomplete from '../../src/bails/fixtures/autocomplete.json';
 import chips from '../../src/bails/fixtures/chips.json';
-import clipboard from '../../src/bails/fixtures/clipboard.json';
 import dataTableRows from '../../src/bails/fixtures/data-table-rows.json';
 import dataTable from '../../src/bails/fixtures/data-table.json';
 import datePicker from '../../src/bails/fixtures/date-picker.json';
@@ -76,7 +74,6 @@ type Cases<T, F> = { [C in keyof F]: Known<T, F[C]> };
 const FIXTURES: Record<string, Record<string, unknown>> = {
 	autocomplete: autocomplete satisfies Cases<AutocompleteOptions, typeof autocomplete>,
 	chips: chips satisfies Cases<ChipsOptions, typeof chips>,
-	clipboard: clipboard satisfies Cases<ClipboardOptions, typeof clipboard>,
 	'data-table': dataTable satisfies Cases<TableOptions, typeof dataTable>,
 	'data-table-rows': dataTableRows satisfies Cases<Rows, typeof dataTableRows>,
 	'date-picker': datePicker satisfies Cases<DatePickerOptions, typeof datePicker>,
@@ -117,15 +114,6 @@ const PAGES: Record<string, { markup: (attribute: string, options: never) => str
 			for (const chosen of options.chosen ?? []) {
 				expect(document.body.textContent).toContain(chosen);
 			}
-		}
-	},
-	clipboard: {
-		markup: (attribute) =>
-			`<button type="button" data-antilia="clipboard" data-antilia-options='${attribute}'>Copy</button>`,
-		started: (options: ClipboardOptions) => {
-			const button = document.querySelector('button')!;
-			expect(button.getAttribute('data-antilia-copy')).toBe(options.text);
-			expect(button.getAttribute('data-antilia-copy-on')).toBe(options.on === 'dblclick' ? 'dblclick' : null);
 		}
 	},
 	'data-table': {
@@ -248,7 +236,6 @@ async function mounter() {
 	await Promise.all([
 		import('../../src/bails/widgets/autocomplete.js'),
 		import('../../src/bails/widgets/chips.js'),
-		import('../../src/bails/widgets/clipboard.js'),
 		import('../../src/bails/widgets/data-table.js'),
 		import('../../src/bails/widgets/date-picker.js'),
 		import('../../src/bails/widgets/dialog.js'),

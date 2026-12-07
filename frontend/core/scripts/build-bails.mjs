@@ -57,13 +57,14 @@ const GLUE = join(root, 'src', 'bails');
 
 /**
  * The widgets: each its module, src/bails/widgets/<name>.ts, and the style sheets @antilia/rendered gives it; a widget
- * the server draws alone, as the wizard, has no module (script: false).
+ * the server draws alone, as the wizard, or whose module is @antilia/rendered's, as the clipboard, has no module
+ * (script: false).
  */
 export const WIDGETS = SHEETS.map(({ name, styles: sheets, own }) => ({
 	name,
 	styles: sheets,
 	...(own ? { own } : {}),
-	...(name === 'wizard' ? { script: false } : {})
+	...(name === 'wizard' || name === 'clipboard' ? { script: false } : {})
 }));
 
 /** The first line of every script and style sheet. */

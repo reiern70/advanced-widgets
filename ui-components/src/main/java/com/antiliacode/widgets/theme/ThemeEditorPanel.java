@@ -28,6 +28,7 @@ import org.apache.wicket.markup.html.list.ListItem;
 import org.apache.wicket.markup.html.list.ListView;
 import org.apache.wicket.markup.html.panel.Fragment;
 import org.apache.wicket.markup.html.panel.Panel;
+import org.apache.wicket.model.Model;
 import org.apache.wicket.model.ResourceModel;
 import org.apache.wicket.request.resource.CssResourceReference;
 import org.apache.wicket.request.resource.JavaScriptResourceReference;
@@ -95,7 +96,8 @@ public class ThemeEditorPanel extends Panel
 		editor.add(new LookContainer("output", LookPart.THEME_EDITOR_OUTPUT));
 		editor.add(new LookContainer("className", LookPart.THEME_EDITOR_CLASS));
 		editor.add(new LookContainer("css", LookPart.THEME_EDITOR_CSS));
-		editor.add(new LookContainer("copy", LookPart.THEME_EDITOR_COPY));
+		editor.add(new LookContainer("copy", LookPart.THEME_EDITOR_COPY)
+			.add(new ClipboardCopyBehavior(Model.of(""))));
 		add(editor);
 		editor.add(new ListView<>("properties", PROPERTIES)
 		{
@@ -163,7 +165,6 @@ public class ThemeEditorPanel extends Panel
 	public void renderHead(IHeaderResponse response)
 	{
 		super.renderHead(response);
-		ClipboardCopyBehavior.renderHeadItems(response);
 		response.render(CssHeaderItem.forReference(CSS));
 		response.render(JavaScriptHeaderItem.forReference(JS));
 		JSONObject config = new JSONObject();

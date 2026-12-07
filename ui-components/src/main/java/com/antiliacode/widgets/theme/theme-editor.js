@@ -117,9 +117,10 @@
 					}
 				});
 			});
+			// the CSS of the moment, which the clipboard's listener on the document copies next
 			editor.querySelector('.theme-editor-copy').addEventListener('click', function (event) {
-				Wicket.Clipboard.copy(editor.querySelector('.theme-editor-css').value,
-					event.currentTarget);
+				event.currentTarget.setAttribute('data-antilia-copy',
+					editor.querySelector('.theme-editor-css').value);
 			});
 			this.load(cfg.editor);
 		},

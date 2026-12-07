@@ -16,7 +16,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type Adapter, noServer, type Unsubscribe } from '../src/adapter.js';
-import { SHOWN, startClipboard, STATUS } from '../src/clipboard.js';
+import { COPY_CALL, MAX_TEXT, SHOWN, startClipboard, STATUS } from '../src/clipboard.js';
 import { checkFixture, type Contract } from '../src/contract.js';
 import { startClipboard as exported } from '../src/index.js';
 import clipboard from '../contract/clipboard.json';
@@ -44,6 +44,24 @@ function fake() {
 		})
 	};
 	return { adapter, listeners, unsubscribe };
+}
+
+/** An adapter that records the functions registered with it, and calls them as an answer does. */
+function server() {
+	const registered = new Map<string, (args: unknown) => void>();
+	const stopped: string[] = [];
+	const adapter: Adapter = {
+		...noServer,
+		register: vi.fn((name: string, fn: (args: unknown) => void) => {
+			registered.set(name, fn);
+			return () => {
+				stopped.push(name);
+				registered.delete(name);
+			};
+		})
+	};
+	const call = (name: string, args: unknown): void => registered.get(name)?.(args);
+	return { adapter, call, registered, stopped };
 }
 
 /** Lets the copies the events started end. */
@@ -330,5 +348,84 @@ describe('starting the copy buttons', () => {
 		expect(other.getElementById(STATUS)).not.toBeNull();
 		expect(document.getElementById(STATUS)).toBeNull();
 		stopOther();
+	});
+});
+
+describe('copying the text an answer sends', () => {
+	it('registers the contract\'s call, and copies its text without a mark or a word to screen readers', async () => {
+		const { adapter, call } = server();
+		page('idle.html', adapter);
+		expect(adapter.register).toHaveBeenCalledWith(COPY_CALL, expect.any(Function));
+		expect((clipboard as Contract).calls).toEqual([{ name: COPY_CALL, fields: ['text'] }]);
+
+		call(COPY_CALL, { text: 'A-2 "<&>\'' });
+		await settled();
+		expect(writeText).toHaveBeenCalledWith('A-2 "<&>\'');
+		expect(checkFixture(CONTRACT, 'idle', document.body.innerHTML)).toEqual([]);
+		expect(document.getElementById(STATUS)!.textContent).toBe('');
+	});
+
+	it('copies nothing that is not a text, and a text of MAX_TEXT characters at most', async () => {
+		const { adapter, call } = server();
+		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		page('idle.html', adapter);
+
+		for (const sent of [undefined, null, 'A-1', 7, {}, { text: 7 }, { text: ['A-1'] }]) {
+			call(COPY_CALL, sent);
+		}
+		await settled();
+		expect(writeText).not.toHaveBeenCalled();
+		expect(error).not.toHaveBeenCalled();
+
+		call(COPY_CALL, { text: 'x'.repeat(MAX_TEXT + 1) });
+		await settled();
+		expect(writeText).not.toHaveBeenCalled();
+		expect(error).toHaveBeenCalledWith(
+			`@antilia/rendered: a text of ${MAX_TEXT + 1} characters is not copied, more than ${MAX_TEXT}`);
+
+		call(COPY_CALL, { text: 'x'.repeat(MAX_TEXT) });
+		call(COPY_CALL, { text: '' });
+		await settled();
+		expect(writeText.mock.calls.map(([text]) => text.length)).toEqual([MAX_TEXT, 0]);
+	});
+
+	it('copies through a hidden textarea, gives the focus back, and tells the console when it cannot', async () => {
+		Reflect.deleteProperty(navigator, 'clipboard');
+		const copied: string[] = [];
+		let copies = true;
+		Object.defineProperty(document, 'execCommand', { value: vi.fn(() => {
+			copied.push(document.querySelector('textarea')!.value);
+			return copies;
+		}), configurable: true });
+		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const { adapter, call } = server();
+		page('idle.html', adapter);
+		document.body.insertAdjacentHTML('beforeend', '<input id="other">');
+		const other = document.getElementById('other')!;
+		other.focus();
+
+		call(COPY_CALL, { text: 'A-3' });
+		await settled();
+		expect(copied).toEqual(['A-3']);
+		expect(document.querySelector('textarea')).toBeNull();
+		expect(document.activeElement).toBe(other);
+		expect(error).not.toHaveBeenCalled();
+
+		copies = false;
+		call(COPY_CALL, { text: 'A-4' });
+		await settled();
+		expect(error).toHaveBeenCalledWith('@antilia/rendered: the text could not be copied', expect.any(Error));
+		expect(document.activeElement).toBe(other);
+	});
+
+	it('stops answering the call when stopped', () => {
+		const { adapter, registered, stopped } = server();
+		page('idle.html', adapter);
+		expect([...registered.keys()]).toEqual([COPY_CALL]);
+
+		stop!();
+		stop = undefined;
+		expect(stopped).toEqual([COPY_CALL]);
+		expect(registered.size).toBe(0);
 	});
 });

@@ -15,7 +15,8 @@
 /*
  * The copy buttons whose markup a server writes (contract/clipboard.json): a click, or a double click, copies the text
  * of data-antilia-copy, shows a copy of the template's check mark for a while and puts data-antilia-copied into the
- * page's one status. It writes no markup and no text as markup: it clones the server's template and sets texts.
+ * page's one status. It writes no markup and no text as markup: it clones the server's template and sets texts. A
+ * server's answer copies a text of its own by calling COPY_CALL.
  */
 
 import type { Adapter, Unsubscribe } from './adapter.js';
@@ -43,6 +44,12 @@ export const STATUS = 'antilia-clipboard-status';
 
 /** How long the check mark shows, in milliseconds. */
 export const SHOWN = 1500;
+
+/** The name of the function an answer calls to copy a text, its field text. */
+export const COPY_CALL = 'antilia.clipboard.copy';
+
+/** The longest text an answer copies, in characters; a longer one is refused. */
+export const MAX_TEXT = 64 * 1024;
 
 /** What a button shows: its check mark, the classes it took for it, and the timer that takes them away. */
 interface Shown {
@@ -92,9 +99,8 @@ function start(root: ParentNode): void {
 	}
 }
 
-/** Puts the text into a hidden <textarea> and copies it from there; gives the focus back to the button. */
-function copyThroughBuffer(text: string, button: HTMLElement): void {
-	const page = button.ownerDocument;
+/** Puts the text into a hidden <textarea> and copies it from there; gives the focus back to the button, if any. */
+function copyThroughBuffer(text: string, page: Document, button?: HTMLElement): void {
 	const before = page.activeElement;
 	const buffer = page.createElement('textarea');
 	buffer.className = BUFFER;
@@ -110,7 +116,7 @@ function copyThroughBuffer(text: string, button: HTMLElement): void {
 		}
 	} finally {
 		buffer.remove();
-		button.focus({ preventScroll: true });
+		button?.focus({ preventScroll: true });
 		if (page.activeElement !== button && before instanceof HTMLElement) {
 			before.focus({ preventScroll: true });
 		}
@@ -118,8 +124,8 @@ function copyThroughBuffer(text: string, button: HTMLElement): void {
 }
 
 /** Copies the text: with navigator.clipboard where the browser has it and lets it write, else through a buffer. */
-async function write(text: string, button: HTMLElement): Promise<void> {
-	const clipboard: Clipboard | undefined = windowOf(button.ownerDocument).navigator.clipboard;
+async function write(text: string, page: Document, button?: HTMLElement): Promise<void> {
+	const clipboard: Clipboard | undefined = windowOf(page).navigator.clipboard;
 	if (clipboard && typeof clipboard.writeText === 'function') {
 		try {
 			await clipboard.writeText(text);
@@ -128,7 +134,7 @@ async function write(text: string, button: HTMLElement): Promise<void> {
 			// refused, as a page that is not in focus is: the buffer may still copy it
 		}
 	}
-	copyThroughBuffer(text, button);
+	copyThroughBuffer(text, page, button);
 }
 
 /** Shows the check mark in the button for a while, with the look's classes; a second copy starts the while again. */
@@ -160,7 +166,7 @@ function showMark(button: HTMLElement): void {
 async function copy(button: HTMLElement): Promise<void> {
 	const text = button.getAttribute(COPY) ?? '';
 	try {
-		await write(text, button);
+		await write(text, button.ownerDocument, button);
 	} catch (problem) {
 		console.error('@antilia/rendered: the text could not be copied', problem);
 		return;
@@ -169,6 +175,23 @@ async function copy(button: HTMLElement): Promise<void> {
 	const region = status(button);
 	if (region) {
 		region.textContent = button.getAttribute(COPIED) ?? '';
+	}
+}
+
+/** Copies the text an answer sent, a string of MAX_TEXT characters at most, without a mark or a word to readers. */
+async function copySent(page: Document, sent: unknown): Promise<void> {
+	const text = typeof sent === 'object' && sent !== null ? (sent as { text?: unknown }).text : undefined;
+	if (typeof text !== 'string') {
+		return;
+	}
+	if (text.length > MAX_TEXT) {
+		console.error(`@antilia/rendered: a text of ${text.length} characters is not copied, more than ${MAX_TEXT}`);
+		return;
+	}
+	try {
+		await write(text, page);
+	} catch (problem) {
+		console.error('@antilia/rendered: the text could not be copied', problem);
 	}
 }
 
@@ -186,9 +209,10 @@ function onEvent(event: Event): void {
 }
 
 /**
- * Starts the copy buttons of the document, those an update of the page brings too; once for a document.
+ * Starts the copy buttons of the document, those an update of the page brings too, and copies the texts the server's
+ * answers send; once for a document.
  *
- * @param adapter the server's, which tells of the elements an update puts into the page
+ * @param adapter the server's, which tells of the elements an update puts into the page and calls COPY_CALL
  * @param page the document
  * @returns stops them
  */
@@ -199,14 +223,14 @@ export function startClipboard(adapter: Adapter, page: Document = document): Uns
 	}
 	page.addEventListener('click', onEvent);
 	page.addEventListener('dblclick', onEvent);
-	const unsubscribe = adapter.onNodeAdded(start);
+	const unsubscribe = [adapter.register(COPY_CALL, (sent) => void copySent(page, sent)), adapter.onNodeAdded(start)];
 	start(page);
 	const stop = (): void => {
 		if (started.get(page) === stop) {
 			started.delete(page);
 			page.removeEventListener('click', onEvent);
 			page.removeEventListener('dblclick', onEvent);
-			unsubscribe();
+			unsubscribe.forEach((each) => each());
 		}
 	};
 	started.set(page, stop);
