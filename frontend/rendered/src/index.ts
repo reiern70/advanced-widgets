@@ -12,6 +12,6 @@
  * limitations under the License.
  */
 
-export { type Adapter, type Field, type Fields, type FieldValue, fieldsOf, noServer, routeOf,
-	type Unsubscribe } from './adapter.js';
+export { type Adapter, type Call, CALL_NAME, type CallPhase, type Field, type Fields, type FieldValue, fieldsOf,
+	noServer, routeOf, sameOrigin, type Unsubscribe } from './adapter.js';
 export { startClipboard } from './clipboard.js';

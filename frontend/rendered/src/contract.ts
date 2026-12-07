@@ -22,6 +22,8 @@ export interface Contract {
 	states: Record<string, State>;
 	/** The events its module sends to the server. */
 	events: ContractEvent[];
+	/** The functions the server's answers call, which its module registers through its adapter; none when left out. */
+	calls?: ContractCall[];
 }
 
 /** An element of a widget's markup. */
@@ -85,6 +87,14 @@ export interface ContractEvent {
 	/** The part it is fired on. */
 	part: string;
 	/** The fields it carries. */
+	fields: string[];
+}
+
+/** A function the server's answers call by its name, with an argument of fields. */
+export interface ContractCall {
+	/** Its name, of CALL_NAME (adapter.ts). */
+	name: string;
+	/** The fields of its argument. */
 	fields: string[];
 }
 

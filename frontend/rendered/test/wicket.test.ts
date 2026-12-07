@@ -14,7 +14,9 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { sameOrigin, wicketAdapter, type WicketCallAttributes, type WicketGlobal } from '../src/adapters/wicket.js';
+import type { Call, CallPhase } from '../src/adapter.js';
+import { WICKET_CALL_TOPIC, wicketAdapter, type WicketCallAttributes, type WicketGlobal }
+	from '../src/adapters/wicket.js';
 
 type Subscriber = (event: unknown, payload: unknown) => void;
 
@@ -41,11 +43,15 @@ function fake(topics: Record<string, string> | undefined = { AJAX_CALL_INIT: '/a
 			},
 			publish: (topic: string, payload: unknown) => {
 				published.push([topic, payload]);
+				(subscribers.get(topic) ?? []).forEach((each) => each({ type: topic }, payload));
 			},
 			Topic: topics
 		}
 	} satisfies WicketGlobal;
-	return { wicket, calls, published, subscribers };
+	/** Publishes the topic as Wicket does: its event, then what it publishes. */
+	const publish = (topic: string, payload: unknown) =>
+		(subscribers.get(topic) ?? []).forEach((each) => each({ type: topic }, payload));
+	return { wicket, calls, published, subscribers, publish };
 }
 
 afterEach(() => {
@@ -61,7 +67,7 @@ describe('the adapter of a page Wicket wrote', () => {
 		expect(wicketAdapter(() => wicket).fire(document.getElementById('b')!, 'close', { reason: 'escape', n: [1, 2] }))
 			.toBe(true);
 
-		const sent = { u: './page?1-1.0-dialog', m: 'POST', c: 'dialog1', ep: [{ name: 'reason', value: 'escape' },
+		const sent = { u: './page?1-1.0-dialog', m: 'POST', e: 'close', c: 'dialog1', ep: [{ name: 'reason', value: 'escape' },
 			{ name: 'n', value: '1' }, { name: 'n', value: '2' }] };
 		expect(calls).toEqual([sent]);
 		expect(published).toEqual([['/ajax/call/init', sent]]);
@@ -72,7 +78,7 @@ describe('the adapter of a page Wicket wrote', () => {
 		document.body.innerHTML = '<button data-antilia-on-select="http://localhost:3000/page?1-1.0-tabs"></button>';
 
 		expect(wicketAdapter(() => wicket).fire(document.querySelector('button')!, 'select')).toBe(true);
-		expect(calls).toEqual([{ u: 'http://localhost:3000/page?1-1.0-tabs', m: 'POST', ep: [] }]);
+		expect(calls).toEqual([{ u: 'http://localhost:3000/page?1-1.0-tabs', m: 'POST', e: 'select', ep: [] }]);
 		expect(published.map(([topic]) => topic)).toEqual(['/own/init']);
 	});
 
@@ -136,17 +142,125 @@ describe('the adapter of a page Wicket wrote', () => {
 		expect(() => wicketAdapter(() => ({})).onNodeAdded(vi.fn())()).not.toThrow();
 	});
 
+	it('tells whether the element itself sends the event to a callback of the page, with Wicket\'s Ajax', () => {
+		const { wicket } = fake();
+		document.body.innerHTML = '<a id="a" href="/x" data-antilia-on-select="./page?1-1.0-t"><b id="b"></b></a>' +
+			'<a id="far" data-antilia-on-select="https://other.example/page"></a>';
+		const link = document.getElementById('a')!;
+
+		expect(wicketAdapter(() => wicket).takes(link, 'select')).toBe(true);
+		expect(wicketAdapter(() => wicket).takes(document.getElementById('b')!, 'select')).toBe(false);
+		expect(wicketAdapter(() => wicket).takes(link, 'close')).toBe(false);
+		expect(wicketAdapter(() => wicket).takes(document.getElementById('far')!, 'select')).toBe(false);
+		expect(wicketAdapter(() => ({ Event: wicket.Event })).takes(link, 'select')).toBe(false);
+		expect(wicketAdapter(() => undefined).takes(link, 'select')).toBe(false);
+	});
+
+	it('tells of the elements Wicket\'s Ajax takes out of the page, until told to stop', () => {
+		const { wicket, subscribers, publish } = fake({ DOM_NODE_REMOVING: '/own/removing' });
+		const listener = vi.fn();
+		const gone = document.createElement('div');
+
+		const stop = wicketAdapter(() => wicket).onNodeRemoving(listener);
+		publish('/own/removing', gone);
+		publish('/own/removing', 'no element');
+		stop();
+
+		expect(listener).toHaveBeenCalledOnce();
+		expect(listener).toHaveBeenCalledWith(gone);
+		expect(subscribers.get('/own/removing')).toEqual([]);
+		expect(() => wicketAdapter(() => undefined).onNodeRemoving(listener)()).not.toThrow();
+	});
+
+	it('tells of each moment of a call it fires, with the same call', () => {
+		const { wicket, calls, publish } = fake();
+		document.body.innerHTML = '<div id="tabs1" data-antilia-on-select="./page?1-1.0-tabs"><a id="t"></a></div>';
+		const heard: Array<[Call, CallPhase]> = [];
+		const adapter = wicketAdapter(() => wicket);
+		const stop = adapter.onCall((call, phase) => heard.push([call, phase]));
+
+		adapter.fire(document.getElementById('t')!, 'select', { tab: 2 });
+		publish('/ajax/call/success', calls[0]);
+		publish('/ajax/call/done', calls[0]);
+
+		expect(heard.map(([, phase]) => phase)).toEqual(['start', 'success', 'done']);
+		const [[call]] = heard;
+		expect(call).toEqual({ element: document.getElementById('tabs1'), event: 'select', fields: { tab: '2' } });
+		expect(heard.every(([each]) => each === call)).toBe(true);
+		stop();
+		publish('/ajax/call/done', calls[0]);
+		expect(heard).toHaveLength(3);
+	});
+
+	it('tells of the calls Wicket makes itself: the element by its id, the event of the browser or the attributes', () => {
+		const { wicket, publish } = fake({ AJAX_CALL_INIT: '/own/init', AJAX_CALL_SUCCESS: '/own/success',
+			AJAX_CALL_DONE: '/own/done' });
+		document.body.innerHTML = '<select id="s1"></select>';
+		const select = document.getElementById('s1')!;
+		const listener = vi.fn();
+		wicketAdapter(() => wicket).onCall(listener);
+
+		publish('/own/init', { c: 's1', e: ['click', 'change'], event: { type: 'change' }, ep: { v: 'a' } });
+		publish('/own/success', { c: 's1', e: ['blur', 'change'], ep: [{ name: 'v', value: 'b' }] });
+		publish('/own/done', { c: 's1', e: 'keyup' });
+		publish('/own/done', { c: 's1', e: 'keyup', event: { type: '' } });
+		for (const ignored of [{ c: 'gone', e: 'click' }, { c: '', e: 'click' }, { e: 'click' }, { c: 's1' },
+			{ c: 's1', e: '' }, { c: 's1', e: [1] }, null]) {
+			publish('/own/done', ignored);
+		}
+
+		expect(listener.mock.calls).toEqual([
+			[{ element: select, event: 'change', fields: { v: 'a' } }, 'start'],
+			[{ element: select, event: 'blur', fields: { v: 'b' } }, 'success'],
+			[{ element: select, event: 'keyup', fields: {} }, 'done'],
+			[{ element: select, event: 'keyup', fields: {} }, 'done']
+		]);
+	});
+
+	it('listens to no call without Wicket\'s events', () => {
+		expect(() => wicketAdapter(() => undefined).onCall(vi.fn())()).not.toThrow();
+		expect(() => wicketAdapter(() => ({ Event: {} })).onCall(vi.fn())()).not.toThrow();
+	});
+
+	it('registers a function an answer calls through its topic, with its argument, until told to stop', () => {
+		const { wicket, subscribers, publish } = fake();
+		const fn = vi.fn();
+		const adapter = wicketAdapter(() => wicket);
+
+		const stop = adapter.register('antilia.notifications.show', fn);
+		publish(`${WICKET_CALL_TOPIC}antilia.notifications.show`, { type: 'info' });
+		expect(fn).toHaveBeenCalledWith({ type: 'info' });
+		expect(() => adapter.register('antilia.notifications.show', vi.fn())).toThrow('registered as ' +
+			'"antilia.notifications.show" already');
+
+		stop();
+		stop();
+		expect(subscribers.get('/antilia/call/antilia.notifications.show')).toEqual([]);
+		const again = vi.fn();
+		adapter.register('antilia.notifications.show', again)();
+	});
+
+	it('refuses a name an answer could not call, and registers nothing without Wicket\'s events', () => {
+		const { wicket, subscribers } = fake();
+
+		expect(() => wicketAdapter(() => wicket).register('a/b', vi.fn())).toThrow(TypeError);
+		expect(subscribers.size).toBe(0);
+		expect(() => wicketAdapter(() => undefined).register('antilia.x', vi.fn())()).not.toThrow();
+		expect(() => wicketAdapter(() => ({ Event: {} })).register('antilia.x', vi.fn())()).not.toThrow();
+	});
+
+	it('makes the URL of a module\'s own request with its fields, of the page\'s origin only', () => {
+		const adapter = wicketAdapter(() => undefined);
+
+		expect(adapter.resourceUrl('./page?1-1.0-c-choices', { term: 'a b' })).toBe('./page?1-1.0-c-choices&term=a%20b');
+		expect(adapter.resourceUrl('/choices')).toBe('/choices');
+		for (const url of ['https://other.example/choices', 'javascript:alert(1)', '']) {
+			expect(adapter.resourceUrl(url, { term: 'a' }), url).toBeNull();
+		}
+	});
+
 	it('has no request token', () => {
 		expect(wicketAdapter().token()).toBeNull();
 		expect(wicketAdapter().name).toBe('wicket');
-	});
-});
-
-describe('a callback URL', () => {
-	it('is kept as it is when it is http(s) of the page\'s origin', () => {
-		for (const url of ['./page?1-1.0-b', '/page', 'page', '?1-1.0-b', 'http://localhost:3000/x']) {
-			expect(sameOrigin(url, document), url).toBe(url);
-		}
-		expect(sameOrigin(null, document)).toBeNull();
 	});
 });
