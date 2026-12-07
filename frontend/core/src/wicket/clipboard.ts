@@ -13,17 +13,33 @@
  */
 
 /*
- * antilia-clipboard.js: registers Wicket.Clipboard for ClipboardCopyBehavior, which sets its
- * copiedMessage and attaches the elements that copy (attach, attachWithin), and for the theme
- * editor, which calls Wicket.Clipboard.copy(text, element). It installs nothing on the whole
- * document: an element carrying data-antilia-copy that no behavior attached copies nothing.
+ * antilia-clipboard.js: the copy buttons of @antilia/rendered on the markup ClipboardCopyBehavior writes, started with
+ * the Wicket adapter once the document is ready; and Wicket.Clipboard.copy(text), deprecated, which copies a text as
+ * ClipboardCopyBehavior.copy(target, text) does.
  */
 
-import { Clipboard } from '../clipboard.js';
-import { useWicketHost, wicket } from './host.js';
+import { WICKET_CALL_TOPIC, wicketAdapter } from '@antilia/rendered/adapters/wicket';
+import { COPY_CALL, startClipboard } from '@antilia/rendered/clipboard';
+
+import { wicket } from './host.js';
+
+type Publish = (topic: string, ...payload: unknown[]) => void;
 
 const Wicket = wicket();
 if (Wicket.Clipboard === undefined) {
-	useWicketHost();
-	Wicket.Clipboard = Clipboard;
+	Wicket.Clipboard = {
+		/** @deprecated ClipboardCopyBehavior.copy(target, text) on the server; copies the text, the element aside. */
+		copy(text: unknown): Promise<void> {
+			(Wicket.Event as { publish?: Publish } | undefined)?.publish?.(WICKET_CALL_TOPIC + COPY_CALL, { text });
+			return Promise.resolve();
+		}
+	};
+	const start = (): void => {
+		startClipboard(wicketAdapter());
+	};
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', start, { once: true });
+	} else {
+		start();
+	}
 }

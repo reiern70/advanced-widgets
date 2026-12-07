@@ -98,7 +98,6 @@ export { MENTION_ATTRIBUTES, openSuggestions, RICH_TEXT_SUGGESTION_CLASSES, sugg
 	suggestionItems } from './rich-text-suggestions.js';
 export type { RichTextSuggester, RichTextSuggestion,
 	RichTextSuggestionInsert } from './rich-text-suggestions.js';
-export { Clipboard } from './clipboard.js';
 export { DynamicDataTable } from './data-table.js';
 export type { Bars, DataTableColumn, DataTableConfig, DataTableData, DataTableLayout, DataTableMessage,
 	DataTableRow, DataTableRowActions, ResizableColumnsRegistry, Veil } from './data-table.js';

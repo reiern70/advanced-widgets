@@ -13,7 +13,7 @@
  */
 
 /* A copy button whose markup the server writes: the check mark in place of the label while it shows, and the button
-   hidden where no script runs. */
+   hidden where no script runs; a text that copies on a double click stays. */
 [data-antilia-copy].antilia-clipboard-host {
 	color: transparent;
 }
@@ -34,7 +34,7 @@
 }
 
 @media (scripting: none) {
-	[data-antilia-copy] {
+	[data-antilia-copy]:not([data-antilia-copy-on="dblclick"]) {
 		display: none;
 	}
 }
