@@ -15,10 +15,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type Adapter, type Call, type CallPhase, noServer, sameOrigin, type Unsubscribe, withQuery } from '../src/adapter.js';
+import { type Adapter, type Call, type CallPhase, type Fields, noServer, sameOrigin, type Unsubscribe, withQuery }
+	from '../src/adapter.js';
 import { checkFixture, type Contract } from '../src/contract.js';
 import { startUploader as exported } from '../src/index.js';
-import { AT_ONCE, MOST_REMEMBERED, MOST_TRIES, startUploader, STORAGE } from '../src/uploader.js';
+import { AT_ONCE, MOST_REMEMBERED, MOST_TRIES, startUploader, STORAGE, UPLOAD_CALLS } from '../src/uploader.js';
 import uploader from '../contract/uploader.json';
 
 /** The fixtures, by their names. */
@@ -124,14 +125,37 @@ async function settled(): Promise<void> {
 	}
 }
 
-/** An adapter with Bails' token header, which records its listeners. */
+/** The events the module fired, which the adapter takes. */
+interface Fired {
+	id: string;
+	event: string;
+	fields: Fields | undefined;
+}
+
+/**
+ * An adapter with Bails' token header, which records its listeners and the events the module fires, takes the
+ * contract's events, and calls the functions registered with it as an answer does.
+ */
 function fake(headers: Record<string, string> = { 'Bails-Token': 'tok-1' }) {
 	const added: Array<(element: Element) => void> = [];
 	const calls: Array<(call: Call, phase: CallPhase) => void> = [];
+	const fired: Fired[] = [];
+	const registered = new Map<string, (args: unknown) => void>();
 	const unsubscribe = vi.fn();
 	const adapter: Adapter = {
 		...noServer,
 		name: 'test',
+		takes: (_element, event) => CONTRACT.events.some(({ name }) => name === event),
+		fire: (element, event, fields) => {
+			fired.push({ id: element.id, event, fields });
+			return true;
+		},
+		register: (name, fn) => {
+			registered.set(name, fn);
+			return () => {
+				registered.delete(name);
+			};
+		},
 		onNodeAdded: vi.fn((listener: (element: Element) => void) => {
 			added.push(listener);
 			return unsubscribe;
@@ -148,7 +172,9 @@ function fake(headers: Record<string, string> = { 'Bails-Token': 'tok-1' }) {
 	};
 	/** Ends a call of the page, as an update does. */
 	const done = () => calls.forEach((listener) => listener({ element: document.body, event: 'x', fields: {} }, 'done'));
-	return { adapter, added, done, unsubscribe };
+	/** Calls a function registered, as an answer does. */
+	const call = (name: string, args: unknown): void => registered.get(name)?.(args);
+	return { adapter, added, call, done, fired, registered, unsubscribe };
 }
 
 /** A file of the size, its content that many bytes. */
@@ -173,11 +199,11 @@ function choose(files: File[], id = 'photos'): void {
 	native.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-/** Drags or drops on the field's zone. */
+/** Drags or drops on the field's zone, or on its picker when it has none. */
 function drag(type: string, files: File[] = [], types: string[] = ['Files'], id = 'photos'): Event {
 	const event = new Event(type, { bubbles: true, cancelable: true });
 	Object.defineProperty(event, 'dataTransfer', { value: { types, files, dropEffect: 'none' } });
-	find('.antilia-file-picker-zone', id).dispatchEvent(event);
+	(field(id).querySelector('.antilia-file-picker-zone') ?? find('.antilia-file-picker', id)).dispatchEvent(event);
 	return event;
 }
 
@@ -251,7 +277,7 @@ describe('the upload fields', () => {
 		const post = last();
 		expect([post.method, post.url, post.body]).toEqual(['POST', '/uploads?grant=grant-of-photos', null]);
 		expect(post.headers).toEqual({ 'Tus-Resumable': '1.0.0', 'Bails-Token': 'tok-1', 'Upload-Length': '33',
-			'Upload-Metadata': `filename ${btoa('beach.png')},filetype ${btoa('image/png')}` });
+			'Upload-Metadata': `filename ${btoa('beach.png')},filetype ${btoa('image/png')},lastmodified ${btoa('1')},place ${btoa('form:photos')}` });
 		expect(status()).toBe('Starting…');
 		expect(find('.antilia-resumable-upload-announcer').textContent).toBe('beach.png: Starting…');
 
@@ -401,7 +427,9 @@ describe('the upload fields', () => {
 		choose([file('a.bin', 5, 'application/x-thing')], 'notes');
 		await settled();
 		expect(last().url).toBe('/uploads?grant=grant-of-notes');
-		expect(last().headers['Upload-Metadata']).toBe(`filename ${btoa('a.bin')},filetype ${btoa('application/x-thing')}`);
+		expect(last().headers['Upload-Metadata']).toBe(
+			`filename ${btoa('a.bin')},filetype ${btoa('application/x-thing')},lastmodified ${btoa('1')},place ${btoa('form:notes')}`
+		);
 	});
 
 	it('name a file of no type as bytes, and a name of any letters in UTF-8', async () => {
@@ -410,7 +438,8 @@ describe('the upload fields', () => {
 		choose([file('notes ñ.txt', 5, '')], 'notes');
 		await settled();
 		expect(last().headers['Upload-Metadata']).toBe(
-			`filename ${btoa(String.fromCharCode(...new TextEncoder().encode('notes ñ.txt')))},filetype ${btoa('application/octet-stream')}`
+			`filename ${btoa(String.fromCharCode(...new TextEncoder().encode('notes ñ.txt')))},filetype ${btoa('application/octet-stream')},` +
+				`lastmodified ${btoa('1')},place ${btoa('form:notes')}`
 		);
 	});
 
@@ -955,5 +984,319 @@ describe('starting the upload fields', () => {
 		await settled();
 		expect(Request.sent).toEqual([]);
 		expect(status()).toBe('The upload failed');
+	});
+});
+
+describe('what the server hears and calls', () => {
+	it('hears of an upload that ended, failed or was canceled, by the contract\'s events', async () => {
+		const { adapter, fired } = fake();
+		page(adapter, 'written.html');
+		const patch = await started();
+		patch.respond(204, { 'Upload-Offset': '33' });
+		await settled();
+
+		choose([file('big.png', 1001, 'image/png')]);
+		await settled();
+		choose([file('sea.png', 5, 'image/png')]);
+		await settled();
+		last().respond(400, { 'antilia-upload-error': 'antilia-upload-wrong-type' });
+		await settled();
+		choose([file('cove.png', 5, 'image/png')]);
+		await settled();
+		last().respond(201, { Location: '/uploads/u-3' });
+		await settled();
+		click(find('li:last-child .antilia-resumable-upload-stop'));
+
+		expect(fired).toEqual([
+			{ id: 'photos', event: 'uploaded', fields: { id: 'u-1', name: 'beach.png', type: 'image/png', size: 33 } },
+			{ id: 'photos', event: 'failed', fields: { name: 'big.png', error: 'too-large' } },
+			{ id: 'photos', event: 'failed', fields: { name: 'sea.png', error: 'antilia-upload-wrong-type' } },
+			{ id: 'photos', event: 'canceled', fields: { name: 'cove.png' } }
+		]);
+	});
+
+	it('hears of a file of no type as bytes, and of nothing when it takes no such event', async () => {
+		const { adapter, fired } = fake();
+		page(adapter, 'written-one.html');
+		choose([file('notes.txt', 5, '')], 'notes');
+		await settled();
+		last().respond(201, { Location: '/uploads/u-2' });
+		await settled();
+		last().respond(204, { 'Upload-Offset': '5' });
+		await settled();
+		expect(fired).toEqual([{ id: 'notes', event: 'uploaded',
+			fields: { id: 'u-2', name: 'notes.txt', type: 'application/octet-stream', size: 5 } }]);
+
+		stop?.();
+		fired.length = 0;
+		page({ ...adapter, takes: () => false }, 'written.html');
+		const patch = await started();
+		patch.respond(204, { 'Upload-Offset': '33' });
+		await settled();
+		expect(find('li').dataset.state).toBe('done');
+		expect(fired).toEqual([]);
+	});
+
+	it('starts, pauses, resumes and cancels a field\'s uploads as an answer calls the contract\'s functions', async () => {
+		const { adapter, call, fired, registered } = fake();
+		page(adapter, 'settings.html');
+		expect([...registered.keys()].sort()).toEqual((CONTRACT.calls ?? []).map(({ name }) => name).sort());
+		expect(Object.values(UPLOAD_CALLS).sort()).toEqual([...registered.keys()].sort());
+
+		choose([file('beach.png', 33, 'image/png')]);
+		await settled();
+		call(UPLOAD_CALLS.start, { id: 'elsewhere' });
+		call(UPLOAD_CALLS.start, { id: '' });
+		call(UPLOAD_CALLS.start, 'photos');
+		call(UPLOAD_CALLS.start, null);
+		await settled();
+		expect(Request.sent).toEqual([]);
+
+		call(UPLOAD_CALLS.start, { id: 'photos' });
+		await settled();
+		last().respond(201, { Location: '/uploads/u-1' });
+		await settled();
+		const patch = last();
+		expect(patch.method).toBe('PATCH');
+
+		call(UPLOAD_CALLS.pause, { id: 'photos' });
+		expect(patch.aborted).toBe(true);
+		expect(find('li').dataset.state).toBe('paused');
+		last().respond(200, { 'Upload-Offset': '0', 'Upload-Length': '33' });
+		await settled();
+
+		call(UPLOAD_CALLS.resume, { id: 'photos' });
+		await settled();
+		expect(last().method).toBe('HEAD');
+		expect(find('li').dataset.state).toBe('uploading');
+
+		call(UPLOAD_CALLS.cancel, { id: 'photos' });
+		expect(find('li').dataset.state).toBe('canceled');
+		expect(last().method).toBe('DELETE');
+		expect(fired).toEqual([{ id: 'photos', event: 'canceled', fields: { name: 'beach.png' } }]);
+
+		stop?.();
+		stop = undefined;
+		expect(registered.size).toBe(0);
+	});
+});
+
+describe('the settings of a field', () => {
+	/** Whether the page asks before it is left. */
+	function leave(): boolean {
+		const event = new Event('beforeunload', { cancelable: true });
+		window.dispatchEvent(event);
+		return event.defaultPrevented;
+	}
+
+	/** The states of the field's uploads. */
+	function states(id = 'photos'): string[] {
+		return Array.from(field(id).querySelectorAll<HTMLLIElement>('li.antilia-resumable-upload-item'))
+			.map((item) => item.dataset.state ?? '');
+	}
+
+	it('hold a file until it is started, where the field does not start it by itself: the contract\'s ready state', async () => {
+		document.body.innerHTML = fixture('settings.html');
+		state('settings');
+		stop = startUploader(fake().adapter);
+
+		choose([file('beach.png', 33, 'image/png')]);
+		await settled();
+		expect(Request.sent).toEqual([]);
+		state('ready');
+
+		click(find('.antilia-resumable-upload-play'));
+		await settled();
+		expect(last().method).toBe('POST');
+		expect(states()).toEqual(['starting']);
+	});
+
+	it('hold any number of files where the most is none, and send the field\'s own number at once', async () => {
+		page(fake().adapter, 'settings.html');
+		choose(['a', 'b', 'c'].map((name) => file(`${name}.png`, 5, 'image/png')));
+		await settled();
+		expect(states()).toEqual(['ready', 'ready', 'ready']);
+
+		click(find('.antilia-resumable-upload-resume-all'));
+		await settled();
+		expect(states()).toEqual(['starting', 'starting', 'queued']);
+	});
+
+	it('send a field\'s own number at once, apart from the fields that say none', async () => {
+		document.body.innerHTML = fixture('written.html') + fixture('written-one.html');
+		field().setAttribute('data-at-once', '1');
+		stop = startUploader(fake().adapter);
+
+		choose(['a', 'b'].map((name) => file(`${name}.png`, 5, 'image/png')));
+		choose([file('d.txt', 5, 'text/plain')], 'notes');
+		await settled();
+		expect(states()).toEqual(['starting', 'queued']);
+		expect(states('notes')).toEqual(['starting']);
+	});
+
+	it('ask before the page is left while an upload goes, where the field says so, and remember nothing', async () => {
+		page(fake().adapter, 'settings.html');
+		choose([file('beach.png', 33, 'image/png')]);
+		await settled();
+		expect(leave()).toBe(false);
+
+		click(find('.antilia-resumable-upload-play'));
+		await settled();
+		expect(leave()).toBe(true);
+		last().respond(201, { Location: '/uploads/u-1' });
+		await settled();
+		expect(localStorage.length).toBe(0);
+		last().respond(204, { 'Upload-Offset': '33' });
+		await settled();
+		expect(leave()).toBe(false);
+
+		stop?.();
+		page(fake().adapter, 'written.html');
+		await started();
+		expect(leave()).toBe(false);
+	});
+
+	it('resume the uploads that waited for the network without asking, where the field says so', async () => {
+		page(fake().adapter, 'settings.html');
+		choose([file('beach.png', 33, 'image/png')]);
+		click(find('.antilia-resumable-upload-play'));
+		await settled();
+		last().respond(201, { Location: '/uploads/u-1' });
+		await settled();
+		const patch = last();
+
+		Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+		window.dispatchEvent(new Event('offline'));
+		expect(patch.aborted).toBe(true);
+		Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+		window.dispatchEvent(new Event('online'));
+		await settled();
+		expect(find('.antilia-resumable-upload-question').hidden).toBe(true);
+		expect(last().method).toBe('HEAD');
+	});
+
+	it('neither ask for nor offer the uploads remembered, where the field does not recall them', async () => {
+		const entries = JSON.stringify([{ url: `${ORIGIN}/uploads/u-9`, name: 'beach.png', size: 33, type: 'image/png',
+			modified: 1, expires: Date.now() + 60_000 }]);
+		localStorage.setItem(`${STORAGE}${ORIGIN}/uploads|/|form:photos`, entries);
+		document.body.innerHTML = fixture('written.html');
+		field().setAttribute('data-recall', 'false');
+		stop = startUploader(fake().adapter);
+		await settled();
+
+		expect(Request.sent).toEqual([]);
+		expect(find('.antilia-resumable-upload-question').hidden).toBe(true);
+		expect(remembered()).toHaveLength(1);
+	});
+});
+
+describe('the uploads the server offers', () => {
+	/** The URL of the upload the server offers. */
+	const OFFERED = `${ORIGIN}/uploads/2c95d482b64c6f5505db2b29d2790feb`;
+
+	it('wait for their files, and go on from where the server has them: the contract\'s offering state', async () => {
+		const { adapter, fired } = fake();
+		document.body.innerHTML = fixture('offering.html');
+		state('offering');
+		stop = startUploader(adapter);
+		await settled();
+		expect(Request.sent).toEqual([]);
+		state('recalled');
+
+		const dialog = vi.spyOn(find<HTMLInputElement>('input[type="file"]'), 'click');
+		click(find('.antilia-resumable-upload-play'));
+		expect(dialog).toHaveBeenCalledTimes(1);
+		choose([file('beach.png', 33, 'image/png')]);
+		await settled();
+		const head = last();
+		expect([head.method, head.url]).toEqual(['HEAD', OFFERED]);
+		head.respond(200, { 'Upload-Offset': '16', 'Upload-Length': '33' });
+		await settled();
+		const patch = last();
+		expect([patch.method, patch.headers['Upload-Offset'], patch.body?.size]).toEqual(['PATCH', '16', 17]);
+		patch.respond(204, { 'Upload-Offset': '33' });
+		await settled();
+
+		expect(find('.antilia-resumable-upload-question').hidden).toBe(true);
+		expect(fired).toEqual([{ id: 'photos', event: 'uploaded',
+			fields: { id: '2c95d482b64c6f5505db2b29d2790feb', name: 'beach.png', type: 'image/png', size: 33 } }]);
+	});
+
+	it('are written again once only, and take a file of no type for one of bytes', async () => {
+		const { adapter, done } = fake();
+		document.body.innerHTML = fixture('offering.html').replace('data-type="image/png"',
+			'data-type="application/octet-stream"');
+		stop = startUploader(adapter);
+		const item = find('li');
+
+		const drawn = new DOMParser().parseFromString(fixture('offering.html'), 'text/html')
+			.querySelector('.antilia-resumable-upload')!;
+		find('.antilia-resumable-upload').replaceWith(document.adoptNode(drawn));
+		done();
+		expect(field().querySelectorAll('li.antilia-resumable-upload-item')).toHaveLength(1);
+		expect(find('li')).toBe(item);
+
+		choose([file('beach.png', 33, '')]);
+		await settled();
+		expect([last().method, last().url]).toEqual(['HEAD', OFFERED]);
+	});
+
+	it('are discarded if told, which the server forgets, and taken from no endpoint of another origin', async () => {
+		page(fake().adapter, 'offering.html');
+		await settled();
+		click(find('.antilia-resumable-upload-question-cancel'));
+		expect([last().method, last().url]).toEqual(['DELETE', OFFERED]);
+		expect(field().querySelector('li')).toBeNull();
+
+		stop?.();
+		document.body.innerHTML = fixture('offering.html')
+			.replace('data-antilia-upload="/uploads"', 'data-antilia-upload="https://elsewhere.example/uploads"');
+		stop = startUploader(fake().adapter);
+		await settled();
+		expect(field().querySelector('li')).toBeNull();
+		expect(find('.antilia-resumable-upload-question').hidden).toBe(true);
+	});
+
+	it('stay as they are in a disabled field, whatever an answer calls', () => {
+		const { adapter, call } = fake();
+		document.body.innerHTML = fixture('offering.html');
+		find<HTMLInputElement>('input[type="file"]').disabled = true;
+		stop = startUploader(adapter);
+
+		call(UPLOAD_CALLS.cancel, { id: 'photos' });
+		expect(find('li').dataset.state).toBe('interrupted');
+		expect(Request.sent).toEqual([]);
+	});
+});
+
+describe('the pickers', () => {
+	it('of a button take files dropped on it and chosen, without a zone: the contract\'s written-button state', async () => {
+		document.body.innerHTML = fixture('written-button.html');
+		state('written-button');
+		stop = startUploader(fake().adapter);
+		const picker = find('.antilia-file-picker');
+
+		drag('dragenter');
+		expect(picker.classList.contains('antilia-file-picker-over')).toBe(true);
+		drag('drop', [file('beach.png', 33, 'image/png')]);
+		await settled();
+		expect(picker.classList.contains('antilia-file-picker-over')).toBe(false);
+		expect(last().method).toBe('POST');
+
+		choose([file('notes.txt', 5, 'text/plain')]);
+		expect(find('.antilia-file-picker-error').textContent).toBe('Not accepted: notes.txt');
+	});
+
+	it('open the file dialog by a click on the zone, but on its buttons, unless the field is disabled', () => {
+		page(fake().adapter, 'written.html', 'disabled.html');
+		const photos = vi.spyOn(find<HTMLInputElement>('input[type="file"]'), 'click');
+		const notes = vi.spyOn(find<HTMLInputElement>('input[type="file"]', 'notes'), 'click');
+
+		click(find('.antilia-file-picker-zone'));
+		click(find('.antilia-file-picker-prompt'));
+		click(find('.antilia-file-picker-choose .ant-button__label'));
+		click(find('.antilia-file-picker-zone', 'notes'));
+		expect(photos).toHaveBeenCalledTimes(3);
+		expect(notes).not.toHaveBeenCalled();
 	});
 });

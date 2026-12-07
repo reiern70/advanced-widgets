@@ -32,8 +32,19 @@ const TUS = '1.0.0';
 /** The header of the server's refusals, the key of their text. */
 const ERROR_HEADER = 'antilia-upload-error';
 
-/** How many uploads go at once, of all the page's fields. */
+/** How many uploads go at once, of all the page's fields that do not say how many of their own (data-at-once). */
 export const AT_ONCE = 3;
+
+/** The functions an answer calls, each with the id of a field: start or resume, pause, resume, cancel its uploads. */
+export const UPLOAD_CALLS = Object.freeze({
+	start: 'antilia.upload.start',
+	pause: 'antilia.upload.pause',
+	resume: 'antilia.upload.resume',
+	cancel: 'antilia.upload.cancel'
+});
+
+/** The type of a file the browser does not know the type of. */
+const UNKNOWN_TYPE = 'application/octet-stream';
 
 /** How many times an upload is tried again after a broken connection or a server's error before it fails. */
 export const MOST_TRIES = 6;
@@ -58,6 +69,7 @@ const UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'] as const;
 
 /** What an upload is doing. */
 type State =
+	| 'ready'
 	| 'queued'
 	| 'starting'
 	| 'uploading'
@@ -128,7 +140,8 @@ interface Parts {
 	native: HTMLInputElement;
 	choose: HTMLButtonElement | null;
 	picker: HTMLElement;
-	zone: HTMLElement;
+	/** The zone files are dropped on; none for a picker that is a button. */
+	zone: HTMLElement | null;
 	error: HTMLElement;
 	question: HTMLElement;
 	toolbar: HTMLElement;
@@ -149,6 +162,18 @@ interface Field extends Parts {
 	errors: Map<string, string>;
 	maxFiles: number;
 	maxSize: number;
+	/** How many of its uploads go at once; null for the page's AT_ONCE, shared with the fields that say none. */
+	atOnce: number | null;
+	/** Whether a file chosen starts at once, or waits ready until it is started. */
+	autoStart: boolean;
+	/** Whether leaving the page while its uploads go asks first. */
+	keepOnPage: boolean;
+	/** Whether it asks before resuming the uploads that waited for the network, once it is back. */
+	askToResume: boolean;
+	/** Whether its uploads not finished are remembered in localStorage. */
+	remember: boolean;
+	/** Whether it offers the uploads remembered for its place, as the page loads. */
+	recall: boolean;
 	chunkSize: number;
 	/** The key of its remembered uploads in localStorage. */
 	storage: string;
@@ -338,9 +363,14 @@ function fingerprintOf(file: File): Fingerprint {
 	return { name: file.name, size: file.size, type: file.type, modified: file.lastModified };
 }
 
-/** Whether a and b are the same file. */
+/** Whether a and b are the same file: a type the browser did not know is the server's application/octet-stream. */
 function same(a: Fingerprint, b: Fingerprint): boolean {
-	return a.name === b.name && a.size === b.size && a.type === b.type && a.modified === b.modified;
+	return (
+		a.name === b.name &&
+		a.size === b.size &&
+		(a.type || UNKNOWN_TYPE) === (b.type || UNKNOWN_TYPE) &&
+		a.modified === b.modified
+	);
 }
 
 // Remembered uploads.
@@ -397,7 +427,7 @@ function keep(field: Field, entries: Remembered[]): void {
 /** Remembers the upload, which the server has, until it ends. */
 function remember(upload: Upload): void {
 	const { field, url } = upload;
-	if (url === null) {
+	if (url === null || !field.remember) {
 		return;
 	}
 	const entries = remembered(field).filter((entry) => entry.url !== url);
@@ -487,6 +517,7 @@ function show(upload: Upload, quiet = false): void {
 	const done = state === 'done';
 	const failed = state === 'failed' || state === 'canceled';
 	const stopped = state === 'paused' || state === 'offline' || state === 'interrupted';
+	const ready = state === 'ready';
 	item.dataset.state = state;
 	classes(item, field.element.getAttribute('data-item-done') ?? '', done);
 	classes(item, field.element.getAttribute('data-item-failed') ?? '', failed);
@@ -499,13 +530,14 @@ function show(upload: Upload, quiet = false): void {
 
 	const live = state === 'queued' || state === 'starting' || state === 'uploading' || state === 'retrying';
 	const canPlay =
-		(stopped && (upload.file !== null || state === 'interrupted')) || (state === 'failed' && upload.file !== null);
+		(stopped && (upload.file !== null || state === 'interrupted')) ||
+		((state === 'failed' || ready) && upload.file !== null);
 	const playButton = of<HTMLButtonElement>(upload, '.antilia-resumable-upload-play');
 	if (playButton) {
 		const label =
 			upload.file === null && state === 'interrupted'
 				? text(field, 'continue-file', name)
-				: text(field, 'resume', name);
+				: text(field, ready ? 'start' : 'resume', name);
 		playButton.hidden = !canPlay;
 		playButton.setAttribute('aria-label', label);
 		playButton.title = label;
@@ -557,6 +589,8 @@ function statusOf(upload: Upload, sent: number): string {
 	const { field, fingerprint } = upload;
 	const amounts = [size(field, sent), size(field, fingerprint.size)];
 	switch (upload.state) {
+		case 'ready':
+			return text(field, 'ready');
 		case 'queued':
 			return text(field, 'queued');
 		case 'starting':
@@ -612,33 +646,43 @@ function update(field: Field): void {
 	field.toolbar.hidden = field.pauseAll.hidden && field.resumeAll.hidden && field.clear.hidden;
 }
 
-/** Whether the upload goes on, or starts again, at "Resume all": paused, waiting for the network, or failed, with its file. */
+/**
+ * Whether the upload starts, goes on, or starts again, at "Resume all": ready, paused, waiting for the network, or failed,
+ * with its file.
+ */
 function resumable(upload: Upload): boolean {
-	return ['paused', 'offline', 'failed'].includes(upload.state) && upload.file !== null;
+	return ['ready', 'paused', 'offline', 'failed'].includes(upload.state) && upload.file !== null;
 }
 
 // Sending.
 
-/** The uploads going now, of all the page's fields. */
-function going(page: Page): number {
+/** The uploads going now that count against the field's limit: its own, or those of the fields that say none. */
+function going(field: Field): number {
 	let count = 0;
-	for (const field of page.fields.values()) {
-		count += field.uploads.filter((upload) => upload.state === 'starting' || upload.state === 'uploading').length;
+	for (const each of field.page.fields.values()) {
+		if (each === field || (field.atOnce === null && each.atOnce === null)) {
+			count += each.uploads.filter((upload) => upload.state === 'starting' || upload.state === 'uploading').length;
+		}
 	}
 	return count;
 }
 
-/** Starts the uploads waiting their turn, while fewer than AT_ONCE go. */
+/** Starts the uploads waiting their turn, while fewer go than their field's limit, or AT_ONCE for those that say none. */
 function next(page: Page): void {
 	for (const field of page.fields.values()) {
 		for (const upload of field.uploads) {
-			if (going(page) >= AT_ONCE) {
-				return;
-			}
-			if (upload.state === 'queued') {
+			if (upload.state === 'queued' && going(field) < (field.atOnce ?? AT_ONCE)) {
 				void run(upload);
 			}
 		}
+	}
+}
+
+/** Tells the field's server of the event, when the field itself sends it there. */
+function tell(field: Field, event: string, fields: Fields): void {
+	const adapter = field.page.adapter;
+	if (adapter.takes(field.element, event)) {
+		adapter.fire(field.element, event, fields);
 	}
 }
 
@@ -656,14 +700,18 @@ function halt(upload: Upload): number {
 	return upload.run;
 }
 
-/** Ends the upload as failed, with why. */
-function fail(upload: Upload, why: string): void {
+/**
+ * Ends the upload as failed, with why, and tells the server: the key is a refusal's of the server (antilia-upload-*), or
+ * the name of the module's own text (too-large, lost, server-error, failed).
+ */
+function fail(upload: Upload, key: string, why: string): void {
 	halt(upload);
 	forget(upload);
 	upload.url = null;
 	upload.state = 'failed';
 	upload.item.dataset.failure = why;
 	show(upload);
+	tell(upload.field, 'failed', { name: upload.fingerprint.name, error: key });
 	next(upload.field.page);
 }
 
@@ -685,10 +733,16 @@ async function run(upload: Upload): Promise<void> {
 			field.element.querySelector<HTMLInputElement>(':scope > input[type="hidden"][name$=".grant"]')?.value ?? '';
 		const url = page.adapter.resourceUrl(field.endpoint, { grant } satisfies Fields);
 		if (url === null) {
-			fail(upload, text(field, 'failed'));
+			fail(upload, 'failed', text(field, 'failed'));
 			return;
 		}
-		const metadata = `filename ${base64(file.name)},filetype ${base64(file.type || 'application/octet-stream')}`;
+		const place = field.element.getAttribute('data-place');
+		const metadata = [
+			`filename ${base64(file.name)}`,
+			`filetype ${base64(file.type || UNKNOWN_TYPE)}`,
+			`lastmodified ${base64(String(file.lastModified))}`,
+			...(place ? [`place ${base64(place)}`] : [])
+		].join(',');
 		const sent = send(page, 'POST', url, { 'Upload-Length': String(file.size), 'Upload-Metadata': metadata }, null);
 		upload.request = sent.request;
 		const answer = await sent.answer;
@@ -702,7 +756,7 @@ async function run(upload: Upload): Promise<void> {
 		}
 		const location = uploadUrl(field, answer.header('location'));
 		if (location === null) {
-			fail(upload, text(field, 'failed'));
+			fail(upload, 'failed', text(field, 'failed'));
 			return;
 		}
 		upload.url = location;
@@ -792,9 +846,9 @@ function progress(upload: Upload, bytes: number): void {
 	show(upload, true);
 }
 
-/** Ends the upload, which the server has whole: its hidden input goes into the form. */
+/** Ends the upload, which the server has whole: its hidden input goes into the form, and the server hears of it. */
 function finish(upload: Upload): void {
-	const { field, url } = upload;
+	const { field, url, fingerprint } = upload;
 	halt(upload);
 	forget(upload);
 	const id = url === null ? '' : (new URL(url).pathname.split('/').pop() ?? '');
@@ -807,6 +861,7 @@ function finish(upload: Upload): void {
 	upload.file = null;
 	upload.state = 'done';
 	show(upload);
+	tell(field, 'uploaded', { id, name: fingerprint.name, type: fingerprint.type || UNKNOWN_TYPE, size: fingerprint.size });
 	next(field.page);
 }
 
@@ -820,8 +875,8 @@ function trouble(upload: Upload, answer: Answer): void {
 	const status = answer.status;
 	const key = answer.header(ERROR_HEADER);
 	const told = refusal(field, key);
-	if (told !== null && key !== 'antilia-upload-lost') {
-		fail(upload, told);
+	if (key !== null && told !== null && key !== 'antilia-upload-lost') {
+		fail(upload, key, told);
 		return;
 	}
 	if (status === 404 || status === 410 || key === 'antilia-upload-lost') {
@@ -832,7 +887,7 @@ function trouble(upload: Upload, answer: Answer): void {
 		// the server is at another offset: ask it where, and go on from there
 		upload.tries += 1;
 		if (upload.tries > MOST_TRIES) {
-			fail(upload, text(field, 'failed'));
+			fail(upload, 'failed', text(field, 'failed'));
 		} else {
 			upload.state = 'queued';
 			next(page);
@@ -840,7 +895,7 @@ function trouble(upload: Upload, answer: Answer): void {
 		return;
 	}
 	if (status !== 0 && status !== 423 && status < 500) {
-		fail(upload, text(field, 'server-error', String(status)));
+		fail(upload, 'server-error', text(field, 'server-error', String(status)));
 		return;
 	}
 	if (!page.view.navigator.onLine) {
@@ -853,7 +908,11 @@ function trouble(upload: Upload, answer: Answer): void {
 	}
 	upload.tries += 1;
 	if (upload.tries > MOST_TRIES) {
-		fail(upload, status === 0 ? text(field, 'lost') : text(field, 'server-error', String(status)));
+		if (status === 0) {
+			fail(upload, 'lost', text(field, 'lost'));
+		} else {
+			fail(upload, 'server-error', text(field, 'server-error', String(status)));
+		}
 		return;
 	}
 	retry(upload, Math.min(LONGEST_WAIT, 2 ** (upload.tries - 1)));
@@ -891,7 +950,7 @@ function retry(upload: Upload, seconds: number): void {
 function lost(upload: Upload): void {
 	const { field } = upload;
 	if (upload.restarted || upload.file === null) {
-		fail(upload, refusal(field, 'antilia-upload-lost') ?? text(field, 'lost'));
+		fail(upload, 'antilia-upload-lost', refusal(field, 'antilia-upload-lost') ?? text(field, 'lost'));
 		return;
 	}
 	halt(upload);
@@ -978,6 +1037,7 @@ function cancel(upload: Upload): void {
 		upload.file = null;
 		upload.state = 'canceled';
 		show(upload);
+		tell(field, 'canceled', { name: upload.fingerprint.name });
 	}
 	next(field.page);
 }
@@ -1004,9 +1064,10 @@ function takeFiles(field: Field, files: File[]): void {
 		const waiting = field.uploads.find(
 			(upload) => upload.state === 'interrupted' && upload.file === null && same(upload.fingerprint, fingerprint)
 		);
+		const state = field.autoStart ? 'queued' : 'ready';
 		if (waiting) {
 			waiting.file = file;
-			waiting.state = 'queued';
+			waiting.state = state;
 			show(waiting, true);
 			continue;
 		}
@@ -1015,18 +1076,20 @@ function takeFiles(field: Field, files: File[]): void {
 			continue;
 		}
 		const held = field.uploads.filter((upload) => upload.state !== 'failed' && upload.state !== 'canceled').length;
-		const upload = added(field, fingerprint, file, 'queued');
+		const upload = added(field, fingerprint, file, state);
 		if (file.size > field.maxSize) {
-			fail(upload, text(field, 'too-large', size(field, field.maxSize)));
+			fail(upload, 'too-large', text(field, 'too-large', size(field, field.maxSize)));
 		} else if (held >= field.maxFiles) {
-			fail(upload, refusal(field, 'antilia-upload-too-many') ?? text(field, 'failed'));
+			fail(upload, 'antilia-upload-too-many', refusal(field, 'antilia-upload-too-many') ?? text(field, 'failed'));
 		} else {
 			show(upload, true);
 		}
 	}
 	field.error.hidden = rejected.length === 0;
 	field.error.textContent = rejected.map((name) => text(field, 'rejected', name)).join(' ');
-	classes(field.zone, field.element.getAttribute('data-zone-invalid') ?? '', rejected.length > 0);
+	if (field.zone) {
+		classes(field.zone, field.element.getAttribute('data-zone-invalid') ?? '', rejected.length > 0);
+	}
 	const waiting = field.uploads.some((upload) => upload.state === 'interrupted' && upload.file === null);
 	if (field.asking?.reason === 'recalled' && !waiting) {
 		answered(field);
@@ -1088,9 +1151,18 @@ function answered(field: Field): void {
 
 /**
  * Asks the server which of the uploads remembered for the field it still has for this session, and offers to continue
- * those; the others are forgotten, never shown.
+ * those, with those the server wrote; the others are forgotten, never shown. A field that does not recall, or does not
+ * remember, offers those the server wrote only.
  */
 async function recall(field: Field): Promise<void> {
+	if (field.remember && field.recall) {
+		await remind(field);
+	}
+	offer(field);
+}
+
+/** Adds the uploads remembered for the field that the server still has, waiting for their files. */
+async function remind(field: Field): Promise<void> {
 	const entries = remembered(field);
 	keep(field, entries);
 	if (entries.length === 0) {
@@ -1117,7 +1189,11 @@ async function recall(field: Field): Promise<void> {
 		show(upload, true);
 	}
 	keep(field, still);
-	if (still.length > 0) {
+}
+
+/** Offers to continue the field's uploads waiting for their files, unless it asks something already. */
+function offer(field: Field): void {
+	if (field.asking === null && field.uploads.some((upload) => upload.state === 'interrupted' && upload.file === null)) {
 		ask(
 			field,
 			'recalled',
@@ -1141,6 +1217,10 @@ function online(page: Page): void {
 	for (const field of page.fields.values()) {
 		const waiting = field.uploads.filter((upload) => upload.state === 'offline');
 		if (waiting.length === 0 || field.asking?.reason === 'recalled') {
+			continue;
+		}
+		if (!field.askToResume) {
+			waiting.forEach(play);
 			continue;
 		}
 		ask(
@@ -1185,7 +1265,10 @@ function offline(page: Page): void {
 
 // Taking a field over.
 
-/** The uploads the server wrote in the field's list, finished, taken in as the module's. */
+/**
+ * The uploads the server wrote in the field's list, taken in as the module's: finished ones, and those it offers to
+ * continue (data-state="interrupted"), which wait for their files, as remembered ones do.
+ */
 function rendered(field: Field): void {
 	for (const item of field.list.querySelectorAll<HTMLLIElement>(':scope > li[data-upload-id]')) {
 		if (field.uploads.some((upload) => upload.item === item)) {
@@ -1193,15 +1276,27 @@ function rendered(field: Field): void {
 		}
 		const name = item.querySelector('.antilia-resumable-upload-name')?.textContent ?? '';
 		const bytes = whole(item.getAttribute('data-size'), 0);
+		const offered = item.dataset.state === 'interrupted';
+		const url = uploadUrl(field, `${field.endpoint.replace(/\/$/, '')}/${item.dataset.uploadId ?? ''}`);
+		if (offered && (url === null || field.uploads.some((upload) => upload.url === url))) {
+			// an answer wrote again one the module holds already
+			item.remove();
+			continue;
+		}
 		const upload: Upload = {
 			field,
 			item,
 			file: null,
-			fingerprint: { name, size: bytes, type: '', modified: 0 },
-			url: uploadUrl(field, `${field.endpoint.replace(/\/$/, '')}/${item.dataset.uploadId ?? ''}`),
-			offset: bytes,
+			fingerprint: {
+				name,
+				size: bytes,
+				type: offered ? (item.getAttribute('data-type') ?? '') : '',
+				modified: offered ? whole(item.getAttribute('data-modified'), 0) : 0
+			},
+			url,
+			offset: offered ? Math.min(bytes, whole(item.getAttribute('data-sent'), 0)) : bytes,
 			going: 0,
-			state: 'done',
+			state: offered ? 'interrupted' : 'done',
 			request: null,
 			run: 0,
 			tries: 0,
@@ -1223,7 +1318,7 @@ function partsOf(element: HTMLElement): Parts | null {
 	const widget = find<HTMLElement>('.antilia-resumable-upload');
 	const native = find<HTMLInputElement>('input.antilia-file-picker-native');
 	const picker = find<HTMLElement>('.antilia-file-picker');
-	const zone = find<HTMLElement>('.antilia-file-picker-zone');
+	const zone = picker?.querySelector<HTMLElement>('.antilia-file-picker-zone') ?? null;
 	const error = find<HTMLElement>('.antilia-file-picker-error');
 	const question = find<HTMLElement>('.antilia-resumable-upload-question');
 	const toolbar = find<HTMLElement>('.antilia-resumable-upload-toolbar');
@@ -1237,7 +1332,7 @@ function partsOf(element: HTMLElement): Parts | null {
 		!widget ||
 		!native ||
 		!picker ||
-		!zone ||
+		(!zone && !picker.classList.contains('antilia-file-picker-button')) ||
 		!error ||
 		!question ||
 		!toolbar ||
@@ -1282,8 +1377,16 @@ function read(field: Field): void {
 			field.errors.set(each.getAttribute('data-error') ?? '', each.textContent ?? '');
 		}
 	}
-	field.maxFiles = whole(element.getAttribute('data-max-files'), 1);
+	const most = whole(element.getAttribute('data-max-files'), 1);
+	field.maxFiles = most === 0 ? Number.MAX_SAFE_INTEGER : most;
 	field.maxSize = whole(element.getAttribute('data-max-size'), Number.MAX_SAFE_INTEGER);
+	const atOnce = whole(element.getAttribute('data-at-once'), 0);
+	field.atOnce = atOnce > 0 ? atOnce : null;
+	field.autoStart = element.getAttribute('data-auto-start') !== 'false';
+	field.keepOnPage = element.getAttribute('data-keep-on-page') === 'true';
+	field.askToResume = element.getAttribute('data-ask-to-resume') !== 'false';
+	field.remember = element.getAttribute('data-remember') !== 'false';
+	field.recall = element.getAttribute('data-recall') !== 'false';
 	field.chunkSize = Math.max(1, whole(element.getAttribute('data-chunk-size'), 1024 * 1024));
 	field.locale = element.getAttribute('data-locale') ?? field.page.document.documentElement.lang;
 	field.disabled = field.native.disabled;
@@ -1315,6 +1418,12 @@ function takeOver(page: Page, element: HTMLElement): void {
 		errors: new Map(),
 		maxFiles: 1,
 		maxSize: Number.MAX_SAFE_INTEGER,
+		atOnce: null,
+		autoStart: true,
+		keepOnPage: false,
+		askToResume: true,
+		remember: true,
+		recall: true,
 		chunkSize: 1024 * 1024,
 		storage,
 		locale: '',
@@ -1333,7 +1442,7 @@ function takeOver(page: Page, element: HTMLElement): void {
 
 /** Hears the user on the field's parts. */
 function wire(field: Field): void {
-	const { native, zone } = field;
+	const { native, picker, zone } = field;
 	const signal = field.page.listening.signal;
 	// the file input is the module's now: out of sight and of the keyboard, its files taken as they are chosen, and
 	// emptied, so the form never sends them whole as well
@@ -1357,10 +1466,20 @@ function wire(field: Field): void {
 		},
 		{ signal }
 	);
-	zone.addEventListener('dragenter', (event) => dragging(field, event, 1), { signal });
-	zone.addEventListener('dragover', (event) => dragging(field, event, 0), { signal });
-	zone.addEventListener('dragleave', (event) => dragging(field, event, -1), { signal });
-	zone.addEventListener(
+	// a click on the zone, but on its buttons, chooses files too
+	zone?.addEventListener(
+		'click',
+		(event) => {
+			if (!field.disabled && !(event.target instanceof Element && event.target.closest('button'))) {
+				native.click();
+			}
+		},
+		{ signal }
+	);
+	picker.addEventListener('dragenter', (event) => dragging(field, event, 1), { signal });
+	picker.addEventListener('dragover', (event) => dragging(field, event, 0), { signal });
+	picker.addEventListener('dragleave', (event) => dragging(field, event, -1), { signal });
+	picker.addEventListener(
 		'drop',
 		(event) => {
 			event.preventDefault();
@@ -1399,7 +1518,7 @@ function wire(field: Field): void {
 	);
 }
 
-/** Hears files dragged over the field's zone: a step deeper into its elements, or out of one. */
+/** Hears files dragged over the field's picker: a step deeper into its elements, or out of one. */
 function dragging(field: Field, event: DragEvent, step: number): void {
 	if (field.disabled || !event.dataTransfer?.types.includes('Files')) {
 		return;
@@ -1413,7 +1532,9 @@ function dragging(field: Field, event: DragEvent, step: number): void {
 /** Shows the field's picker as having files over it, or not. */
 function over(field: Field, on: boolean): void {
 	field.picker.classList.toggle(PICKER_OVER, on);
-	classes(field.zone, field.element.getAttribute('data-zone-over') ?? '', on);
+	if (field.zone) {
+		classes(field.zone, field.element.getAttribute('data-zone-over') ?? '', on);
+	}
 }
 
 /** Takes over the upload fields in the root, and it if it is one. */
@@ -1462,9 +1583,45 @@ function settle(page: Page): void {
 		const asked = field.asking;
 		if (asked) {
 			ask(field, asked.reason, asked.yes, asked.no);
+		} else {
+			offer(field);
 		}
 	}
 	next(page);
+}
+
+/** Whether the upload is being sent, or is about to be. */
+function live(upload: Upload): boolean {
+	return ['queued', 'starting', 'uploading', 'retrying'].includes(upload.state);
+}
+
+/** The field of the id an answer's call names; null for none. */
+function fieldOf(page: Page, args: unknown): Field | null {
+	const id = typeof args === 'object' && args !== null ? (args as { id?: unknown }).id : undefined;
+	if (typeof id !== 'string' || id === '') {
+		return null;
+	}
+	return [...page.fields.values()].find((field) => field.element.id === id) ?? null;
+}
+
+/** Registers the functions of UPLOAD_CALLS, which do what the field's buttons do. */
+function register(page: Page): Unsubscribe[] {
+	const on = (name: string, act: (field: Field) => void): Unsubscribe =>
+		page.adapter.register(name, (args) => {
+			const field = fieldOf(page, args);
+			if (field && !field.disabled) {
+				act(field);
+			}
+		});
+	const resume = (field: Field): void => field.uploads.filter(resumable).forEach(play);
+	return [
+		on(UPLOAD_CALLS.start, resume),
+		on(UPLOAD_CALLS.resume, resume),
+		on(UPLOAD_CALLS.pause, (field) => [...field.uploads].forEach(pause)),
+		on(UPLOAD_CALLS.cancel, (field) =>
+			field.uploads.filter((upload) => !['done', 'failed', 'canceled'].includes(upload.state)).forEach(cancel)
+		)
+	];
 }
 
 /**
@@ -1485,7 +1642,17 @@ export function startUploader(adapter: Adapter, document: Document = window.docu
 	const { signal } = page.listening;
 	view.addEventListener('online', () => online(page), { signal });
 	view.addEventListener('offline', () => offline(page), { signal });
+	view.addEventListener(
+		'beforeunload',
+		(event) => {
+			if ([...page.fields.values()].some((field) => field.keepOnPage && field.uploads.some(live))) {
+				event.preventDefault();
+			}
+		},
+		{ signal }
+	);
 	const unsubscribe = [
+		...register(page),
 		adapter.onNodeAdded((element) => start(page, element)),
 		adapter.onCall((_call, phase) => {
 			if (phase === 'done') {

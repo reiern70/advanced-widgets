@@ -48,12 +48,16 @@ export interface Attribute {
 	required: boolean;
 	/** The values it may take; any when left out. */
 	values?: string[];
+	/** Whether a server chooses its value, which is then not compared: any value, or a URL of the page's origin. */
+	server?: 'value' | 'url';
 }
 
 /** A state of a widget. */
 export interface State {
 	/** Its fixtures, in contract/<widget>/. */
 	fixtures: string[];
+	/** Whether every server reaches it; one may leave it out when false. True when left out. */
+	required?: boolean;
 	/** The parts it has. */
 	parts: string[];
 	/** The parts it has not. */
@@ -149,6 +153,16 @@ function find(contract: Contract, body: ParentNode, name: string, seen: string[]
 	return within?.querySelector(part.selector) ?? null;
 }
 
+/** Whether the value is a URL of the page's origin once resolved against the page's address, as a browser does. */
+function ofPageOrigin(value: string): boolean {
+	const page = 'https://fixture.invalid';
+	try {
+		return new URL(value, `${page}/`).origin === page;
+	} catch {
+		return false;
+	}
+}
+
 /** @returns the problems of a part found in a fixture */
 function checkPart(part: Part, element: Element): string[] {
 	const problems: string[] = [];
@@ -165,6 +179,8 @@ function checkPart(part: Part, element: Element): string[] {
 			}
 		} else if (rule.values && !rule.values.includes(value)) {
 			problems.push(`${part.name} has ${name}="${value}", not one of ${rule.values.join(', ')}`);
+		} else if (rule.server === 'url' && !ofPageOrigin(value)) {
+			problems.push(`${part.name} has ${name}="${value}", not a URL of the page's origin`);
 		}
 	}
 	for (const { name } of Array.from(element.attributes)) {

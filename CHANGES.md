@@ -62,6 +62,7 @@ What 11.0.0-RC12 has, and:
 - `ClipboardCopyBehavior` writes the clipboard contract's markup and copies with `@antilia/rendered`'s module; `copy(target, text)` copies from an answer, `within()` and `Wicket.Clipboard.copy` are deprecated, the core's `Clipboard` is gone (#213, #223–#225).
 - The Wicket components' contract tests check their markup against `@antilia/rendered`'s fixtures with one shared helper, `ContractFixtures` (#213).
 - `DropdownBehavior` writes the drop-down contract's markup and starts `@antilia/rendered`'s module, with no inline script; `Wicket.Dropdown.attach` and `of(select).update()` stay, deprecated (#213).
+- The upload fields' contract and module take what `ResumableUploadField` sets: a button picker, the files at most and at once, a start by hand, a warning before leaving the page, no question on reconnecting, nothing remembered or recalled, uploads a server offers to continue, the events `uploaded`, `failed` and `canceled` and the calls `antilia.upload.start`, `pause`, `resume` and `cancel`; a contract's state may be `required: false`, and an attribute's value the server's (`server`) (#213).
 
 **Upgrading:**
 
