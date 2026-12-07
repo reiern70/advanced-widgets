@@ -30,6 +30,10 @@
 		},
 		"./contract/*": "./contract/*",
 		"./css/*": "./dist/css/*",
+		"./dropdown": {
+			"types": "./dist/dropdown.d.ts",
+			"import": "./dist/dropdown.js"
+		},
 		"./modules/*": "./dist/modules/*",
 		"./notifications": {
 			"types": "./dist/notifications.d.ts",
