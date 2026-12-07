@@ -34,6 +34,7 @@ import org.apache.wicket.ajax.AbstractDefaultAjaxBehavior;
 import com.antiliacode.widgets.upload.ResumableUploadResourceReference;
 import org.apache.wicket.markup.html.form.FormComponent;
 import org.apache.wicket.request.http.WebRequest;
+import org.apache.wicket.util.string.Strings;
 import org.apache.wicket.util.tester.WicketTester;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,9 +44,7 @@ import org.junit.jupiter.api.io.TempDir;
 import com.antiliacode.widgets.demo.Demos;
 import com.antiliacode.widgets.demo.WicketApplication;
 import com.antiliacode.widgets.upload.ResumableUploadField;
-import com.github.openjson.JSONArray;
 import com.github.openjson.JSONObject;
-import com.github.openjson.JSONTokener;
 
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletInputStream;
@@ -89,11 +88,19 @@ class ResumableUploadPageTest
 		tester.destroy();
 	}
 
-	private static JSONObject argument(String page, String call)
+	/**
+	 * @return the value of an attribute of the first tag of the last page that starts so
+	 */
+	private String attribute(String start, String name)
 	{
-		int start = page.indexOf(call);
-		assertTrue(start >= 0, call + " in " + page);
-		return (JSONObject)new JSONTokener(page.substring(start + call.length())).nextValue();
+		String page = tester.getLastResponseAsString();
+		int at = page.indexOf(start);
+		assertTrue(at >= 0, start + " in " + page);
+		String tag = page.substring(at, page.indexOf('>', at));
+		int value = tag.indexOf(" " + name + "=\"");
+		assertTrue(value >= 0, name + " in " + tag);
+		value += name.length() + 3;
+		return Strings.unescapeMarkup(tag.substring(value, tag.indexOf('"', value))).toString();
 	}
 
 	/**
@@ -103,13 +110,8 @@ class ResumableUploadPageTest
 	{
 		ResumableUploadField field = (ResumableUploadField)tester
 			.getComponentFromLastRenderedPage("themed:uploads");
-		JSONObject settings = argument(tester.getLastResponseAsString(),
-			"Wicket.Upload.resumable(\"" + field.getMarkupId() + "\", ");
-		return "uploadId=" + encoded(settings.getString("inputName")) + "&fileMaxSize=" +
-			settings.getLong("fileMaxSize") + "&uploadToken=" +
-			encoded(settings.getString("uploadToken")) + "&grantExpires=" +
-			settings.getLong("grantExpires") + "&uploadContext=" +
-			encoded(settings.getString("uploadContext"));
+		return "grant=" + encoded(attribute("<input type=\"hidden\" name=\"" +
+			field.getInputName() + ".grant\"", "value"));
 	}
 
 	private static String encoded(String value)
@@ -175,12 +177,11 @@ class ResumableUploadPageTest
 		ResumableUploadField field = (ResumableUploadField)tester
 			.getComponentFromLastRenderedPage("themed:uploads");
 		assertEquals(2, field.getParallelUploads());
-		JSONObject settings = argument(tester.getLastResponseAsString(),
-			"Wicket.Upload.resumable(\"" + field.getMarkupId() + "\", ");
-		assertTrue(settings.getString("resourceUrl").endsWith(DemoResumableUploads.PATH),
-			settings.getString("resourceUrl"));
-		assertEquals(100L * 1024 * 1024, settings.getLong("fileMaxSize"));
-		assertEquals(8L * 1024 * 1024, settings.getLong("chunkSize"));
+		String root = "<div id=\"" + field.getUploaderMarkupId() + "\"";
+		assertTrue(attribute(root, "data-antilia-upload").endsWith(DemoResumableUploads.PATH),
+			attribute(root, "data-antilia-upload"));
+		assertEquals(String.valueOf(100L * 1024 * 1024), attribute(root, "data-max-size"));
+		assertEquals(String.valueOf(8L * 1024 * 1024), attribute(root, "data-chunk-size"));
 		tester.assertLabel("themed:limits", "Files of 100 MB at most, sent in chunks of 8 MB, 5 " +
 			"at once at most. The server deletes what it got 30 minutes after the last chunk.");
 		tester.assertVisible("themed:received:none");
@@ -207,10 +208,8 @@ class ResumableUploadPageTest
 			"themed:uploads").getBehaviors(AbstractDefaultAjaxBehavior.class).stream()
 			.filter(behavior -> behavior.getClass().getName().endsWith("$Callback"))
 			.findFirst().orElseThrow();
-		tester.getRequest().setParameter("error", "false");
-		tester.getRequest().setParameter("filesInfo", new JSONArray().put(new JSONObject()
-			.put("fileName", name).put("clientFileName", "hello.txt")
-			.put("contentType", "text/plain")).toString());
+		tester.getRequest().setParameter("event", "uploaded");
+		tester.getRequest().setParameter("id", url.substring(url.lastIndexOf('/') + 1));
 		tester.executeBehavior(callback);
 
 		tester.assertComponentOnAjaxResponse("themed:received");

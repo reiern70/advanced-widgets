@@ -31,7 +31,6 @@ import type { DialogSettings } from '../../src/bails/widgets/dialog.js';
 import type { MenuOptions } from '../../src/bails/widgets/menu.js';
 import type { NotificationsSettings } from '../../src/bails/widgets/notifications.js';
 import type { TabsOptions } from '../../src/bails/widgets/tabs.js';
-import type { UploaderOptions } from '../../src/bails/widgets/uploader.js';
 import autocomplete from '../../src/bails/fixtures/autocomplete.json';
 import chips from '../../src/bails/fixtures/chips.json';
 import dataTableRows from '../../src/bails/fixtures/data-table-rows.json';
@@ -41,7 +40,6 @@ import dialog from '../../src/bails/fixtures/dialog.json';
 import menu from '../../src/bails/fixtures/menu.json';
 import notifications from '../../src/bails/fixtures/notifications.json';
 import tabs from '../../src/bails/fixtures/tabs.json';
-import uploader from '../../src/bails/fixtures/uploader.json';
 
 /** The keys of T it cannot do without, not those of its index signature, as Record<string, string> has. */
 type RequiredKeys<T> = keyof {
@@ -78,8 +76,7 @@ const FIXTURES: Record<string, Record<string, unknown>> = {
 	dialog: dialog satisfies Cases<DialogSettings, typeof dialog>,
 	menu: menu satisfies Cases<MenuOptions, typeof menu>,
 	notifications: notifications satisfies Cases<NotificationsSettings, typeof notifications>,
-	tabs: tabs satisfies Cases<TabsOptions, typeof tabs>,
-	uploader: uploader satisfies Cases<UploaderOptions, typeof uploader>
+	tabs: tabs satisfies Cases<TabsOptions, typeof tabs>
 };
 
 /** The options of a fixture's case as an attribute's value. */
@@ -201,14 +198,6 @@ const PAGES: Record<string, { markup: (attribute: string, options: never) => str
 			expect(document.querySelector(`[data-tab="${options.selected}"] [role="tab"]`)!.getAttribute('aria-selected'))
 				.toBe('true');
 		}
-	},
-	uploader: {
-		markup: (attribute) =>
-			`<div class="antilia-upload" data-antilia="uploader" data-antilia-options='${attribute}'>` +
-			`<input type="hidden" name="photo.grant" value="g"><input type="file" name="photo"></div>`,
-		started: () => {
-			expect(document.querySelector('input[type="file"]')!.hasAttribute('name')).toBe(false);
-		}
 	}
 };
 
@@ -230,8 +219,7 @@ async function mounter() {
 		import('../../src/bails/widgets/dialog.js'),
 		import('../../src/bails/widgets/menu.js'),
 		import('../../src/bails/widgets/notifications.js'),
-		import('../../src/bails/widgets/tabs.js'),
-		import('../../src/bails/widgets/uploader.js')
+		import('../../src/bails/widgets/tabs.js')
 	]);
 	return (await import('../../src/bails/mount.js')).mounter;
 }

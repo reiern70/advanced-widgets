@@ -19,6 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.UncheckedIOException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -58,8 +60,10 @@ import com.github.openjson.JSONObject;
  * Checks the markup a component writes against a widget's contract in {@code @antilia/rendered}
  * ({@code frontend/rendered/contract/<widget>.json} and its fixtures): the tags, the attributes,
  * the classes as a set and the texts at every depth, Wicket's ids aside but followed where the
- * markup refers to them; only the {@code data-antilia-*} attributes the contract names, with the
- * values it allows; and nothing a strict Content Security Policy refuses.
+ * markup refers to them, the URLs of the events ({@code data-antilia-on-<event>}) aside and the
+ * values a server chooses ({@code server}) compared by their presence alone, a URL of the page's
+ * origin; only the {@code data-antilia-*} attributes the contract names, with the values it
+ * allows, and its events; and nothing a strict Content Security Policy refuses.
  */
 public final class ContractFixtures
 {
@@ -71,6 +75,23 @@ public final class ContractFixtures
 
 	/** The tag and classes of the element a part's selector ends with. */
 	private static final Pattern LAST = Pattern.compile("([a-z][a-z0-9]*)?((?:\\.[\\w-]+)*)$");
+
+	/** The address of the page a fixture is on, which a URL a server chooses has to be of. */
+	private static final URI PAGE = URI.create("https://fixture.invalid/");
+
+	/** The start of the attribute holding the URL of a server's event, with the event's name. */
+	private static final String EVENT = "data-antilia-on-";
+
+	/** A start tag and its attributes, those written without a value among them. */
+	private static final Pattern START = Pattern.compile(
+		"<([a-zA-Z][\\w:-]*)((?:\\s+[^\\s=/>]+(?:=\"[^\"]*\")?)*)(\\s*/?)>");
+
+	/** An attribute of a start tag, with its value or without. */
+	private static final Pattern ATTRIBUTE = Pattern.compile("(\\s+)([^\\s=/>]+)(=\"[^\"]*\")?");
+
+	/** The simple selectors of the last compound selector of a part: classes and attributes. */
+	private static final Pattern SIMPLE = Pattern.compile(
+		"\\.([\\w-]+)|\\[([\\w-]+)(?:([$^*]?=)\"([^\"]*)\")?\\]|:[\\w-]+(?:\\([^)]*\\))?");
 
 	/** HTML's void elements, written without their end tag, and their attributes. */
 	private static final Pattern VOIDS = Pattern.compile(
@@ -104,7 +125,8 @@ public final class ContractFixtures
 
 	/**
 	 * Renders each fixture of each state of the widget's contract that a server writes and checks
-	 * it: the pages have to render every such fixture, and only those.
+	 * it: the pages have to render every such fixture, but those of the states a server may leave
+	 * out, and only those.
 	 *
 	 * @param tester
 	 *            the tester, whose session's locale becomes {@code locale}
@@ -130,9 +152,14 @@ public final class ContractFixtures
 				continue;
 			}
 			JSONArray fixtures = states.getJSONObject(state).getJSONArray("fixtures");
+			boolean required = states.getJSONObject(state).optBoolean("required", true);
 			for (int i = 0; i < fixtures.length(); i++)
 			{
 				String name = fixtures.getString(i);
+				if (!required && !pages.containsKey(name))
+				{
+					continue;
+				}
 				assertTrue(pages.containsKey(name), "the contract's fixture " + name + " of " +
 					state + " is not rendered");
 				tester.getSession().setLocale(locale);
@@ -167,7 +194,7 @@ public final class ContractFixtures
 		Element expected = parse(fixture);
 		Map<String, String> ids = new HashMap<>();
 		ids(expected, element, ids);
-		compare(expected, element, where, problems, ids, optional(contract));
+		compare(expected, element, where, problems, ids, optional(contract), served(contract));
 		problems.addAll(checkInline(element));
 		problems.addAll(checkAttributes(contract, element));
 		return problems;
@@ -226,7 +253,7 @@ public final class ContractFixtures
 	 */
 	public static Element parse(String markup)
 	{
-		String xml = VOIDS.matcher(markup.trim()).replaceAll("<$1$2/>");
+		String xml = VOIDS.matcher(valued(markup.trim())).replaceAll("<$1$2/>");
 		Element root;
 		try
 		{
@@ -243,6 +270,30 @@ public final class ContractFixtures
 		List<Element> elements = elements(root);
 		assertEquals(1, elements.size(), "one element: " + markup);
 		return elements.get(0);
+	}
+
+	/**
+	 * @return the markup with a value for each attribute written without, as HTML allows:
+	 *         {@code hidden} as {@code hidden=""}
+	 */
+	private static String valued(String markup)
+	{
+		Matcher start = START.matcher(markup);
+		StringBuilder valued = new StringBuilder(markup.length() + 64);
+		while (start.find())
+		{
+			Matcher attribute = ATTRIBUTE.matcher(start.group(2));
+			StringBuilder attributes = new StringBuilder();
+			while (attribute.find())
+			{
+				attributes.append(attribute.group(1)).append(attribute.group(2))
+					.append(attribute.group(3) != null ? attribute.group(3) : "=\"\"");
+			}
+			start.appendReplacement(valued, Matcher.quoteReplacement(
+				"<" + start.group(1) + attributes + start.group(3) + ">"));
+		}
+		start.appendTail(valued);
+		return valued.toString();
 	}
 
 	private static List<Element> elements(Node parent)
@@ -266,7 +317,9 @@ public final class ContractFixtures
 		for (int i = 0; i < all.getLength(); i++)
 		{
 			Node attribute = all.item(i);
-			if (WICKETS.contains(attribute.getNodeName()) == false)
+			// Wicket's own, and the URLs of a server's events, which the fixtures have not
+			if (WICKETS.contains(attribute.getNodeName()) == false &&
+				attribute.getNodeName().startsWith(EVENT) == false)
 			{
 				String name = attribute.getNodeName();
 				String value = attribute.getNodeValue();
@@ -304,7 +357,7 @@ public final class ContractFixtures
 	{
 		Map<String, String> ids = new HashMap<>();
 		ids(expected, written, ids);
-		compare(expected, written, where, problems, ids, List.of());
+		compare(expected, written, where, problems, ids, List.of(), List.of());
 	}
 
 	/**
@@ -361,6 +414,112 @@ public final class ContractFixtures
 	}
 
 	/**
+	 * @param contract
+	 *            the contract
+	 * @return the attributes whose value a server chooses, by their part's last compound selector
+	 */
+	private static List<Served> served(JSONObject contract)
+	{
+		List<Served> served = new ArrayList<>();
+		JSONArray parts = contract.getJSONArray("parts");
+		for (int i = 0; i < parts.length(); i++)
+		{
+			JSONObject part = parts.getJSONObject(i);
+			JSONObject attributes = part.optJSONObject("attributes");
+			String selector = part.optString("selector", "").trim();
+			String compound = selector.substring(selector.lastIndexOf(' ') + 1);
+			for (String attribute : attributes == null ? Set.<String> of() : attributes.keySet())
+			{
+				String server = attributes.getJSONObject(attribute).optString("server", null);
+				if (server != null)
+				{
+					served.add(new Served(compound, attribute, server.equals("url")));
+				}
+			}
+		}
+		return served;
+	}
+
+	/**
+	 * An attribute whose value a server chooses: not compared, but a URL has to be of the page's
+	 * origin.
+	 *
+	 * @param compound
+	 *            the last compound selector of its part
+	 * @param attribute
+	 *            the attribute
+	 * @param url
+	 *            whether its value is a URL
+	 */
+	private record Served(String compound, String attribute, boolean url)
+	{
+		boolean of(Element element)
+		{
+			Matcher tag = Pattern.compile("^([a-zA-Z][\\w-]*)").matcher(compound);
+			if (tag.find() && tag.group(1).equals(element.getTagName()) == false)
+			{
+				return false;
+			}
+			Set<String> has = new HashSet<>(
+				Arrays.asList(element.getAttribute("class").trim().split("\\s+")));
+			Matcher simple = SIMPLE.matcher(compound);
+			while (simple.find())
+			{
+				if (simple.group(1) != null && has.contains(simple.group(1)) == false)
+				{
+					return false;
+				}
+				if (simple.group(2) != null && holds(element, simple.group(2), simple.group(3),
+					simple.group(4)) == false)
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		private static boolean holds(Element element, String name, String operator, String value)
+		{
+			if (element.hasAttribute(name) == false)
+			{
+				return false;
+			}
+			String has = element.getAttribute(name);
+			return operator == null || switch (operator)
+			{
+				case "$=" -> has.endsWith(value);
+				case "^=" -> has.startsWith(value);
+				case "*=" -> has.contains(value);
+				default -> has.equals(value);
+			};
+		}
+	}
+
+	/**
+	 * @param value
+	 *            the value of an attribute
+	 * @return whether it is a URL of the page's origin once resolved against the page's address,
+	 *         as a browser does, which leaves out the controls and spaces at its ends and tabs and
+	 *         line breaks anywhere, and takes a backslash for a slash
+	 */
+	static boolean ofPageOrigin(String value)
+	{
+		String url = value.replaceAll("^[\\x00-\\x20]+|[\\x00-\\x20]+$", "")
+			.replaceAll("[\\t\\n\\r]", "").replace('\\', '/');
+		try
+		{
+			URI resolved = PAGE.resolve(new URI(url));
+			return PAGE.getScheme().equals(resolved.getScheme()) &&
+				PAGE.getHost().equals(resolved.getHost()) && resolved.getPort() == -1 &&
+				resolved.getRawUserInfo() == null;
+		}
+		catch (URISyntaxException e)
+		{
+			return false;
+		}
+	}
+
+	/**
 	 * Pairs the ids written with the fixture's, element by element.
 	 *
 	 * @param expected
@@ -385,7 +544,8 @@ public final class ContractFixtures
 	}
 
 	private static void compare(Element expected, Element written, String where,
-		List<String> problems, Map<String, String> ids, List<Optional> optional)
+		List<String> problems, Map<String, String> ids, List<Optional> optional,
+		List<Served> served)
 	{
 		String name = expected.getTagName();
 		if (name.equals(written.getTagName()) == false)
@@ -409,6 +569,19 @@ public final class ContractFixtures
 				got.put(reference, Arrays.stream(value.trim().split("\\s+"))
 					.map(id -> ids.getOrDefault(id, id))
 					.collect(Collectors.joining(" ")));
+			}
+		}
+		for (Served server : served)
+		{
+			if (wanted.containsKey(server.attribute()) &&
+				got.get(server.attribute()) instanceof String value && server.of(written))
+			{
+				if (server.url() && ofPageOrigin(value) == false)
+				{
+					problems.add(where + ": " + name + " has " + server.attribute() + "=\"" + value +
+						"\", not a URL of the page's origin");
+				}
+				got.put(server.attribute(), wanted.get(server.attribute()));
 			}
 		}
 		if (wanted.keySet().equals(got.keySet()) == false)
@@ -445,7 +618,8 @@ public final class ContractFixtures
 		}
 		for (int i = 0; i < wantedChildren.size(); i++)
 		{
-			compare(wantedChildren.get(i), gotChildren.get(i), where, problems, ids, optional);
+			compare(wantedChildren.get(i), gotChildren.get(i), where, problems, ids, optional,
+				served);
 		}
 	}
 
@@ -515,7 +689,7 @@ public final class ContractFixtures
 	 * @param root
 	 *            an element
 	 * @return the data-antilia-* attributes in it the contract does not name, or of a value it
-	 *         does not allow
+	 *         does not allow; the contract's events, {@code data-antilia-on-<event>}, aside
 	 */
 	public static List<String> checkAttributes(JSONObject contract, Element root)
 	{
@@ -534,6 +708,11 @@ public final class ContractFixtures
 				}
 				named.put(attribute, allowed);
 			}
+		}
+		JSONArray events = contract.optJSONArray("events");
+		for (int i = 0; events != null && i < events.length(); i++)
+		{
+			named.put(EVENT + events.getJSONObject(i).getString("name"), Set.of());
 		}
 		List<String> problems = new ArrayList<>();
 		List<Element> all = new ArrayList<>(List.of(root));

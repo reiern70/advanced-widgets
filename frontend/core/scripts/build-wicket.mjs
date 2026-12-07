@@ -126,6 +126,7 @@ const STYLES = [
 	['styles/tabs.css', 'com/antiliacode/widgets/tabs/antilia-tabs.css'],
 	['styles/tree.css', 'com/antiliacode/widgets/tree/antilia-tree.css'],
 	['styles/upload.css', 'com/antiliacode/widgets/upload/antilia-upload.css'],
+	['styles/server/uploader.css', 'com/antiliacode/widgets/upload/antilia-upload-server.css'],
 	['styles/veil-gaps.css', 'com/antiliacode/widgets/veil/antilia-veil-gaps.css'],
 	['styles/wizard.css', 'com/antiliacode/widgets/wizard/antilia-wizard.css'],
 	['styles/theme/antilia-theme.css', 'com/antiliacode/widgets/theme/antilia-theme.css'],

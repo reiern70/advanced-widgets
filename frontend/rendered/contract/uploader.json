@@ -515,8 +515,8 @@
 		},
 		"recalled": {
 			"fixtures": ["recalled.html"],
-			"parts": ["root", "widget", "question-shown", "asked", "asked-resume", "asked-cancel", "list-shown", "item",
-				"item-play-shown", "item-status"],
+			"parts": ["root", "widget", "question-shown", "asked", "asked-resume", "asked-cancel", "toolbar-shown",
+				"list-shown", "item", "item-play-shown", "item-status"],
 			"absent": ["item-pause-shown", "item-sent", "list-busy"],
 			"classes": { "item": ["antilia-resumable-upload-item-paused"] },
 			"texts": {

@@ -45,6 +45,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.BooleanSupplier;
+import java.util.function.UnaryOperator;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.apache.wicket.Application;
 import org.apache.wicket.MarkupContainer;
@@ -61,6 +64,7 @@ import org.apache.wicket.request.http.WebRequest;
 import org.apache.wicket.util.lang.Bytes;
 import org.apache.wicket.util.resource.IResourceStream;
 import org.apache.wicket.util.resource.StringResourceStream;
+import org.apache.wicket.util.string.Strings;
 import org.apache.wicket.util.tester.WicketTestCase;
 import org.apache.wicket.util.tester.WicketTester;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,7 +73,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.github.openjson.JSONArray;
 import com.github.openjson.JSONObject;
-import com.github.openjson.JSONTokener;
 
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletInputStream;
@@ -83,6 +86,13 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 class ResumableUploadResourceReferenceTest extends WicketTestCase
 {
 	private static final String PATH = "resumable-uploads";
+
+	/** An attribute of a tag, with its value. */
+	private static final Pattern ATTRIBUTE = Pattern.compile("([\\w-]+)=\"([^\"]*)\"");
+
+	/** A row the field offers to go on with: its tag, and the name of its file. */
+	private static final Pattern OFFERED = Pattern.compile(
+		"(<li [^>]*data-state=\"interrupted\"[^>]*>)<div[^>]*><span[^>]*>([^<]*)</span>");
 
 	/** The body of the next request, with its content type; none when null. */
 	private static byte[] body;
@@ -192,7 +202,7 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 		tester.getSession().bind();
 		field = new TestField("files");
 		tester.startPage(new TestPage(field));
-		query = queryOf(settings());
+		query = queryOf();
 	}
 
 	/**
@@ -202,7 +212,7 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 	{
 		field = new TestField("files");
 		tester.startPage(new TestPage(field));
-		query = queryOf(settings());
+		query = queryOf();
 	}
 
 	/**
@@ -222,37 +232,93 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 	}
 
 	/**
-	 * @return the settings the field rendered for its script
+	 * @return the attributes of the element of the uploader, as the field wrote them
 	 */
-	private JSONObject settings()
+	private Map<String, String> settings()
 	{
-		String page = tester.getLastResponseAsString();
-		String call = "Wicket.Upload.resumable(\"" + field.getMarkupId() + "\", ";
-		int start = page.indexOf(call);
-		assertTrue(start >= 0, call + " in " + page);
-		return (JSONObject)new JSONTokener(page.substring(start + call.length())).nextValue();
+		String tag = tagOf("<div id=\"" + field.getUploaderMarkupId() + "\"");
+		Map<String, String> attributes = new LinkedHashMap<>();
+		Matcher attribute = ATTRIBUTE.matcher(tag);
+		while (attribute.find())
+		{
+			attributes.put(attribute.group(1),
+				Strings.unescapeMarkup(attribute.group(2)).toString());
+		}
+		return attributes;
 	}
 
 	/**
-	 * @return the query the script of the field adds to its requests
+	 * @return the first tag of the last page that starts so
 	 */
-	private static String queryOf(JSONObject settings)
+	private String tagOf(String start)
 	{
-		Map<String, Object> parameters = new LinkedHashMap<>();
-		parameters.put("uploadId", settings.getString("inputName"));
-		parameters.put("fileMaxSize", settings.get("fileMaxSize"));
-		parameters.put("uploadToken", settings.getString("uploadToken"));
-		parameters.put("grantExpires", settings.get("grantExpires"));
-		if (settings.has("uploadContext"))
+		String page = tester.getLastResponseAsString();
+		int at = page.indexOf(start);
+		assertTrue(at >= 0, start + " in " + page);
+		return page.substring(at, page.indexOf('>', at) + 1);
+	}
+
+	/**
+	 * @return the grant of the field, as its hidden input holds it
+	 */
+	private String grant()
+	{
+		Matcher value = ATTRIBUTE.matcher(
+			tagOf("<input type=\"hidden\" name=\"" + field.getInputName() + ".grant\""));
+		while (value.find())
 		{
-			parameters.put("uploadContext", settings.getString("uploadContext"));
+			if (value.group(1).equals("value"))
+			{
+				return Strings.unescapeMarkup(value.group(2)).toString();
+			}
 		}
-		StringBuilder query = new StringBuilder();
-		parameters.forEach((name, value) -> query.append(query.isEmpty() ? "" : "&")
-			.append(name)
-			.append('=')
-			.append(URLEncoder.encode(String.valueOf(value), StandardCharsets.UTF_8)));
-		return query.toString();
+		throw new AssertionError("no grant");
+	}
+
+	/**
+	 * @return the query the uploader adds to the requests of the field: its grant
+	 */
+	private String queryOf()
+	{
+		return queryOf(grant());
+	}
+
+	private static String queryOf(String grant)
+	{
+		return UploadGrant.GRANT + "=" + URLEncoder.encode(grant, StandardCharsets.UTF_8);
+	}
+
+	/**
+	 * @return the grant in one value with one of its parts, apart by dots, changed
+	 */
+	private static String withPart(String grant, int index, UnaryOperator<String> change)
+	{
+		String[] parts = grant.split("\\.", 5);
+		parts[index] = change.apply(parts[index]);
+		return String.join(".", parts);
+	}
+
+	/**
+	 * @return the ids of the uploads the field offers to go on with, in their order
+	 */
+	private List<Map<String, String>> offered()
+	{
+		String page = tester.getLastResponseAsString();
+		List<Map<String, String>> offered = new ArrayList<>();
+		Matcher item = OFFERED.matcher(page);
+		while (item.find())
+		{
+			Map<String, String> attributes = new LinkedHashMap<>();
+			Matcher attribute = ATTRIBUTE.matcher(item.group(1));
+			while (attribute.find())
+			{
+				attributes.put(attribute.group(1),
+					Strings.unescapeMarkup(attribute.group(2)).toString());
+			}
+			attributes.put("name", Strings.unescapeMarkup(item.group(2)).toString());
+			offered.add(attributes);
+		}
+		return offered;
 	}
 
 	/**
@@ -354,36 +420,33 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 	}
 
 	@Test
-	void rendersTheSettingsOfItsScript()
+	void rendersTheSettingsOfTheUploader()
 	{
-		JSONObject settings = settings();
-		assertEquals("../" + PATH, settings.getString("resourceUrl"));
-		assertEquals(field.getMarkupId(), settings.getString("inputName"));
-		assertEquals((1L << 53) - 1, settings.getLong("maxSize"),
-			"the default of the application, as large as a script holds exactly");
-		assertEquals(100, settings.getLong("fileMaxSize"), "the limit of the reference");
-		assertEquals(40, settings.getLong("chunkSize"), "at most what the reference takes");
-		assertEquals(3, settings.getInt("parallelUploads"));
-		assertFalse(settings.getBoolean("remembering"));
-		assertTrue(settings.getBoolean("askingToResume"));
-		assertEquals("[0,1000,3000,5000,10000,20000,1000]",
-			settings.getJSONArray("retryDelays").toString(), "40 seconds of tries again");
-		assertEquals("[5000,10000,20000,30000]", settings.getJSONArray("probeDelays").toString());
-		assertEquals(30000, settings.getLong("stallMillis"));
-		assertTrue(settings.getBoolean("recalling"));
-		assertEquals(20000, settings.getLong("inUseMillis"));
-		assertEquals(-1, settings.getLong("grantExpires"),
-			"never: the key of the grant ends with the session");
-		assertFalse(settings.getBoolean("overridePatchMethod"));
+		Map<String, String> settings = settings();
+		assertEquals("../" + PATH, settings.get("data-antilia-upload"));
+		assertEquals("100", settings.get("data-max-size"), "the limit of the reference");
+		assertEquals("40", settings.get("data-chunk-size"), "at most what the reference takes");
+		assertEquals("3", settings.get("data-at-once"));
+		assertEquals("false", settings.get("data-remember"));
+		assertEquals("true", settings.get("data-ask-to-resume"));
+		assertEquals("true", settings.get("data-recall"));
 		assertEquals(TestPage.class.getName() + ":" + field.getPageRelativePath(),
-			settings.getString("rememberedAs"), "the same on every page, unlike the id");
-		assertEquals("Pause {0}", settings.getJSONObject("texts").getString("pause"));
-		assertEquals("The connection is back. Resume the uploads?",
-			settings.getJSONObject("texts").getString("reconnected"));
-		assertEquals(ResumableUploadField.TEXTS.length, settings.getJSONObject("texts").length());
-		assertTrue(tester.getLastResponseAsString().contains(
-			", function (question) { return false; });"),
-			"the function asking whether to resume, last");
+			settings.get("data-place"), "the same on every page, unlike the id");
+		assertTrue(settings.get("data-antilia-on-uploaded").contains("event=uploaded"),
+			settings.get("data-antilia-on-uploaded"));
+		UploadGrant grant = UploadGrant.ofPacked(grant(), reference().getGrantSigner(),
+			tester.getSession().getId());
+		assertNotNull(grant, "signed for the session");
+		assertEquals(field.getMarkupId(), grant.uploadFieldId());
+		assertEquals(100, grant.fileMaxSize());
+		assertEquals(UploadGrant.NEVER, grant.expires(),
+			"never: the key of the grant ends with the session");
+		assertNull(UploadGrant.ofPacked(grant(), reference().getGrantSigner(), "another owner"));
+		String page = tester.getLastResponseAsString();
+		assertTrue(page.contains("<li data-text=\"pause\">Pause {0}</li>"), page);
+		assertTrue(page.contains(
+			"<li data-text=\"reconnected\">The connection is back. Resume the uploads?</li>"), page);
+		assertFalse(page.contains("Wicket.Upload.resumable("), "no script of its own");
 	}
 
 	@Test
@@ -422,14 +485,40 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 			"for a field whose answer got lost");
 		assertEquals(409, patch(url, 50, new byte[0]));
 
-		report("error", "false", "filesInfo", new JSONArray().put(new JSONObject()
-			.put("fileName", fileName)
-			.put("clientFileName", "notes.txt")
-			.put("contentType", "text/plain")).toString());
+		report("event", "uploaded", "id", idOf(url));
 		assertEquals(1, field.uploaded.size());
 		FileUploadToResourceFieldInfo info = field.uploaded.get(0);
 		assertEquals("notes.txt", info.clientFileName);
 		assertArrayEquals(bytes(50, 0), info.bytes);
+		report("event", "uploaded", "id", idOf(url));
+		assertEquals(1, field.uploaded.size(), "told once");
+	}
+
+	@Test
+	void hearsOnlyOfTheUploadsItStored()
+	{
+		String unfinished = create(10, "a.txt");
+		assertEquals(204, patch(unfinished, 0, bytes(4, 0)));
+		report("event", "uploaded", "id", idOf(unfinished));
+		report("event", "uploaded", "id", "0123456789abcdef0123456789abcdef");
+		report("event", "uploaded");
+		String whole = create(5, "b.txt");
+		assertEquals(204, patch(whole, 0, bytes(5, 0)));
+
+		// another field, on another page, stores its own
+		TestField first = field;
+		field = new TestField("files");
+		tester.startPage(new TestPage(field));
+		query = queryOf();
+		String others = create(5, "c.txt");
+		assertEquals(204, patch(others, 0, bytes(5, 0)));
+		field = first;
+		tester.startPage(field.getPage());
+		report("event", "uploaded", "id", idOf(others));
+		assertEquals(List.of(), field.uploaded, "unfinished, unknown, none, another's");
+		report("event", "uploaded", "id", idOf(whole));
+		assertEquals(List.of("b.txt"),
+			field.uploaded.stream().map(FileUploadToResourceFieldInfo::clientFileName).toList());
 	}
 
 	@Test
@@ -442,7 +531,7 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 		String before = field.getMarkupId();
 		field = new TestField("files");
 		tester.startPage(new TestPage(field));
-		query = queryOf(settings());
+		query = queryOf();
 		assertEquals(204, patch(url, 4, bytes(6, 4)));
 		String fileName = header(ResumableUploadResource.FILE_NAME_HEADER);
 		File stored = reference().getFileManager().getFile(field.getMarkupId(), fileName);
@@ -466,6 +555,7 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 	@Test
 	void refusesRequestsWithoutAValidGrant()
 	{
+		String grant = grant();
 		tester.getRequest().setMethod("POST");
 		tester.getRequest().setHeader("Upload-Length", "10");
 		tester.executeUrl(PATH + "?" + query);
@@ -475,7 +565,7 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 		assertEquals(403, send("POST", PATH, Map.of("Upload-Length", "10"), null, null));
 		assertEquals(ResumableUploadField.GRANT_REFUSED_RESOURCE_KEY,
 			header(ResumableUploadResource.ERROR_HEADER));
-		String raised = query.replace("fileMaxSize=", "fileMaxSize=1");
+		String raised = queryOf(withPart(grant, 2, size -> "1" + size));
 		assertEquals(403,
 			send("POST", PATH + "?" + raised, Map.of("Upload-Length", "10"), null, null));
 		assertEquals(0, reference().size());
@@ -593,9 +683,8 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 		field = new TestField("files");
 		field.setFileMaxSize(Bytes.bytes(20));
 		tester.startPage(new TestPage(field));
-		JSONObject settings = settings();
-		assertEquals(20, settings.getLong("fileMaxSize"));
-		query = queryOf(settings);
+		assertEquals("20", settings().get("data-max-size"));
+		query = queryOf();
 		assertEquals(413, send("POST", PATH, Map.of("Upload-Length", "21"), null));
 		create(20, "a");
 	}
@@ -645,9 +734,8 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 			() -> field.setRetryTimeout(Duration.ofSeconds(-1)));
 
 		field.setRetryTimeout(Duration.ofMinutes(2));
-		tester.startPage(tester.getLastRenderedPage());
 		long total = 0;
-		JSONArray delays = settings().getJSONArray("retryDelays");
+		JSONArray delays = field.newClientSettings().getJSONArray("retryDelays");
 		for (int index = 0; index < delays.length(); index++)
 		{
 			total += delays.getLong(index);
@@ -672,12 +760,12 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 			.setStallTimeout(Duration.ZERO)
 			.setInUseTimeout(Duration.ofMinutes(1))
 			.setRecalling(false);
-		tester.startPage(tester.getLastRenderedPage());
-		JSONObject settings = settings();
+		JSONObject settings = field.newClientSettings();
 		assertEquals("[5000,10000]", settings.getJSONArray("probeDelays").toString());
 		assertEquals(0, settings.getLong("stallMillis"), "never given up");
 		assertEquals(60000, settings.getLong("inUseMillis"));
-		assertFalse(settings.getBoolean("recalling"));
+		tester.startPage(tester.getLastRenderedPage());
+		assertEquals("false", settings().get("data-recall"));
 	}
 
 	@Test
@@ -789,7 +877,7 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 		field = new TestField("files");
 		tester.startPage(new TestPage(field));
 		assertNotEquals(session, tester.getSession().getId());
-		String after = queryOf(settings());
+		String after = queryOf();
 		query = before;
 		assertEquals(403, send("HEAD", url, Map.of(), null), "the page of the old session");
 		query = after;
@@ -854,16 +942,33 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 	{
 		reference().setGrantSigner(HmacGrantSigner.random());
 		renderAgain();
-		String signed = query;
+		String packed = grant();
+		query = queryOf(withPart(packed, 2, size -> "1" + size));
+		assertEquals(403, send("POST", PATH, Map.of("Upload-Length", "1"), null), "a larger size");
+		query = queryOf(withPart(packed, 3, expires -> String.valueOf(Long.MAX_VALUE)));
+		assertEquals(403, send("POST", PATH, Map.of("Upload-Length", "1"), null), "a later expiry");
+		query = queryOf(withPart(packed, 3, expires -> ""));
+		assertEquals(403, send("POST", PATH, Map.of("Upload-Length", "1"), null), "no expiry");
+		query = queryOf(withPart(packed, 0, id -> "b3RoZXI"));
+		assertEquals(403, send("POST", PATH, Map.of("Upload-Length", "1"), null), "another field");
+		query = queryOf(withPart(packed, 4, token -> "A" + token));
+		assertEquals(403, send("POST", PATH, Map.of("Upload-Length", "1"), null), "another token");
+		query = queryOf(packed.substring(0, packed.lastIndexOf('.')));
+		assertEquals(403, send("POST", PATH, Map.of("Upload-Length", "1"), null), "no token");
+
+		// the query of the uploaders of the core, React and Svelte
+		String signed = reference().newQuery(field.getMarkupId(), Bytes.bytes(100));
 		query = signed.replace("fileMaxSize=", "fileMaxSize=1");
 		assertEquals(403, send("POST", PATH, Map.of("Upload-Length", "1"), null), "a larger size");
-		query = signed.replaceAll("grantExpires=\\d+", "grantExpires=" + Long.MAX_VALUE);
+		query = signed.replaceAll("grantExpires=-?\\d+", "grantExpires=" + Long.MAX_VALUE);
 		assertEquals(403, send("POST", PATH, Map.of("Upload-Length", "1"), null), "a later expiry");
-		query = signed.replaceAll("&grantExpires=\\d+", "");
+		query = signed.replaceAll("&grantExpires=-?\\d+", "");
 		assertEquals(403, send("POST", PATH, Map.of("Upload-Length", "1"), null), "no expiry");
 		query = signed.replace("uploadToken=", "uploadToken=A");
 		assertEquals(403, send("POST", PATH, Map.of("Upload-Length", "1"), null), "another token");
 		reference().setGrantSigner(HmacGrantSigner.random());
+		query = queryOf(packed);
+		assertEquals(403, send("POST", PATH, Map.of("Upload-Length", "1"), null), "another key");
 		query = signed;
 		assertEquals(403, send("POST", PATH, Map.of("Upload-Length", "1"), null), "another key");
 		assertEquals(0, reference().size());
@@ -1128,21 +1233,21 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 		field = new TestField("files");
 		field.setRemembering(true);
 		tester.startPage(new TestPage(field));
-		JSONArray recalled = settings().getJSONArray("recalled");
-		assertEquals(1, recalled.length(), "unfinished, and started in the place of the field");
-		JSONObject offered = recalled.getJSONObject(0);
-		assertEquals(url.substring(url.lastIndexOf('/') + 1), offered.getString("id"));
-		assertEquals("a.txt", offered.getString("name"));
-		assertEquals(10, offered.getLong("size"));
-		assertEquals(1000, offered.getLong("lastModified"));
-		assertEquals("text/plain", offered.getString("type"));
-		assertEquals(4, offered.getLong("sent"));
+		List<Map<String, String>> recalled = offered();
+		assertEquals(1, recalled.size(), "unfinished, and started in the place of the field");
+		Map<String, String> offered = recalled.get(0);
+		assertEquals(url.substring(url.lastIndexOf('/') + 1), offered.get("data-upload-id"));
+		assertEquals("a.txt", offered.get("name"));
+		assertEquals("10", offered.get("data-size"));
+		assertEquals("1000", offered.get("data-modified"));
+		assertEquals("text/plain", offered.get("data-type"));
+		assertEquals("4", offered.get("data-sent"));
 
 		field = new TestField("files");
 		field.setRemembering(true);
 		field.setRecalling(false);
 		tester.startPage(new TestPage(field));
-		assertEquals(0, settings().getJSONArray("recalled").length(), "when not recalling");
+		assertEquals(List.of(), offered(), "when not recalling");
 	}
 
 	@Test
@@ -1151,13 +1256,17 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 		field = new TestField("files");
 		field.setUploadContext("videos");
 		tester.startPage(new TestPage(field));
-		query = queryOf(settings());
-		assertTrue(query.contains("uploadContext=videos"), query);
+		String packed = grant();
+		query = queryOf(packed);
+		String videos = "~" + Base64.getUrlEncoder().withoutPadding()
+			.encodeToString("videos".getBytes(StandardCharsets.UTF_8));
+		assertTrue(packed.contains("." + videos + "."), packed);
 		String video = createAt(10, "film.mp4", "a page", 1000);
-		assertEquals(403, send("POST", PATH + "?" + query.replace("uploadContext=videos",
-			"uploadContext=attachments"), Map.of("Upload-Length", "1"), null, null),
-			"a context the grant does not sign");
-		assertEquals(403, send("POST", PATH + "?" + query.replace("&uploadContext=videos", ""),
+		assertEquals(403, send("POST", PATH + "?" + queryOf(withPart(packed, 1,
+			context -> "~" + Base64.getUrlEncoder().withoutPadding().encodeToString(
+				"attachments".getBytes(StandardCharsets.UTF_8)))),
+			Map.of("Upload-Length", "1"), null, null), "a context the grant does not sign");
+		assertEquals(403, send("POST", PATH + "?" + queryOf(withPart(packed, 1, context -> "")),
 			Map.of("Upload-Length", "1"), null, null), "no context");
 
 		String session = tester.getSession().getId();
@@ -1180,10 +1289,11 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 		field.setRemembering(true);
 		field.setUploadContext("videos");
 		tester.startPage(new TestPage(field));
-		JSONArray recalled = settings().getJSONArray("recalled");
-		assertEquals(1, recalled.length(), "the video, started elsewhere");
-		assertEquals("film.mp4", recalled.getJSONObject(0).getString("name"));
-		assertEquals("videos", settings().getString("uploadContext"));
+		List<Map<String, String>> recalled = offered();
+		assertEquals(1, recalled.size(), "the video, started elsewhere");
+		assertEquals("film.mp4", recalled.get(0).get("name"));
+		assertEquals("videos", UploadGrant.ofPacked(grant(), reference().getGrantSigner(),
+			tester.getSession().getId()).context());
 
 		reference().getUploadsTracker().delete("videos", session, idOf(video));
 		assertNull(find(video), "deleted by the tracker by default");
@@ -1230,7 +1340,7 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 		field = new TestField("files");
 		field.setFileMaxSize(Bytes.bytes(20));
 		tester.startPage(new TestPage(field));
-		query = queryOf(settings());
+		query = queryOf();
 		assertEquals(413, send("HEAD", url, Map.of(), null), "the file is too large for the field");
 		assertEquals(ResumableUploadField.UPLOAD_TOO_LARGE_RESOURCE_KEY,
 			header(ResumableUploadResource.ERROR_HEADER));
@@ -1240,7 +1350,7 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 		field = new TestField("files");
 		field.setUploadContext("avatars");
 		tester.startPage(new TestPage(field));
-		query = queryOf(settings());
+		query = queryOf();
 		assertEquals(404, send("HEAD", url, Map.of(), null), "none of its context");
 		assertEquals(404, patch(url, 10, bytes(10, 10)));
 		assertEquals(404, send("DELETE", url, Map.of(), null));
@@ -1251,7 +1361,7 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 		field = new TestField("files");
 		field.setFileMaxSize(Bytes.bytes(20));
 		tester.startPage(new TestPage(field));
-		query = queryOf(settings());
+		query = queryOf();
 		assertEquals(204, send("DELETE", url, Map.of(), null), "deleted whatever its size");
 		assertNull(find(url));
 	}
@@ -1266,9 +1376,9 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 		field.setRemembering(true);
 		field.setFileMaxSize(Bytes.bytes(20));
 		tester.startPage(new TestPage(field));
-		JSONArray recalled = settings().getJSONArray("recalled");
-		assertEquals(1, recalled.length());
-		assertEquals("small.txt", recalled.getJSONObject(0).getString("name"));
+		List<Map<String, String>> recalled = offered();
+		assertEquals(1, recalled.size());
+		assertEquals("small.txt", recalled.get(0).get("name"));
 	}
 
 	@Test
@@ -1653,8 +1763,7 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 	void overridesTheMethodWhenToldTo()
 	{
 		field.setOverridingPatchMethod(true);
-		tester.startPage(tester.getLastRenderedPage());
-		assertTrue(settings().getBoolean("overridePatchMethod"));
+		assertTrue(field.newClientSettings().getBoolean("overridePatchMethod"));
 		assertTrue(field.isOverridingPatchMethod());
 	}
 
@@ -1664,7 +1773,7 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 		overriddenMaxFileSize = Bytes.bytes(200);
 		overriddenMaxUploadsPerOwner = 2;
 		renderAgain();
-		assertEquals(200, settings().getLong("fileMaxSize"));
+		assertEquals("200", settings().get("data-max-size"));
 		assertEquals(800, reference().getMaxBytesPerOwner().bytes(), "four files at most");
 		create(150, "a.txt");
 		assertEquals(413, send("POST", PATH, Map.of("Upload-Length", "201"), null));
@@ -1677,16 +1786,15 @@ class ResumableUploadResourceReferenceTest extends WicketTestCase
 	@Test
 	void wordsTheErrorsOfItsUploads()
 	{
-		report("error", "true", "errorMessage",
-			ResumableUploadField.TOO_MANY_UPLOADS_RESOURCE_KEY);
+		report("event", "failed", "name", "a.txt", "error", "antilia-upload-too-many-at-once");
 		assertEquals(List.of("10 uploads at once at most: finish or cancel one first."),
 			field.failures);
-		report("error", "true", "errorMessage", "uploadSingleFileTooLarge");
-		assertEquals("A file weighs more than 100 bytes, the most for a file.",
+		report("event", "failed", "name", "a.txt", "error", "too-large");
+		assertEquals("Larger than 100 B, the most for a file.",
 			field.failures.get(1));
-		report("error", "true", "errorMessage", "${anything}");
+		report("event", "failed", "name", "a.txt", "error", "${anything}");
 		assertEquals("The upload failed.", field.failures.get(2));
-		report("error", "true", "errorMessage", "upload.canceled");
+		report("event", "canceled", "name", "a.txt");
 		assertEquals(1, field.canceled);
 	}
 

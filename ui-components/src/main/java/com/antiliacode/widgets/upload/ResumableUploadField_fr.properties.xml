@@ -15,8 +15,8 @@
 
   The words of the errors of the uploads of a ResumableUploadField, which it looks for with the
   limits of the field and of its resource:
-  ${fileMaxSize}, ${maxUploadsPerOwner} and ${maxBytesPerOwner}. The rows of the files show
-  them as well, by the keys the server tells.
+  ${fileMaxSize}, ${fileCountMax}, ${maxUploadsPerOwner} and ${maxBytesPerOwner}. The rows of
+  the files show them as well, by the keys the server tells.
 -->
 <properties>
 	<entry key="wicket.no.files.selected">Rien à importer&#160;: aucun fichier n’a été choisi.</entry>
@@ -29,4 +29,7 @@
 	<entry key="resumableUploadNoRoom">Le serveur n’a pas de place pour le fichier en ce moment&#160;: réessayez plus tard.</entry>
 	<entry key="resumableUploadLost">Le serveur n’a plus l’importation&#160;: choisissez à nouveau le fichier.</entry>
 	<entry key="resumableUploadGrantRefused">Cette page est trop ancienne pour poursuivre l’importation&#160;: rechargez-la.</entry>
+	<entry key="resumableUploadTooManyFiles">${fileCountMax} fichiers au plus&#160;: retirez-en un d’abord.</entry>
+	<entry key="resumableUploadOneFile">Un fichier au plus&#160;: retirez-le d’abord.</entry>
+	<entry key="resumableUploadWrongType">Le fichier n’est pas d’un type que ce champ accepte.</entry>
 </properties>

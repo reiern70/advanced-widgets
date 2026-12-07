@@ -284,7 +284,7 @@ describe('the upload fields', () => {
 		post.respond(201, { Location: '/uploads/u-1' });
 		await settled();
 		const patch = last();
-		expect([patch.method, patch.url]).toEqual(['PATCH', `${ORIGIN}/uploads/u-1`]);
+		expect([patch.method, patch.url]).toEqual(['PATCH', `${ORIGIN}/uploads/u-1?grant=grant-of-photos`]);
 		expect(patch.headers).toEqual({ 'Tus-Resumable': '1.0.0', 'Bails-Token': 'tok-1',
 			'Content-Type': 'application/offset+octet-stream', 'Upload-Offset': '0' });
 		expect(patch.body?.size).toBe(33);
@@ -344,7 +344,7 @@ describe('the upload fields', () => {
 		click(find('.antilia-resumable-upload-pause'));
 		expect(patch.aborted).toBe(true);
 		const head = last();
-		expect([head.method, head.url, head.headers['Bails-Token']]).toEqual(['HEAD', `${ORIGIN}/uploads/u-1`, 'tok-1']);
+		expect([head.method, head.url, head.headers['Bails-Token']]).toEqual(['HEAD', `${ORIGIN}/uploads/u-1?grant=grant-of-photos`, 'tok-1']);
 		head.respond(200, { 'Upload-Offset': '16', 'Upload-Length': '33' });
 		await settled();
 		state('paused');
@@ -399,7 +399,7 @@ describe('the upload fields', () => {
 		expect(Array.from(field().querySelectorAll<HTMLLIElement>('li'), (item) => item.dataset.state)).toEqual(['starting']);
 		expect(Request.sent.map(({ method, url }) => `${method} ${url}`)).toEqual([
 			'POST /uploads?grant=grant-of-photos',
-			`DELETE ${ORIGIN}/uploads/2c95d482b64c6f5505db2b29d2790feb`
+			`DELETE ${ORIGIN}/uploads/2c95d482b64c6f5505db2b29d2790feb?grant=grant-of-photos`
 		]);
 	});
 
@@ -517,7 +517,7 @@ describe('the upload fields', () => {
 
 		click(find('.antilia-resumable-upload-stop'));
 		expect(patch.aborted).toBe(true);
-		expect([last().method, last().url]).toEqual(['DELETE', `${ORIGIN}/uploads/u-1`]);
+		expect([last().method, last().url]).toEqual(['DELETE', `${ORIGIN}/uploads/u-1?grant=grant-of-photos`]);
 		expect(status()).toBe('Canceled');
 		expect(find('.antilia-resumable-upload-stop').getAttribute('aria-label')).toBe('Remove beach.png from the list');
 		expect(remembered()).toEqual([]);
@@ -721,7 +721,7 @@ describe('the uploads remembered', () => {
 		keep([rememberOne()]);
 		page(fake().adapter, 'written.html');
 		const head = last();
-		expect([head.method, head.url, head.headers['Bails-Token']]).toEqual(['HEAD', `${ORIGIN}/uploads/u-9`, 'tok-1']);
+		expect([head.method, head.url, head.headers['Bails-Token']]).toEqual(['HEAD', `${ORIGIN}/uploads/u-9?grant=grant-of-photos`, 'tok-1']);
 
 		head.respond(200, { 'Upload-Offset': '16', 'Upload-Length': '33' });
 		await settled();
@@ -743,7 +743,7 @@ describe('the uploads remembered', () => {
 		choose([file('beach.png', 33, 'image/png')]);
 		await settled();
 		expect(find('.antilia-resumable-upload-question').hidden).toBe(true);
-		expect([last().method, last().url]).toEqual(['HEAD', `${ORIGIN}/uploads/u-9`]);
+		expect([last().method, last().url]).toEqual(['HEAD', `${ORIGIN}/uploads/u-9?grant=grant-of-photos`]);
 		last().respond(200, { 'Upload-Offset': '16', 'Upload-Length': '33' });
 		await settled();
 		expect([last().method, last().headers['Upload-Offset']]).toEqual(['PATCH', '16']);
@@ -756,7 +756,7 @@ describe('the uploads remembered', () => {
 		await settled();
 
 		click(find('.antilia-resumable-upload-question-cancel'));
-		expect([last().method, last().url]).toEqual(['DELETE', `${ORIGIN}/uploads/u-9`]);
+		expect([last().method, last().url]).toEqual(['DELETE', `${ORIGIN}/uploads/u-9?grant=grant-of-photos`]);
 		expect(field().querySelector('li')).toBeNull();
 		expect(find('.antilia-resumable-upload-question').hidden).toBe(true);
 		expect(remembered()).toEqual([]);
@@ -770,7 +770,8 @@ describe('the uploads remembered', () => {
 			null, 'text', { url: 5 }]);
 		page(fake().adapter, 'written.html');
 
-		expect(Request.sent.map(({ url }) => url)).toEqual([`${ORIGIN}/uploads/u-1`, `${ORIGIN}/uploads/u-2`]);
+		expect(Request.sent.map(({ url }) => url)).toEqual([`${ORIGIN}/uploads/u-1?grant=grant-of-photos`,
+			`${ORIGIN}/uploads/u-2?grant=grant-of-photos`]);
 		Request.sent[0].respond(404);
 		Request.sent[1].respond(200, { 'Upload-Offset': '1', 'Upload-Length': '5' });
 		await settled();
@@ -793,7 +794,7 @@ describe('the uploads remembered', () => {
 		keep(Array.from({ length: MOST_REMEMBERED + 5 }, (_, index) => rememberOne(`${ORIGIN}/uploads/u-${index}`)));
 		page(fake().adapter, 'written.html');
 		expect(Request.sent).toHaveLength(MOST_REMEMBERED);
-		expect(Request.sent[0].url).toBe(`${ORIGIN}/uploads/u-5`);
+		expect(Request.sent[0].url).toBe(`${ORIGIN}/uploads/u-5?grant=grant-of-photos`);
 		stop?.();
 
 		localStorage.setItem(`${STORAGE}${ORIGIN}/uploads|/|form:photos`, '{not json');
@@ -819,7 +820,7 @@ describe('the uploads the server wrote', () => {
 		expect(find('.antilia-resumable-upload-size').textContent).toBe('33 byte');
 
 		click(find('.antilia-resumable-upload-stop'));
-		expect([last().method, last().url]).toEqual(['DELETE', `${ORIGIN}/uploads/2c95d482b64c6f5505db2b29d2790feb`]);
+		expect([last().method, last().url]).toEqual(['DELETE', `${ORIGIN}/uploads/2c95d482b64c6f5505db2b29d2790feb?grant=grant-of-photos`]);
 		expect(field().querySelector('li')).toBeNull();
 		expect(find('.antilia-resumable-upload-toolbar').hidden).toBe(true);
 	});
@@ -975,6 +976,36 @@ describe('starting the upload fields', () => {
 		await settled();
 		expect(find('.antilia-resumable-upload-size').textContent).toBe(new Intl.NumberFormat(undefined,
 			{ style: 'unit', unit: 'byte', unitDisplay: 'short', maximumFractionDigits: 0 }).format(33));
+	});
+
+	it('moves without a measure until the server takes an upload, and tries again only what it sent', async () => {
+		page(fake().adapter, 'written.html');
+		choose([file('beach.png', 33, 'image/png')]);
+		await settled();
+		const progress = find<HTMLProgressElement>('li:nth-child(1) progress');
+		const label = find('li:nth-child(1) .antilia-progress-bar-label');
+		expect(progress.hasAttribute('value')).toBe(false);
+		expect(progress.textContent).toBe('');
+		expect(label.hidden).toBe(true);
+		last().respond(201, { Location: '/uploads/u-1' });
+		await settled();
+		expect(progress.getAttribute('value')).toBe('0');
+		expect(label.hidden).toBe(false);
+
+		choose([file('big.png', 1001, 'image/png')]);
+		await settled();
+		expect(find('li:nth-child(2)').dataset.state).toBe('failed');
+		expect(find<HTMLButtonElement>('li:nth-child(2) .antilia-resumable-upload-play').hidden).toBe(true);
+		expect(find<HTMLButtonElement>('.antilia-resumable-upload-resume-all').hidden).toBe(true);
+		expect(find('.antilia-resumable-upload-toolbar').hidden).toBe(false);
+
+		choose([file('sea.png', 5, 'image/png')]);
+		await settled();
+		last().respond(400, { 'antilia-upload-error': 'antilia-upload-wrong-type' });
+		await settled();
+		expect(find('li:nth-child(3)').dataset.state).toBe('failed');
+		expect(find<HTMLButtonElement>('li:nth-child(3) .antilia-resumable-upload-play').hidden).toBe(false);
+		expect(find<HTMLButtonElement>('.antilia-resumable-upload-resume-all').hidden).toBe(false);
 	});
 
 	it('fails every upload of a page without a server, which makes no URL', async () => {
@@ -1209,7 +1240,7 @@ describe('the uploads the server offers', () => {
 		choose([file('beach.png', 33, 'image/png')]);
 		await settled();
 		const head = last();
-		expect([head.method, head.url]).toEqual(['HEAD', OFFERED]);
+		expect([head.method, head.url]).toEqual(['HEAD', `${OFFERED}?grant=grant-of-photos`]);
 		head.respond(200, { 'Upload-Offset': '16', 'Upload-Length': '33' });
 		await settled();
 		const patch = last();
@@ -1238,14 +1269,14 @@ describe('the uploads the server offers', () => {
 
 		choose([file('beach.png', 33, '')]);
 		await settled();
-		expect([last().method, last().url]).toEqual(['HEAD', OFFERED]);
+		expect([last().method, last().url]).toEqual(['HEAD', `${OFFERED}?grant=grant-of-photos`]);
 	});
 
 	it('are discarded if told, which the server forgets, and taken from no endpoint of another origin', async () => {
 		page(fake().adapter, 'offering.html');
 		await settled();
 		click(find('.antilia-resumable-upload-question-cancel'));
-		expect([last().method, last().url]).toEqual(['DELETE', OFFERED]);
+		expect([last().method, last().url]).toEqual(['DELETE', `${OFFERED}?grant=grant-of-photos`]);
 		expect(field().querySelector('li')).toBeNull();
 
 		stop?.();
