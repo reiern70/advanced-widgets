@@ -1,0 +1,493 @@
+/*
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/*
+ * The notifications whose markup a server writes (contract/notifications.json): it moves those of a render into the
+ * live stack, closes each after its time, by its button, with Escape or past the stack's maximum, waits while the
+ * pointer or the focus is in one, and shows those an answer calls for from the server's templates. It writes no markup
+ * and no text as markup: it moves the server's elements, clones its templates and sets texts.
+ */
+
+import type { Adapter, Unsubscribe } from './adapter.js';
+
+/** The attribute of a host, whose value is where its notifications stack: `top-right`, `bottom-center`. */
+const HOST = 'data-antilia-notifications';
+
+/** The attribute of a host's live stack. */
+const LIVE = 'data-antilia-notifications-live';
+
+/** The attribute of a host's incoming stack. */
+const INCOMING = 'data-antilia-notifications-incoming';
+
+/** The attribute of a host's template of a notification, whose value is its level. */
+const TEMPLATE = 'data-antilia-notification';
+
+/** The classes of the parts this module reads and sets, Advanced Widgets' own. */
+const NOTIFICATION = 'antilia-notification';
+const CLOSE = 'antilia-notification-close';
+const TITLE = 'antilia-notification-title';
+const BODY = 'antilia-notification-body';
+const COUNTDOWN = 'antilia-notification-countdown';
+const TIMED = 'antilia-notification-timed';
+const PAUSED = 'antilia-notification-paused';
+const LEAVING = 'antilia-notification-leaving';
+
+/** The custom property the countdown's animation lasts. */
+const DURATION = '--antilia-notification-timeout';
+
+/** How long a notification takes to leave, its style sheet's animation, before it is taken out of the page. */
+export const LEAVE = 200;
+
+/** The levels, each with a template; a call of another shows as information. */
+const LEVELS = new Set(['success', 'info', 'warning', 'error']);
+
+/** How many notifications a stack shows at most when its host does not say. */
+export const MAX = 5;
+
+/** How many notifications of calls may wait to be shown at once; the oldest go first past that. */
+export const PENDING = 50;
+
+/** The name of the function an answer calls to show a notification. */
+export const SHOW = 'antilia.notifications.show';
+
+/** A notification on the page, and its countdown. */
+interface Shown {
+	element: HTMLElement;
+	/** The milliseconds left before it closes; 0 for one that stays until the user closes it. */
+	remaining: number;
+	/** When its countdown last started. */
+	started: number;
+	timer: number | undefined;
+	hovered: boolean;
+	focused: boolean;
+	closed: boolean;
+}
+
+/** A notification a call sends, as the server writes it: `{ type, title, body, timeout }`. */
+interface Sent {
+	level: string;
+	title: string;
+	body: string;
+	timeout: number | undefined;
+}
+
+/** What a started document keeps. */
+interface Page {
+	/** The hosts, in the order first seen: a call shows its notification in the last still on the page. */
+	hosts: HTMLElement[];
+	/** The notifications of calls not shown yet. */
+	pending: Sent[];
+	/** Whether showing them is planned. */
+	flushing: boolean;
+	/** The live stacks whose events it listens for. */
+	listened: WeakSet<Element>;
+	/** Takes its listeners away. */
+	listening: AbortController;
+}
+
+/** The notifications on the page, by their elements. */
+const shown = new WeakMap<Element, Shown>();
+
+/** The documents started, with what stops each. */
+const started = new WeakMap<Document, Unsubscribe>();
+
+/** The number of the last notification made from a template, for its id. */
+let made = 0;
+
+/** The window of the document. */
+function windowOf(page: Document): Window & typeof globalThis {
+	return (page.defaultView ?? window) as Window & typeof globalThis;
+}
+
+/** The notification that `node` is, or is in. */
+function notificationOf(node: EventTarget | null): HTMLElement | null {
+	return node instanceof Element ? node.closest<HTMLElement>(`.${NOTIFICATION}`) : null;
+}
+
+/** The live stack of `host`. */
+function liveOf(host: HTMLElement): HTMLElement | null {
+	return host.querySelector<HTMLElement>(`:scope > [${LIVE}]`);
+}
+
+/** Whether the notifications of `host` stack at the bottom of the window, the newest last. */
+function atBottom(host: HTMLElement): boolean {
+	return (host.getAttribute(HOST) ?? '').startsWith('bottom');
+}
+
+/** How many notifications a stack of `host` shows at most. */
+function maxOf(host: HTMLElement): number {
+	const max = Number(host.dataset.max);
+	return Number.isInteger(max) && max > 0 ? max : MAX;
+}
+
+/** Whether the countdowns of `host` wait while the pointer is over their notifications. */
+function pausesOnHover(host: HTMLElement): boolean {
+	return host.dataset.pauseOnHover !== 'false';
+}
+
+/** The host `element` is in. */
+function hostOf(element: Element): HTMLElement | null {
+	return element.closest<HTMLElement>(`[${HOST}]`);
+}
+
+/** Starts the hosts in `root`, and the one `root` is in: their new notifications go into their live stacks. */
+function start(page: Page, root: ParentNode): void {
+	const found = new Set<HTMLElement>();
+	if (root instanceof Element) {
+		const around = hostOf(root);
+		if (around) {
+			found.add(around);
+		}
+	}
+	root.querySelectorAll<HTMLElement>(`[${HOST}]`).forEach((host) => found.add(host));
+	found.forEach((host) => {
+		const live = liveOf(host);
+		if (!live) {
+			return;
+		}
+		if (!page.hosts.includes(host)) {
+			page.hosts.push(host);
+		}
+		listen(page, live);
+		const incoming = Array.from(host.querySelectorAll<HTMLElement>(`[${INCOMING}] > .${NOTIFICATION}`));
+		place(host, live, incoming);
+	});
+}
+
+/**
+ * Puts `notifications`, in the order the server wrote them, the newest first at the top and last at the bottom, into
+ * the live stack of `host`, and starts them.
+ */
+function place(host: HTMLElement, live: HTMLElement, notifications: HTMLElement[]): void {
+	if (notifications.length === 0) {
+		return;
+	}
+	if (atBottom(host)) {
+		live.append(...notifications);
+	} else {
+		live.prepend(...notifications);
+	}
+	notifications.forEach((element) => begin(element, host));
+	trim(host, live);
+}
+
+/** Starts the countdown of a notification put into a live stack, once. */
+function begin(element: HTMLElement, host: HTMLElement): void {
+	if (shown.has(element)) {
+		return;
+	}
+	// In the live stack the button closes it here; its submit is for a page without JavaScript.
+	element.querySelectorAll<HTMLButtonElement>(`button.${CLOSE}`).forEach((button) => {
+		button.type = 'button';
+	});
+	const time = Number(element.dataset.timeout);
+	const remaining = Number.isFinite(time) && time > 0 ? time : 0;
+	const notification: Shown = {
+		element,
+		remaining,
+		started: 0,
+		timer: undefined,
+		hovered: false,
+		focused: element.contains(element.ownerDocument.activeElement),
+		closed: false
+	};
+	shown.set(element, notification);
+	if (remaining > 0) {
+		element.classList.add(TIMED);
+		element.style.setProperty(DURATION, `${remaining}ms`);
+		element.querySelector<HTMLElement>(`.${COUNTDOWN}`)?.removeAttribute('hidden');
+	}
+	run(notification, host);
+}
+
+/** The notifications of a live stack that are not leaving, from the oldest. */
+function staying(host: HTMLElement, live: HTMLElement): HTMLElement[] {
+	const all = Array.from(live.children).filter(
+		(child): child is HTMLElement => child instanceof HTMLElement && shown.has(child) && !shown.get(child)?.closed
+	);
+	return atBottom(host) ? all : all.reverse();
+}
+
+/** Closes the oldest notifications of a live stack past its maximum. */
+function trim(host: HTMLElement, live: HTMLElement): void {
+	const all = staying(host, live);
+	all.slice(0, Math.max(0, all.length - maxOf(host))).forEach((element) => {
+		close(shown.get(element)!);
+	});
+}
+
+/** Whether `notification` waits: the focus is in it, or the pointer is over it where that pauses. */
+function waits(notification: Shown, host: HTMLElement | null): boolean {
+	return notification.focused || (notification.hovered && host !== null && pausesOnHover(host));
+}
+
+/** Starts or goes on with the countdown of `notification`, unless it stays, is closed or waits. */
+function run(notification: Shown, host: HTMLElement | null): void {
+	if (notification.closed || notification.remaining <= 0 || notification.timer !== undefined || waits(notification, host)) {
+		return;
+	}
+	notification.element.classList.remove(PAUSED);
+	notification.started = Date.now();
+	notification.timer = windowOf(notification.element.ownerDocument).setTimeout(() => close(notification),
+		notification.remaining);
+}
+
+/** Stops the countdown of `notification` while the user is in it. */
+function pause(notification: Shown, host: HTMLElement | null): void {
+	if (notification.timer === undefined || !waits(notification, host)) {
+		return;
+	}
+	windowOf(notification.element.ownerDocument).clearTimeout(notification.timer);
+	notification.timer = undefined;
+	notification.remaining = Math.max(0, notification.remaining - (Date.now() - notification.started));
+	notification.element.classList.add(PAUSED);
+}
+
+/** Forgets the countdown of `notification`, which is closing or leaving the page. */
+function stop(notification: Shown): void {
+	notification.closed = true;
+	if (notification.timer !== undefined) {
+		windowOf(notification.element.ownerDocument).clearTimeout(notification.timer);
+		notification.timer = undefined;
+	}
+}
+
+/**
+ * Closes `notification`: it leaves with its animation and is then taken out of the page. When it had the focus, the
+ * next notification's close button gets it, or the one before, or else the focus leaves it.
+ */
+function close(notification: Shown): void {
+	if (notification.closed) {
+		return;
+	}
+	stop(notification);
+	const element = notification.element;
+	const focused = element.contains(element.ownerDocument.activeElement);
+	element.classList.add(LEAVING);
+	element.removeAttribute('role');
+	if (focused) {
+		focusAfter(element);
+	}
+	windowOf(element.ownerDocument).setTimeout(() => element.remove(), LEAVE);
+}
+
+/** Moves the focus from `element`, which leaves, to the close button of a notification next to it. */
+function focusAfter(element: HTMLElement): void {
+	const siblings = Array.from(element.parentElement?.children ?? []);
+	const at = siblings.indexOf(element);
+	const button = (sibling: Element) =>
+		sibling.classList.contains(LEAVING) ? null : sibling.querySelector<HTMLElement>(`.${CLOSE}`);
+	const next =
+		siblings.slice(at + 1).map(button).find((found) => found !== null) ??
+		siblings.slice(0, Math.max(0, at)).reverse().map(button).find((found) => found !== null);
+	const active = element.ownerDocument.activeElement;
+	if (next) {
+		next.focus();
+	} else if (active instanceof HTMLElement && element.contains(active)) {
+		active.blur();
+	}
+}
+
+/** Listens, once, for what the user does with the notifications of a live stack. */
+function listen(page: Page, live: HTMLElement): void {
+	if (page.listened.has(live)) {
+		return;
+	}
+	page.listened.add(live);
+	const options = { signal: page.listening.signal };
+	const of = (event: Event) => {
+		const element = notificationOf(event.target);
+		const notification = element && live.contains(element) ? shown.get(element) : undefined;
+		return notification && !notification.closed ? notification : undefined;
+	};
+	live.addEventListener('click', (event) => {
+		const notification = of(event);
+		if (notification && event.target instanceof Element && event.target.closest(`.${CLOSE}`)) {
+			event.preventDefault();
+			close(notification);
+		}
+	}, options);
+	live.addEventListener('keydown', (event) => {
+		const notification = of(event);
+		if (notification && event.key === 'Escape') {
+			// Escape closes the notification the focus is in, and nothing around it, as a dialog.
+			event.preventDefault();
+			event.stopPropagation();
+			close(notification);
+		}
+	}, options);
+	live.addEventListener('focusin', (event) => {
+		const notification = of(event);
+		if (notification) {
+			notification.focused = true;
+			pause(notification, hostOf(live));
+		}
+	}, options);
+	live.addEventListener('focusout', (event) => {
+		const notification = of(event);
+		if (notification && !notification.element.contains(event.relatedTarget as Node | null)) {
+			notification.focused = false;
+			run(notification, hostOf(live));
+		}
+	}, options);
+	live.addEventListener('pointerover', (event) => {
+		const notification = of(event);
+		if (notification && !notification.element.contains(event.relatedTarget as Node | null)) {
+			notification.hovered = true;
+			pause(notification, hostOf(live));
+		}
+	}, options);
+	live.addEventListener('pointerout', (event) => {
+		const notification = of(event);
+		if (notification && !notification.element.contains(event.relatedTarget as Node | null)) {
+			notification.hovered = false;
+			run(notification, hostOf(live));
+		}
+	}, options);
+}
+
+/** Forgets the countdowns of the notifications in `element`, which an update takes out of the page. */
+function removing(page: Page, element: Element): void {
+	const notifications = element.classList.contains(NOTIFICATION)
+		? [element]
+		: Array.from(element.querySelectorAll(`.${NOTIFICATION}`));
+	notifications.forEach((node) => {
+		const notification = shown.get(node);
+		if (notification) {
+			stop(notification);
+		}
+	});
+	if (element.hasAttribute(HOST) || element.querySelector(`[${HOST}]`)) {
+		page.hosts = page.hosts.filter((host) => !element.contains(host));
+	}
+}
+
+/** The notification a call sends, read as data: `null` for one with neither a title nor a text. */
+function read(sent: unknown): Sent | null {
+	if (typeof sent !== 'object' || sent === null) {
+		return null;
+	}
+	const { type, title, body, timeout } = sent as Record<string, unknown>;
+	const text = (value: unknown) => (value === undefined || value === null ? '' : String(value));
+	const notification: Sent = {
+		level: typeof type === 'string' && LEVELS.has(type) ? type : 'info',
+		title: text(title),
+		body: text(body),
+		timeout: typeof timeout === 'number' && Number.isFinite(timeout) && timeout >= 0 ? Math.round(timeout) : undefined
+	};
+	return notification.title === '' && notification.body === '' ? null : notification;
+}
+
+/** Shows the notification an answer's call sends, `{ type, title, body, timeout }`, with the others sent with it. */
+function show(page: Page, sent: unknown): void {
+	const notification = read(sent);
+	if (!notification) {
+		return;
+	}
+	page.pending.push(notification);
+	if (page.pending.length > PENDING) {
+		page.pending = page.pending.slice(-PENDING);
+	}
+	if (!page.flushing) {
+		page.flushing = true;
+		queueMicrotask(() => flush(page));
+	}
+}
+
+/** Shows the notifications of calls that wait, in the host shown last; those past its maximum would go at once. */
+function flush(page: Page): void {
+	page.flushing = false;
+	const sent = page.pending;
+	page.pending = [];
+	page.hosts = page.hosts.filter((host) => host.isConnected);
+	const host = page.hosts.at(-1);
+	const live = host ? liveOf(host) : null;
+	if (!host || !live) {
+		console.error(`@antilia/rendered: ${SHOW}: the page has no notifications to show it in`);
+		return;
+	}
+	const elements = sent
+		.slice(-maxOf(host))
+		.map((notification) => fromTemplate(host, notification))
+		.filter((element): element is HTMLElement => element !== null);
+	// The newest goes on top at the top, last at the bottom.
+	place(host, live, atBottom(host) ? elements : elements.reverse());
+}
+
+/** A notification made from the template of its level in `host`, with its texts and its time. */
+function fromTemplate(host: HTMLElement, sent: Sent): HTMLElement | null {
+	const template = host.querySelector<HTMLTemplateElement>(`:scope > template[${TEMPLATE}="${sent.level}"]`);
+	const copy = template?.content.firstElementChild?.cloneNode(true);
+	if (!(copy instanceof HTMLElement)) {
+		console.error(`@antilia/rendered: ${SHOW}: the notifications have no template of the level ${sent.level}`);
+		return null;
+	}
+	made += 1;
+	copy.id = `${host.id || 'antilia-notifications'}~${made}`;
+	const title = copy.querySelector<HTMLElement>(`.${TITLE}`);
+	if (title) {
+		if (sent.title !== '') {
+			title.textContent = sent.title;
+		}
+		title.id = `${copy.id}-title`;
+		copy.setAttribute('aria-labelledby', title.id);
+	}
+	const body = copy.querySelector<HTMLElement>(`.${BODY}`);
+	if (sent.body === '') {
+		body?.remove();
+	} else if (body) {
+		body.textContent = sent.body;
+	}
+	if (sent.timeout !== undefined) {
+		copy.dataset.timeout = String(sent.timeout);
+	}
+	return copy;
+}
+
+/**
+ * Starts the notifications of the document, those an update of the page brings too, and shows those the server's
+ * answers call for; once for a document.
+ *
+ * @param adapter the server's, which tells of the elements an update puts into the page or takes out, and calls SHOW
+ * @param document the document
+ * @returns stops them
+ */
+export function startNotifications(adapter: Adapter, document: Document = window.document): Unsubscribe {
+	const running = started.get(document);
+	if (running) {
+		return running;
+	}
+	const page: Page = {
+		hosts: [],
+		pending: [],
+		flushing: false,
+		listened: new WeakSet(),
+		listening: new AbortController()
+	};
+	const unsubscribe = [
+		adapter.register(SHOW, (sent) => show(page, sent)),
+		adapter.onNodeAdded((element) => start(page, element)),
+		adapter.onNodeRemoving((element) => removing(page, element))
+	];
+	start(page, document);
+	const stop = (): void => {
+		if (started.get(document) === stop) {
+			started.delete(document);
+			page.listening.abort();
+			unsubscribe.forEach((each) => each());
+		}
+	};
+	started.set(document, stop);
+	return stop;
+}

@@ -15,3 +15,4 @@
 export { type Adapter, type Call, CALL_NAME, type CallPhase, type Field, type Fields, type FieldValue, fieldsOf,
 	noServer, routeOf, sameOrigin, type Unsubscribe } from './adapter.js';
 export { startClipboard } from './clipboard.js';
+export { startNotifications } from './notifications.js';
