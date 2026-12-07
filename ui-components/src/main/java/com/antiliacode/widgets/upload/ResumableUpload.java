@@ -19,8 +19,10 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.regex.Pattern;
 
 /**
  * A file a browser sends to a {@link ResumableUploadResourceReference} in chunks: its name and type
@@ -37,6 +39,13 @@ public final class ResumableUpload
 {
 	/** The longest client file name kept. */
 	static final int LONGEST_NAME = 255;
+
+	/** A content type without parameters: a type and a subtype of the characters of a token. */
+	private static final Pattern CONTENT_TYPE = Pattern
+		.compile("[a-z0-9][a-z0-9!#$&^_.+-]{0,126}/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}");
+
+	/** The content type of a file of no type, or of one the browser reported wrongly. */
+	static final String UNKNOWN_TYPE = "application/octet-stream";
 
 	private final String id;
 
@@ -251,14 +260,15 @@ public final class ResumableUpload
 	}
 
 	/**
-	 * @return the content type of the file as the browser reported it,
-	 *         {@code application/octet-stream} without one
+	 * @return the content type of the file as the browser reported it, in lower case,
+	 *         {@code application/octet-stream} without one or for one that is not a type and a
+	 *         subtype without parameters
 	 */
 	public String getContentType()
 	{
 		String type = metadata.get("filetype");
-		return type == null || type.isBlank() || type.length() > 255
-			? "application/octet-stream" : type;
+		String lower = type != null ? type.strip().toLowerCase(Locale.ROOT) : "";
+		return CONTENT_TYPE.matcher(lower).matches() ? lower : UNKNOWN_TYPE;
 	}
 
 	/**

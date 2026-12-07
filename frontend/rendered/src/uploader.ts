@@ -117,6 +117,8 @@ interface Upload {
 	tries: number;
 	/** Whether it started anew once, after the server lost it. */
 	restarted: boolean;
+	/** Whether it was ever sent: one the field refused before, too large for example, is not tried again. */
+	tried: boolean;
 	/** The timer of its next try, or of the countdown to it. */
 	timer: number;
 	/** When the server forgets it, in milliseconds. */
@@ -349,6 +351,17 @@ function send(
 	return { request, answer };
 }
 
+/** The grant of the field, which the server checks each request of its uploads by; empty for none. */
+function grantOf(field: Field): string {
+	return field.element.querySelector<HTMLInputElement>(':scope > input[type="hidden"][name$=".grant"]')?.value ?? '';
+}
+
+/** The URL of a request of an upload of the field, with the field's grant when it has one. */
+function granted(field: Field, url: string): string {
+	const grant = grantOf(field);
+	return grant === '' ? url : (field.page.adapter.resourceUrl(url, { grant }) ?? url);
+}
+
 /** The text in base64, of its UTF-8, as Upload-Metadata holds it. */
 function base64(text: string): string {
 	let binary = '';
@@ -484,6 +497,7 @@ function added(field: Field, fingerprint: Fingerprint, file: File | null, state:
 		run: 0,
 		tries: 0,
 		restarted: false,
+		tried: false,
 		timer: 0,
 		expires: 0,
 		rate: 0,
@@ -531,7 +545,7 @@ function show(upload: Upload, quiet = false): void {
 	const live = state === 'queued' || state === 'starting' || state === 'uploading' || state === 'retrying';
 	const canPlay =
 		(stopped && (upload.file !== null || state === 'interrupted')) ||
-		((state === 'failed' || ready) && upload.file !== null);
+		(((state === 'failed' && upload.tried) || ready) && upload.file !== null);
 	const playButton = of<HTMLButtonElement>(upload, '.antilia-resumable-upload-play');
 	if (playButton) {
 		const label =
@@ -561,14 +575,22 @@ function show(upload: Upload, quiet = false): void {
 	const sent = Math.min(fingerprint.size, upload.offset + upload.going);
 	const percent = done ? 100 : fingerprint.size === 0 ? 0 : Math.floor((sent / fingerprint.size) * 100);
 	const shown = format(field.locale, { style: 'percent', maximumFractionDigits: 0 }, percent / 100);
+	// an upload the server has not taken yet moves without a measure
+	const measureless = state === 'starting' && sent === 0;
 	const progress = of<HTMLProgressElement>(upload, 'progress');
 	if (progress) {
-		progress.value = percent;
-		progress.textContent = shown;
+		if (measureless) {
+			progress.removeAttribute('value');
+			progress.textContent = '';
+		} else {
+			progress.value = percent;
+			progress.textContent = shown;
+		}
 	}
-	const label = of(upload, '.antilia-progress-bar-label');
+	const label = of<HTMLElement>(upload, '.antilia-progress-bar-label');
 	if (label) {
 		label.textContent = shown;
+		label.hidden = measureless;
 	}
 
 	const status = of(upload, '.antilia-upload-status');
@@ -643,7 +665,8 @@ function update(field: Field): void {
 	field.pauseAll.hidden = !any('queued', 'starting', 'uploading', 'retrying');
 	field.resumeAll.hidden = !field.uploads.some(resumable);
 	field.clear.hidden = !any('done', 'failed', 'canceled');
-	field.toolbar.hidden = field.pauseAll.hidden && field.resumeAll.hidden && field.clear.hidden;
+	// with the list, its buttons or none, as its place keeps the list where it is
+	field.toolbar.hidden = field.uploads.length === 0;
 }
 
 /**
@@ -651,7 +674,10 @@ function update(field: Field): void {
  * with its file.
  */
 function resumable(upload: Upload): boolean {
-	return ['ready', 'paused', 'offline', 'failed'].includes(upload.state) && upload.file !== null;
+	return (
+		(['ready', 'paused', 'offline'].includes(upload.state) || (upload.state === 'failed' && upload.tried)) &&
+		upload.file !== null
+	);
 }
 
 // Sending.
@@ -724,14 +750,13 @@ async function run(upload: Upload): Promise<void> {
 	const run = halt(upload);
 	const field = upload.field;
 	const page = field.page;
+	upload.tried = true;
 	upload.state = upload.url === null ? 'starting' : 'uploading';
 	show(upload);
 	const current = () => upload.run === run;
 
 	if (upload.url === null) {
-		const grant =
-			field.element.querySelector<HTMLInputElement>(':scope > input[type="hidden"][name$=".grant"]')?.value ?? '';
-		const url = page.adapter.resourceUrl(field.endpoint, { grant } satisfies Fields);
+		const url = page.adapter.resourceUrl(field.endpoint, { grant: grantOf(field) } satisfies Fields);
 		if (url === null) {
 			fail(upload, 'failed', text(field, 'failed'));
 			return;
@@ -764,7 +789,7 @@ async function run(upload: Upload): Promise<void> {
 		upload.expires = expiry(answer);
 		remember(upload);
 	} else {
-		const sent = send(page, 'HEAD', upload.url, {}, null);
+		const sent = send(page, 'HEAD', granted(field, upload.url), {}, null);
 		upload.request = sent.request;
 		const answer = await sent.answer;
 		if (!current()) {
@@ -796,7 +821,7 @@ async function run(upload: Upload): Promise<void> {
 		const sent = send(
 			page,
 			'PATCH',
-			url,
+			granted(field, url),
 			{ 'Content-Type': 'application/offset+octet-stream', 'Upload-Offset': String(upload.offset) },
 			piece,
 			(bytes) => {
@@ -1004,7 +1029,7 @@ function pause(upload: Upload): void {
 	if (url === null) {
 		return;
 	}
-	void send(page, 'HEAD', url, {}, null).answer.then((answer) => {
+	void send(page, 'HEAD', granted(upload.field, url), {}, null).answer.then((answer) => {
 		const offset = whole(answer.header('upload-offset'), -1);
 		const still = upload.run === run && upload.state === 'paused';
 		if (still && answer.status === 200 && offset >= 0 && offset <= upload.fingerprint.size) {
@@ -1028,7 +1053,7 @@ function cancel(upload: Upload): void {
 	halt(upload);
 	forget(upload);
 	if (upload.url !== null && state !== 'failed' && state !== 'canceled') {
-		void send(field.page, 'DELETE', upload.url, {}, null).answer;
+		void send(field.page, 'DELETE', granted(field, upload.url), {}, null).answer;
 	}
 	if (state === 'done' || state === 'failed' || state === 'canceled') {
 		take(upload);
@@ -1169,7 +1194,10 @@ async function remind(field: Field): Promise<void> {
 		return;
 	}
 	const answers = await Promise.all(
-		entries.map(async (entry) => ({ entry, answer: await send(field.page, 'HEAD', entry.url, {}, null).answer }))
+		entries.map(async (entry) => ({
+			entry,
+			answer: await send(field.page, 'HEAD', granted(field, entry.url), {}, null).answer
+		}))
 	);
 	const still: Remembered[] = [];
 	for (const { entry, answer } of answers) {
@@ -1301,6 +1329,7 @@ function rendered(field: Field): void {
 			run: 0,
 			tries: 0,
 			restarted: false,
+			tried: false,
 			timer: 0,
 			expires: 0,
 			rate: 0,

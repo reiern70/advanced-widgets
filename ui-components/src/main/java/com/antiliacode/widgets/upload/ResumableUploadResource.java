@@ -29,6 +29,7 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 import org.apache.wicket.markup.html.form.Form;
+import org.apache.wicket.request.IRequestParameters;
 import org.apache.wicket.request.http.WebRequest;
 import org.apache.wicket.request.http.WebResponse;
 import org.apache.wicket.request.resource.IResource;
@@ -43,11 +44,15 @@ import jakarta.servlet.http.HttpServletRequest;
  * mounted at creates an upload, {@code HEAD}, {@code PATCH} and {@code DELETE} at the URL of an
  * upload ask how many bytes it holds, append a chunk to it and delete it.
  * <p>
- * Each request for an upload is held to the grant it carries: an upload of another context is
- * none of its, and one larger than it allows is refused.
+ * The request creating an upload carries the grant of its field, in one value as the uploader of
+ * {@code @antilia/rendered} sends it, or in several as those of the core, React and Svelte do. Each
+ * other request for an upload is held to the grant it carries: an upload of another context is
+ * none of its, and one larger than it allows is refused. One without a grant is held to the grant
+ * the upload was created with, and finds only the uploads of its owner.
  * <p>
  * Refusals carry the resource key of their error in the header {@value #ERROR_HEADER}, which the
- * script of the field reports and takes as final. The answer that completes an upload, and any
+ * script of the field reports and takes as final, and those the contract of the uploader names
+ * its key in {@value #CONTRACT_ERROR_HEADER} too. The answer that completes an upload, and any
  * {@code HEAD} after it, carries the name the file was stored under in the header
  * {@value #FILE_NAME_HEADER}.
  */
@@ -69,6 +74,18 @@ class ResumableUploadResource implements IResource
 	static final String FILE_NAME_HEADER = ResumableUploadResourceReference.FILE_NAME_HEADER;
 
 	static final String ERROR_HEADER = ResumableUploadResourceReference.ERROR_HEADER;
+
+	/** The header of a refusal's key in the contract of the uploader of {@code @antilia/rendered}. */
+	static final String CONTRACT_ERROR_HEADER = "antilia-upload-error";
+
+	/** The contract's keys of the refusals, by the resource keys of the field. */
+	static final Map<String, String> CONTRACT_KEYS = Map.of(
+		ResumableUploadField.UPLOAD_TOO_LARGE_RESOURCE_KEY, "antilia-upload-too-large",
+		ResumableUploadField.TOO_MANY_UPLOADS_RESOURCE_KEY, "antilia-upload-too-many-at-once",
+		ResumableUploadField.TOO_MUCH_RESOURCE_KEY, "antilia-upload-no-room",
+		ResumableUploadField.NO_ROOM_RESOURCE_KEY, "antilia-upload-no-room",
+		ResumableUploadField.UPLOAD_LOST_RESOURCE_KEY, "antilia-upload-lost",
+		ResumableUploadField.GRANT_REFUSED_RESOURCE_KEY, "antilia-upload-grant");
 
 	private static final int BUFFER = 64 * 1024;
 
@@ -105,6 +122,11 @@ class ResumableUploadResource implements IResource
 
 		Answer refuse(int status, String errorKey)
 		{
+			String key = CONTRACT_KEYS.get(errorKey);
+			if (key != null)
+			{
+				header(CONTRACT_ERROR_HEADER, key);
+			}
 			return header(ERROR_HEADER, errorKey).status(status);
 		}
 	}
@@ -151,44 +173,56 @@ class ResumableUploadResource implements IResource
 		}
 		String owner = reference.getCurrentOwner();
 		// the query only: the body of a chunk is no form
-		UploadGrant grant = UploadGrant.of(webRequest.getQueryParameters(),
-			reference.getGrantSigner(), owner);
-		if (grant == null)
+		IRequestParameters query = webRequest.getQueryParameters();
+		boolean granted = UploadGrant.isIn(query);
+		UploadGrant grant = granted ? UploadGrant.of(query, reference.getGrantSigner(), owner)
+			: null;
+		String id = attributes.getParameters().get(0).toOptionalString();
+		boolean creating = id == null || id.isEmpty();
+		if (grant == null && (granted || creating))
 		{
 			return answer.refuse(403, ResumableUploadField.GRANT_REFUSED_RESOURCE_KEY);
 		}
 		reference.deleteExpired(false);
-		boolean expired = grant.isExpired(reference.now());
-		String id = attributes.getParameters().get(0).toOptionalString();
-		if (id == null || id.isEmpty())
+		if (creating)
 		{
 			if (!"POST".equals(method))
 			{
 				return answer.header("Allow", "POST, OPTIONS").status(405);
 			}
-			return expired
+			return grant.isExpired(reference.now())
 				? answer.refuse(403, ResumableUploadField.GRANT_REFUSED_RESOURCE_KEY)
 				: create(grant, request, owner, answer);
 		}
 		ResumableUpload upload = reference.find(id, owner);
-		if (upload != null && !Objects.equals(upload.getContext(), grant.context()))
+		String uploadFieldId;
+		if (grant != null)
 		{
-			upload = null;
+			if (upload != null && !Objects.equals(upload.getContext(), grant.context()))
+			{
+				upload = null;
+			}
+			if (upload == null && grant.isExpired(reference.now()))
+			{
+				// an expired grant goes on with the uploads the server keeps, and starts no others
+				return answer.refuse(403, ResumableUploadField.GRANT_REFUSED_RESOURCE_KEY);
+			}
+			if (upload != null && !"DELETE".equals(method) &&
+				upload.getLength() > grant.fileMaxSize())
+			{
+				return answer.refuse(413, ResumableUploadField.UPLOAD_TOO_LARGE_RESOURCE_KEY);
+			}
+			uploadFieldId = grant.uploadFieldId();
 		}
-		if (upload == null && expired)
+		else
 		{
-			// an expired grant goes on with the uploads the server keeps, and starts no others
-			return answer.refuse(403, ResumableUploadField.GRANT_REFUSED_RESOURCE_KEY);
-		}
-		if (upload != null && !"DELETE".equals(method) &&
-			upload.getLength() > grant.fileMaxSize())
-		{
-			return answer.refuse(413, ResumableUploadField.UPLOAD_TOO_LARGE_RESOURCE_KEY);
+			// the grant the upload was created with, which held its length to the field's limit
+			uploadFieldId = upload != null ? upload.getUploadFieldId() : null;
 		}
 		return switch (method)
 		{
-			case "HEAD" -> head(grant, upload, answer);
-			case "PATCH" -> patch(grant, upload, request, answer);
+			case "HEAD" -> head(uploadFieldId, upload, answer);
+			case "PATCH" -> patch(uploadFieldId, upload, request, answer);
 			case "DELETE" -> delete(upload, answer);
 			default -> answer.header("Allow", "HEAD, PATCH, DELETE, OPTIONS").status(405);
 		};
@@ -230,7 +264,7 @@ class ResumableUploadResource implements IResource
 			answer.header("Upload-Offset", "0");
 			if (upload.isComplete())
 			{
-				return completed(grant, upload, answer.status(201));
+				return completed(grant.uploadFieldId(), upload, answer.status(201));
 			}
 			expires(upload, answer);
 			return answer.status(201);
@@ -256,7 +290,7 @@ class ResumableUploadResource implements IResource
 		return path.substring(path.lastIndexOf('/') + 1) + "/" + upload.getId();
 	}
 
-	private Answer head(UploadGrant grant, ResumableUpload upload, Answer answer)
+	private Answer head(String uploadFieldId, ResumableUpload upload, Answer answer)
 	{
 		if (upload == null)
 		{
@@ -269,7 +303,7 @@ class ResumableUploadResource implements IResource
 		}
 		answer.header("Upload-Offset", String.valueOf(upload.getOffset()));
 		answer.header("Upload-Length", String.valueOf(upload.getLength()));
-		if (upload.isStored() && grant.uploadFieldId().equals(upload.getStoredFieldId()))
+		if (upload.isStored() && uploadFieldId.equals(upload.getStoredFieldId()))
 		{
 			answer.header(FILE_NAME_HEADER, upload.getStoredName());
 		}
@@ -277,7 +311,7 @@ class ResumableUploadResource implements IResource
 		return answer.status(200);
 	}
 
-	private Answer patch(UploadGrant grant, ResumableUpload upload, HttpServletRequest request,
+	private Answer patch(String uploadFieldId, ResumableUpload upload, HttpServletRequest request,
 		Answer answer)
 	{
 		if (upload == null)
@@ -314,7 +348,7 @@ class ResumableUploadResource implements IResource
 		}
 		try
 		{
-			return patchLocked(grant, upload, request, offset, contentLength, answer);
+			return patchLocked(uploadFieldId, upload, request, offset, contentLength, answer);
 		}
 		finally
 		{
@@ -323,7 +357,7 @@ class ResumableUploadResource implements IResource
 		}
 	}
 
-	private Answer patchLocked(UploadGrant grant, ResumableUpload upload,
+	private Answer patchLocked(String uploadFieldId, ResumableUpload upload,
 		HttpServletRequest request, long offset, long contentLength, Answer answer)
 	{
 		if (upload.isForgotten() || upload.isStored())
@@ -365,7 +399,7 @@ class ResumableUploadResource implements IResource
 		answer.header("Upload-Offset", String.valueOf(upload.getOffset()));
 		if (upload.isComplete())
 		{
-			return completed(grant, upload, answer.status(204));
+			return completed(uploadFieldId, upload, answer.status(204));
 		}
 		expires(upload, answer);
 		// what arrived is kept: the browser asks how far it got and sends the rest
@@ -422,11 +456,11 @@ class ResumableUploadResource implements IResource
 	/**
 	 * Hands the whole file of an upload to the file manager, for the field of the request.
 	 */
-	private Answer completed(UploadGrant grant, ResumableUpload upload, Answer answer)
+	private Answer completed(String uploadFieldId, ResumableUpload upload, Answer answer)
 	{
 		try
 		{
-			reference.store(upload, grant.uploadFieldId());
+			reference.store(upload, uploadFieldId);
 		}
 		catch (RuntimeException e)
 		{

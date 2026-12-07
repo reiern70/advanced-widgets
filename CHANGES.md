@@ -63,6 +63,7 @@ What 11.0.0-RC12 has, and:
 - The Wicket components' contract tests check their markup against `@antilia/rendered`'s fixtures with one shared helper, `ContractFixtures` (#213).
 - `DropdownBehavior` writes the drop-down contract's markup and starts `@antilia/rendered`'s module, with no inline script; `Wicket.Dropdown.attach` and `of(select).update()` stay, deprecated (#213).
 - The upload fields' contract and module take what `ResumableUploadField` sets: a button picker, the files at most and at once, a start by hand, a warning before leaving the page, no question on reconnecting, nothing remembered or recalled, uploads a server offers to continue, the events `uploaded`, `failed` and `canceled` and the calls `antilia.upload.start`, `pause`, `resume` and `cancel`; a contract's state may be `required: false`, and an attribute's value the server's (`server`) (#213).
+- `ResumableUploadField` writes the upload fields' contract markup and uploads with `@antilia/rendered`'s module, with no inline script, the field's grant on every request; `Wicket.Upload.resumable` and the timing settings stay, deprecated and unused, and the core's and Bails' copies of the uploader are gone (#213).
 
 **Upgrading:**
 
@@ -70,6 +71,7 @@ What 11.0.0-RC12 has, and:
   writes it, so the text of the chips is readable on them; without it they keep
   `--antilia-theme-primary-dark`, as before.
 - An Ajax update of a drop-down replaces its wrapper, `<id>-dropdown` (#213): a test asserting the drop-down itself with `WicketTester.assertComponentOnAjaxResponse(component)`, which looks for `getMarkupId()`, looks for `<component id="<id>-dropdown"` instead.
+- `ResumableUploadField` (#213): an Ajax update replaces `<id>-upload`; its callback takes the module's events (`event=uploaded`, `failed`, `canceled`), not `error` and `filesInfo`; `getClientSideResumeQuestionCallBack` is not called, the module asks above its rows; `start`/`pause`/`resume`/`cancelUpload` publish the module's calls, with no `Wicket.Timer.<id>`; its messages write sizes as `100 B`, not `100 bytes`.
 
 ## 11.0.0-RC12 (2026-12-04)
 
