@@ -1,0 +1,483 @@
+/*
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.antiliacode.widgets;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.io.StringReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.function.Supplier;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+
+import org.apache.wicket.MarkupContainer;
+import org.apache.wicket.markup.IMarkupCacheKeyProvider;
+import org.apache.wicket.markup.IMarkupResourceStreamProvider;
+import org.apache.wicket.markup.html.WebPage;
+import org.apache.wicket.util.resource.IResourceStream;
+import org.apache.wicket.util.resource.StringResourceStream;
+import org.apache.wicket.util.tester.WicketTester;
+import org.w3c.dom.Element;
+import org.w3c.dom.NamedNodeMap;
+import org.w3c.dom.Node;
+import org.xml.sax.InputSource;
+
+import com.github.openjson.JSONArray;
+import com.github.openjson.JSONObject;
+
+/**
+ * Checks the markup a component writes against a widget's contract in {@code @antilia/rendered}
+ * ({@code frontend/rendered/contract/<widget>.json} and its fixtures): the tags, the attributes,
+ * the classes as a set and the texts at every depth, Wicket's ids aside; only the
+ * {@code data-antilia-*} attributes the contract names, with the values it allows; and nothing a
+ * strict Content Security Policy refuses.
+ */
+public final class ContractFixtures
+{
+	/** The contracts of {@code @antilia/rendered}. */
+	public static final Path CONTRACTS = Path.of("..", "frontend", "rendered", "contract");
+
+	/** Wicket's own attributes, left aside: the generated id and, while developing, wicket:id. */
+	private static final Set<String> WICKETS = Set.of("id", "wicket:id");
+
+	/**
+	 * HTML's boolean attributes, whose value {@code ""} and their own name mean the same: Wicket
+	 * writes {@code selected="selected"} where a fixture has {@code selected=""}.
+	 */
+	private static final Set<String> BOOLEANS = Set.of("allowfullscreen", "async", "autofocus",
+		"autoplay", "checked", "controls", "default", "defer", "disabled", "formnovalidate", "hidden",
+		"inert", "ismap", "itemscope", "loop", "multiple", "muted", "nomodule", "novalidate", "open",
+		"playsinline", "readonly", "required", "reversed", "selected");
+
+	/** The attributes of URLs, which may not hold a script. */
+	private static final Set<String> URLS = Set.of("href", "src", "action", "formaction",
+		"xlink:href", "poster", "data");
+
+	/** The class of the div a {@link FixturePage} writes its markup in. */
+	private static final String FIXTURE = "<div class=\"fixture\">";
+
+	private ContractFixtures()
+	{
+	}
+
+	/**
+	 * Renders each fixture of each state of the widget's contract that a server writes and checks
+	 * it: the pages have to render every such fixture, and only those.
+	 *
+	 * @param tester
+	 *            the tester, whose session's locale becomes {@code locale}
+	 * @param widget
+	 *            the widget, the name of its contract
+	 * @param browser
+	 *            the states only a browser reaches, which no server writes
+	 * @param pages
+	 *            the page of each fixture the server writes, by the fixture's name
+	 * @param locale
+	 *            the locale the fixtures are written in
+	 */
+	public static void checkStates(WicketTester tester, String widget, Set<String> browser,
+		Map<String, Supplier<? extends WebPage>> pages, Locale locale)
+	{
+		JSONObject contract = contract(widget);
+		JSONObject states = contract.getJSONObject("states");
+		Set<String> covered = new TreeSet<>();
+		for (String state : new TreeSet<>(states.keySet()))
+		{
+			if (browser.contains(state))
+			{
+				continue;
+			}
+			JSONArray fixtures = states.getJSONObject(state).getJSONArray("fixtures");
+			for (int i = 0; i < fixtures.length(); i++)
+			{
+				String name = fixtures.getString(i);
+				assertTrue(pages.containsKey(name), "the contract's fixture " + name + " of " +
+					state + " is not rendered");
+				tester.getSession().setLocale(locale);
+				tester.startPage(pages.get(name).get());
+				String written = rendered(tester.getLastResponseAsString());
+				assertEquals(List.of(), check(contract, fixture(widget, name), written,
+					state + " " + name), state + " " + name + ": " + written);
+				covered.add(name);
+			}
+		}
+		assertEquals(new TreeSet<>(pages.keySet()), covered,
+			"a fixture rendered is not the contract's");
+	}
+
+	/**
+	 * @param contract
+	 *            the contract
+	 * @param fixture
+	 *            the fixture's markup
+	 * @param written
+	 *            the markup written
+	 * @param where
+	 *            what the problems start with
+	 * @return the problems of the markup written: how it differs from the fixture, what a strict
+	 *         CSP refuses and the {@code data-antilia-*} attributes the contract does not allow
+	 */
+	public static List<String> check(JSONObject contract, String fixture, String written,
+		String where)
+	{
+		Element element = parse(written);
+		List<String> problems = new ArrayList<>();
+		compare(parse(fixture), element, where, problems);
+		problems.addAll(checkInline(element));
+		problems.addAll(checkAttributes(contract, element));
+		return problems;
+	}
+
+	/**
+	 * @param widget
+	 *            the widget
+	 * @return its contract
+	 */
+	public static JSONObject contract(String widget)
+	{
+		return new JSONObject(read(CONTRACTS.resolve(widget + ".json")));
+	}
+
+	/**
+	 * @param widget
+	 *            the widget
+	 * @param name
+	 *            the fixture's file
+	 * @return the fixture's markup
+	 */
+	public static String fixture(String widget, String name)
+	{
+		return read(CONTRACTS.resolve(widget).resolve(name));
+	}
+
+	/**
+	 * @param page
+	 *            a page a {@link FixturePage} wrote
+	 * @return the markup of its component: what its fixture div holds
+	 */
+	public static String rendered(String page)
+	{
+		int from = page.indexOf(FIXTURE) + FIXTURE.length();
+		return page.substring(from, page.lastIndexOf("</div>"));
+	}
+
+	private static String read(Path path)
+	{
+		try
+		{
+			return Files.readString(path, StandardCharsets.UTF_8);
+		}
+		catch (IOException e)
+		{
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	/**
+	 * @param markup
+	 *            the markup of one element, as XML, which the fixtures and Wicket's are
+	 * @return the element
+	 */
+	public static Element parse(String markup)
+	{
+		Element root;
+		try
+		{
+			DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+			factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+			root = factory.newDocumentBuilder()
+				.parse(new InputSource(new StringReader("<root>" + markup.trim() + "</root>")))
+				.getDocumentElement();
+		}
+		catch (Exception e)
+		{
+			throw new IllegalArgumentException("not one element of XML: " + markup, e);
+		}
+		List<Element> elements = elements(root);
+		assertEquals(1, elements.size(), "one element: " + markup);
+		return elements.get(0);
+	}
+
+	private static List<Element> elements(Node parent)
+	{
+		List<Element> found = new ArrayList<>();
+		for (Node child = parent.getFirstChild(); child != null; child = child.getNextSibling())
+		{
+			if (child instanceof Element element)
+			{
+				found.add(element);
+			}
+		}
+		return found;
+	}
+
+	/** @return the attributes of the element but Wicket's own, the classes as a set */
+	private static Map<String, Object> attributes(Element element)
+	{
+		Map<String, Object> attributes = new TreeMap<>();
+		NamedNodeMap all = element.getAttributes();
+		for (int i = 0; i < all.getLength(); i++)
+		{
+			Node attribute = all.item(i);
+			if (WICKETS.contains(attribute.getNodeName()) == false)
+			{
+				String name = attribute.getNodeName();
+				String value = attribute.getNodeValue();
+				if (name.equals("class"))
+				{
+					attributes.put(name, new TreeSet<>(Arrays.asList(value.trim().split("\\s+"))));
+				}
+				else if (BOOLEANS.contains(name) && value.equalsIgnoreCase(name))
+				{
+					attributes.put(name, "");
+				}
+				else
+				{
+					attributes.put(name, value);
+				}
+			}
+		}
+		return attributes;
+	}
+
+	/**
+	 * Compares the tags, the attributes, the classes as a set, and the texts, at every depth.
+	 *
+	 * @param expected
+	 *            the fixture's element
+	 * @param written
+	 *            the element written
+	 * @param where
+	 *            what the problems start with
+	 * @param problems
+	 *            where the differences go
+	 */
+	public static void compare(Element expected, Element written, String where,
+		List<String> problems)
+	{
+		String name = expected.getTagName();
+		if (name.equals(written.getTagName()) == false)
+		{
+			problems.add(where + ": " + written.getTagName() + ", not " + name);
+			return;
+		}
+		Map<String, Object> wanted = attributes(expected);
+		Map<String, Object> got = attributes(written);
+		if (wanted.keySet().equals(got.keySet()) == false)
+		{
+			problems.add(where + ": " + name + " has the attributes " + got.keySet() + ", not " +
+				wanted.keySet());
+		}
+		else
+		{
+			for (String attribute : wanted.keySet())
+			{
+				if (wanted.get(attribute).equals(got.get(attribute)) == false)
+				{
+					problems.add(where + ": " + name + " has the " +
+						(attribute.equals("class") ? "classes " : attribute + " ") +
+						got.get(attribute) + ", not " + wanted.get(attribute));
+				}
+			}
+		}
+		String wantedText = text(expected);
+		String gotText = text(written);
+		if (wantedText.equals(gotText) == false)
+		{
+			problems.add(where + ": " + name + " says \"" + gotText + "\", not \"" + wantedText +
+				"\"");
+		}
+		List<Element> wantedChildren = elements(expected);
+		List<Element> gotChildren = elements(written);
+		if (wantedChildren.size() != gotChildren.size())
+		{
+			problems.add(where + ": " + name + " has " + gotChildren.size() + " children, not " +
+				wantedChildren.size());
+			return;
+		}
+		for (int i = 0; i < wantedChildren.size(); i++)
+		{
+			compare(wantedChildren.get(i), gotChildren.get(i), where, problems);
+		}
+	}
+
+	/**
+	 * @return the element's own text, without its children's, its runs of white space one space
+	 *         and none at its ends, as a browser shows it: Wicket writes a line before each
+	 *         {@code <option>}
+	 */
+	private static String text(Element element)
+	{
+		StringBuilder text = new StringBuilder();
+		for (Node child = element.getFirstChild(); child != null; child = child.getNextSibling())
+		{
+			if (child.getNodeType() == Node.TEXT_NODE ||
+				child.getNodeType() == Node.CDATA_SECTION_NODE)
+			{
+				text.append(child.getNodeValue());
+			}
+		}
+		return text.toString().replaceAll("[ \\t\\n\\f\\r]+", " ").strip();
+	}
+
+	/**
+	 * @param root
+	 *            an element
+	 * @return what a strict CSP refuses in it: inline styles and scripts, handlers, script URLs
+	 */
+	public static List<String> checkInline(Element root)
+	{
+		List<String> problems = new ArrayList<>();
+		List<Element> all = new ArrayList<>(List.of(root));
+		for (int i = 0; i < all.size(); i++)
+		{
+			Element element = all.get(i);
+			all.addAll(elements(element));
+			String name = element.getTagName();
+			if (name.equals("script") || name.equals("style"))
+			{
+				problems.add("<" + name + "> in the markup");
+			}
+			NamedNodeMap attributes = element.getAttributes();
+			for (int a = 0; a < attributes.getLength(); a++)
+			{
+				String attribute = attributes.item(a).getNodeName().toLowerCase(Locale.ROOT);
+				String value = attributes.item(a).getNodeValue();
+				if (attribute.equals("style"))
+				{
+					problems.add(name + " has an inline style");
+				}
+				else if (attribute.startsWith("on"))
+				{
+					problems.add(name + " has the handler " + attribute);
+				}
+				else if (URLS.contains(attribute) &&
+					value.trim().toLowerCase(Locale.ROOT).startsWith("javascript:"))
+				{
+					problems.add(name + " has a script in " + attribute);
+				}
+			}
+		}
+		return problems;
+	}
+
+	/**
+	 * @param contract
+	 *            the contract
+	 * @param root
+	 *            an element
+	 * @return the data-antilia-* attributes in it the contract does not name, or of a value it
+	 *         does not allow
+	 */
+	public static List<String> checkAttributes(JSONObject contract, Element root)
+	{
+		Map<String, Set<String>> named = new HashMap<>();
+		JSONArray parts = contract.getJSONArray("parts");
+		for (int i = 0; i < parts.length(); i++)
+		{
+			JSONObject attributes = parts.getJSONObject(i).optJSONObject("attributes");
+			for (String attribute : attributes == null ? Set.<String> of() : attributes.keySet())
+			{
+				JSONArray values = attributes.getJSONObject(attribute).optJSONArray("values");
+				Set<String> allowed = new HashSet<>();
+				for (int v = 0; values != null && v < values.length(); v++)
+				{
+					allowed.add(values.getString(v));
+				}
+				named.put(attribute, allowed);
+			}
+		}
+		List<String> problems = new ArrayList<>();
+		List<Element> all = new ArrayList<>(List.of(root));
+		for (int i = 0; i < all.size(); i++)
+		{
+			Element element = all.get(i);
+			all.addAll(elements(element));
+			NamedNodeMap attributes = element.getAttributes();
+			for (int a = 0; a < attributes.getLength(); a++)
+			{
+				String attribute = attributes.item(a).getNodeName();
+				String value = attributes.item(a).getNodeValue();
+				if (attribute.startsWith("data-antilia") == false)
+				{
+					continue;
+				}
+				if (named.containsKey(attribute) == false)
+				{
+					problems.add(element.getTagName() + " has " + attribute +
+						", which the contract does not name");
+				}
+				else if (named.get(attribute).isEmpty() == false &&
+					named.get(attribute).contains(value) == false)
+				{
+					problems.add(element.getTagName() + " has " + attribute + "=\"" + value +
+						"\", not one of " + new TreeSet<>(named.get(attribute)));
+				}
+			}
+		}
+		return problems;
+	}
+
+	/**
+	 * A page of the markup given, in a div of the class fixture, whose markup is not cached, so
+	 * each page of a test has its own: its subclasses add the components of the markup.
+	 */
+	public static class FixturePage extends WebPage
+		implements
+			IMarkupResourceStreamProvider,
+			IMarkupCacheKeyProvider
+	{
+		private static final long serialVersionUID = 1L;
+
+		private final String markup;
+
+		/**
+		 * @param markup
+		 *            the markup of the fixture's component
+		 */
+		public FixturePage(String markup)
+		{
+			this.markup = markup;
+		}
+
+		@Override
+		public IResourceStream getMarkupResourceStream(MarkupContainer container,
+			Class<?> containerClass)
+		{
+			return new StringResourceStream("<html><head></head><body>" + FIXTURE + markup +
+				"</div></body></html>");
+		}
+
+		@Override
+		public String getCacheKey(MarkupContainer container, Class<?> containerClass)
+		{
+			return null;
+		}
+	}
+}
