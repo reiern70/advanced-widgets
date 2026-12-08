@@ -16,17 +16,23 @@
  * The data tables whose markup a server writes (contract/data-table.json), rows and all, with `data-antilia-table` on
  * the <table>. An element of a table with `data-dt-action` sends the table's event `action` when it is clicked, with
  * the fields `action`, the attribute's value, and `key`, the `data-key` of its row when it is in one; a checkbox sends
- * it when it changes: its `data-dt-action` when it is checked, its `data-dt-action-unchecked` when it is not. An
- * element with `aria-disabled="true"` sends nothing. The table's links, which follow their own URLs without a script,
- * send the event instead when the server takes it on the table; it answers with the table rendered again.
+ * it when it changes: its `data-dt-action` when it is checked, its `data-dt-action-unchecked` when it is not; a
+ * <select> sends it when it changes, with its value as the field `value`. An element with `aria-disabled="true"` sends
+ * nothing. The table's links, which follow their own URLs without a script, send the event instead when the server
+ * takes it on the table; it answers with the table rendered again.
  *
  * The module also sets the indeterminate state of the checkboxes with `data-dt-indeterminate`, which no attribute
- * holds; loads the next rows of an infinite table as its last row, `tr.ant-data-table-more`, comes into sight; gives the
- * focus back after an update took the element that had it out of a table, or disabled it: to the element of the same
- * action in the same row, else to an enabled one of the same action, else to the table; and registers
- * `antilia-table-top({ id })`, which scrolls a table whose top is above the window back into sight. It listens to the
- * document's clicks, changes and focus, so a table an update brings works with nothing started for it. It writes no
- * markup.
+ * holds; shows a row selected, and the page's checkbox checked or mixed, as soon as a checkbox changes, before the
+ * answer; toggles the columns of a column chooser and sends its apply button's action with the columns chosen as the
+ * field `value`, and closes it on Escape or a click outside; sends the action `data-dt-close` of a table's overlay on
+ * Escape, unless a field in it changed, and places the overlay's window where the table is in sight; lays out a body
+ * of a height, `data-dt-body-height`, whose rows are in a table of their own, under the header; sizes the columns of a
+ * `colgroup.ant-data-table-colgroup`; loads the next rows of an infinite table as its last row,
+ * `tr.ant-data-table-more`, comes into sight; gives the focus back after an update took the element that had it out
+ * of a table, or disabled it: to the element of the same action in the same row, else to an enabled one of the same
+ * action, else to the table; and registers `antilia-table-top({ id })`, which scrolls a table whose top is above the
+ * window back into sight. It listens to the document's clicks, changes, keys and focus, so a table an update brings
+ * works with nothing started for it. It writes no markup: it sets properties, classes and the styles of the layout.
  */
 
 import type { Adapter, Fields, Unsubscribe } from './adapter.js';
@@ -45,6 +51,75 @@ const INDETERMINATE = 'data-dt-indeterminate';
 
 /** The class of the last row of an infinite table that has more rows. */
 const MORE = 'ant-data-table-more';
+
+/** The checkbox of a row's selection. */
+const ROW_BOX = 'input.ant-data-table-select';
+
+/** The checkbox of the selection of the page's rows. */
+const PAGE_BOX = 'input.ant-data-table-select-page';
+
+/** The attribute of a table whose rows are selected one at a time, of the value `one`. */
+const SELECTION = 'data-dt-selection';
+
+/** The attribute of a table naming the classes of its selected rows; AW's `selected` when it has none. */
+const SELECTED_CLASS = 'data-dt-selected-class';
+
+/** A table's column chooser. */
+const CHOOSER = 'details.ant-data-table-column-chooser';
+
+/** The attribute of a column chooser's button naming its column. */
+const COLUMN = 'data-dt-column';
+
+/** The attribute of a column chooser's button that sends the columns chosen. */
+const APPLY = 'data-dt-apply';
+
+/** A table's overlay: a question or a form over it. */
+const OVERLAY = 'caption.ant-data-table-overlay';
+
+/** The class of an overlay over the whole page, which CSS places. */
+const OVER_PAGE = 'ant-data-table-overlay-body';
+
+/** The window of an overlay. */
+const WINDOW = '.ant-data-table-overlay-window';
+
+/** The attribute of an overlay naming the action that closes it. */
+const CLOSE = 'data-dt-close';
+
+/** The attribute of an element in an overlay that the user changed, such as a form the server wrote again. */
+const CHANGED = 'data-dt-changed';
+
+/** The element of a body of a height, which scrolls the rows. */
+const BODY = '.ant-data-table-body';
+
+/** The attribute of a body naming its height. */
+const HEIGHT = 'data-dt-body-height';
+
+/** A body's height: a length in pixels, a share of the table's parent, or of the font's or the window's sizes. */
+export const HEIGHT_PATTERN = /^\d{1,4}(\.\d{1,4})?(px|%|rem|em|vh)$/;
+
+/** The table of the rows, in a body of a height. */
+const ROWS = 'table.ant-data-table-rows';
+
+/** The columns a server sizes, or leaves to the module to fit to the rows. */
+const COLGROUP = 'colgroup.ant-data-table-colgroup';
+
+/** The attribute of a column naming its width. */
+const WIDTH = 'data-dt-width';
+
+/** A column's width: a share of the table, or a length. */
+export const WIDTH_PATTERN = /^(\d{1,3}(\.\d{1,6})?%|\d{1,4}(\.\d{1,4})?(px|rem|em))$/;
+
+/** The attribute of a table as wide as its parent. */
+const FILL = 'data-dt-fill';
+
+/** The header cells' row. */
+const HEADERS = 'tr.ant-data-table-headers';
+
+/** The empty cell at the end of the rows, under the room of a body's scroll bar. */
+const FILLER = 'ant-data-table-filler';
+
+/** The longest value an action sends; one longer is not sent. */
+export const VALUE_MOST = 256;
 
 /** The table's event. */
 export const EVENT = 'action';
@@ -69,6 +144,10 @@ interface Page {
 	/** Watches the last rows of the infinite tables; none where the browser has no IntersectionObserver. */
 	observer: IntersectionObserver | null;
 	focused: Focused | null;
+	/** Watches the tables of bodies of a height and their header cells; none where the browser has no ResizeObserver. */
+	resizing: ResizeObserver | null;
+	/** The tables whose columns were fitted to their rows. */
+	fitted: WeakSet<Element>;
 	/** Aborted as the module stops: its listeners. */
 	listening: AbortController;
 }
@@ -87,14 +166,14 @@ function keyOf(element: Element, table: Element): string | null {
 	return row && tableOf(row) === table ? row.getAttribute('data-key') : null;
 }
 
-/** Sends `action` of the row `element` is in to its table: whether the server took it. */
-function send(page: Page, element: Element, action: string | null): boolean {
+/** Sends `action` of the row `element` is in to its table, with `value` if any: whether the server took it. */
+function send(page: Page, element: Element, action: string | null, value: string | null = null): boolean {
 	const table = tableOf(element);
-	if (!table || !action || !page.adapter.takes(table, EVENT)) {
+	if (!table || !action || !page.adapter.takes(table, EVENT) || (value !== null && value.length > VALUE_MOST)) {
 		return false;
 	}
 	const key = keyOf(element, table);
-	const fields: Fields = key === null ? { action } : { action, key };
+	const fields: Fields = { action, ...(key === null ? {} : { key }), ...(value === null ? {} : { value }) };
 	return page.adapter.fire(table, EVENT, fields);
 }
 
@@ -103,30 +182,177 @@ function disabled(element: Element): boolean {
 	return element.getAttribute('aria-disabled') === 'true';
 }
 
-/** A click on an action that is no checkbox: sent, or nothing at all when it is disabled. */
+/** A click on an action that is no field: sent, or nothing at all when it is disabled; a column chooser's columns. */
 function clicked(page: Page, event: MouseEvent): void {
 	const target = event.target;
-	const element = target instanceof Element ? target.closest(`[${ACTION}]`) : null;
-	if (!element || element instanceof HTMLInputElement || !tableOf(element)) {
+	closeChoosers(page, target instanceof Node ? target : null);
+	if (!(target instanceof Element)) {
+		return;
+	}
+	const column = target.closest(`${CHOOSER} [${COLUMN}]`);
+	if (column && tableOf(column)) {
+		column.setAttribute('aria-pressed', String(column.getAttribute('aria-pressed') !== 'true'));
+		updateChooser(column.closest(CHOOSER)!);
+		return;
+	}
+	const element = target.closest(`[${ACTION}]`);
+	if (!element || element instanceof HTMLInputElement || element instanceof HTMLSelectElement || !tableOf(element)) {
 		return;
 	}
 	if (disabled(element)) {
 		event.preventDefault();
 		return;
 	}
-	if (send(page, element, element.getAttribute(ACTION))) {
+	const chooser = element.hasAttribute(APPLY) ? element.closest<HTMLDetailsElement>(CHOOSER) : null;
+	if (send(page, element, element.getAttribute(ACTION), chooser ? chosen(chooser) : null)) {
 		event.preventDefault();
+		if (chooser) {
+			chooser.open = false;
+		}
 	}
 }
 
-/** A checkbox of an action that changed: its action, or the one it sends unchecked. */
+/** A field of an action that changed: a checkbox's action, or the one it sends unchecked; a <select>'s, with its value. */
 function changed(page: Page, event: Event): void {
-	const input = event.target;
-	if (!(input instanceof HTMLInputElement) || input.type !== 'checkbox' || !input.hasAttribute(ACTION)) {
+	const field = event.target;
+	if (field instanceof HTMLSelectElement && field.hasAttribute(ACTION) && tableOf(field) && !disabled(field)) {
+		send(page, field, field.getAttribute(ACTION), field.value);
 		return;
 	}
-	const action = input.checked ? input.getAttribute(ACTION) : (input.getAttribute(UNCHECKED) ?? input.getAttribute(ACTION));
-	send(page, input, action);
+	if (!(field instanceof HTMLInputElement) || field.type !== 'checkbox' || !field.hasAttribute(ACTION)) {
+		return;
+	}
+	select(field);
+	const action = field.checked ? field.getAttribute(ACTION) : (field.getAttribute(UNCHECKED) ?? field.getAttribute(ACTION));
+	send(page, field, action);
+}
+
+/** The rows of the table, not those of a table in one of its cells. */
+function rowsOf(table: Element): HTMLTableRowElement[] {
+	return Array.from(table.querySelectorAll<HTMLTableRowElement>('tr[data-key]')).filter((row) => tableOf(row) === table);
+}
+
+/** The checkbox of the row's selection, if it has one. */
+function boxOf(row: Element): HTMLInputElement | null {
+	return Array.from(row.querySelectorAll<HTMLInputElement>(ROW_BOX)).find((box) => box.closest('tr') === row) ?? null;
+}
+
+/**
+ * Shows at once the selection a checkbox changed: the page's checkbox checks or unchecks every row's, a row's alone
+ * leaves the others unchecked in a table of one selected row at a time; then the rows checked are shown selected, and
+ * the page's checkbox checked when all are, mixed when some are.
+ */
+function select(box: HTMLInputElement): void {
+	const table = tableOf(box);
+	if (!table || !(box.matches(ROW_BOX) || box.matches(PAGE_BOX))) {
+		return;
+	}
+	const rows = rowsOf(table);
+	const boxes = rows.map(boxOf);
+	if (box.matches(PAGE_BOX)) {
+		boxes.forEach((each) => {
+			if (each) {
+				each.checked = box.checked;
+			}
+		});
+	} else if (box.checked && table.getAttribute(SELECTION) === 'one') {
+		boxes.forEach((each) => {
+			if (each && each !== box) {
+				each.checked = false;
+			}
+		});
+	}
+	const classes = (table.getAttribute(SELECTED_CLASS) ?? 'selected').split(/\s+/).filter(Boolean);
+	rows.forEach((row, index) => {
+		const checked = boxes[index]?.checked ?? false;
+		classes.forEach((name) => row.classList.toggle(name, checked));
+	});
+	const page = Array.from(table.querySelectorAll<HTMLInputElement>(PAGE_BOX)).find((each) => tableOf(each) === table);
+	if (page) {
+		const shown = boxes.filter((each): each is HTMLInputElement => each !== null);
+		const checked = shown.filter((each) => each.checked).length;
+		page.checked = shown.length > 0 && checked === shown.length;
+		page.indeterminate = checked > 0 && checked < shown.length;
+	}
+}
+
+/** The columns a chooser has chosen, by their ids, separated by commas. */
+function chosen(chooser: Element): string {
+	return Array.from(chooser.querySelectorAll(`[${COLUMN}][aria-pressed="true"]`))
+		.map((column) => column.getAttribute(COLUMN))
+		.join(',');
+}
+
+/** Disables a chooser's apply button while it has no column chosen. */
+function updateChooser(chooser: Element): void {
+	const apply = chooser.querySelector<HTMLButtonElement>(`button[${APPLY}]`);
+	if (apply) {
+		apply.disabled = chooser.querySelector(`[${COLUMN}][aria-pressed="true"]`) === null;
+	}
+}
+
+/** Closes the open choosers of the tables but the one the click went into. */
+function closeChoosers(page: Page, target: Node | null): void {
+	for (const chooser of page.document.querySelectorAll<HTMLDetailsElement>(`table[${TABLE}] ${CHOOSER}[open]`)) {
+		if (!target || !chooser.contains(target)) {
+			chooser.open = false;
+		}
+	}
+}
+
+/** Whether the user changed a field in the element, or an element in it says so. */
+function changedIn(element: Element): boolean {
+	if (element.querySelector(`[${CHANGED}]`)) {
+		return true;
+	}
+	return Array.from(element.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+		'input, select, textarea')).some((field) => {
+		if (field instanceof HTMLInputElement && (field.type === 'checkbox' || field.type === 'radio')) {
+			return field.checked !== field.defaultChecked;
+		}
+		if (field instanceof HTMLSelectElement) {
+			const options = Array.from(field.options);
+			const preset = options.some((option) => option.defaultSelected);
+			return options.some((option, index) =>
+				option.selected !== (option.defaultSelected || (!preset && !field.multiple && index === 0)));
+		}
+		return field.value !== field.defaultValue;
+	});
+}
+
+/** Escape: closes the open chooser it was pressed in, or sends the closing action of the overlay, unless changed. */
+function pressed(page: Page, event: KeyboardEvent): void {
+	const target = event.target;
+	if (event.key !== 'Escape' || !(target instanceof Element) || !tableOf(target)) {
+		return;
+	}
+	const chooser = target.closest<HTMLDetailsElement>(CHOOSER);
+	if (chooser?.open) {
+		event.preventDefault();
+		chooser.open = false;
+		chooser.querySelector<HTMLElement>('summary')?.focus();
+		return;
+	}
+	const overlay = target.closest<HTMLElement>(OVERLAY);
+	if (overlay && !overlay.hidden) {
+		event.preventDefault();
+		if (!changedIn(overlay)) {
+			send(page, overlay, overlay.getAttribute(CLOSE));
+		}
+	}
+}
+
+/** Moves the windows of the tables' overlays shown into the part of their table in sight; CSS places those over the page. */
+function place(root: ParentNode): void {
+	for (const box of root.querySelectorAll<HTMLElement>(`table[${TABLE}] > ${OVERLAY}:not([hidden]) > ${WINDOW}`)) {
+		const table = tableOf(box);
+		if (!table || box.parentElement!.classList.contains(OVER_PAGE)) {
+			continue;
+		}
+		const margin = 16;
+		const highest = Math.max(margin, table.offsetHeight - box.offsetHeight - margin);
+		box.style.top = `${Math.min(Math.max(margin, margin - table.getBoundingClientRect().top), highest)}px`;
+	}
 }
 
 /** Sets the indeterminate state of the checkboxes of the tables in `root`. */
@@ -221,11 +447,174 @@ function top(page: Page, sent: unknown): void {
 	}
 }
 
-/** After each call: the checkboxes' states, the tables' focus, and their last rows watched anew. */
+/** The body of a height of the table, with the table of its rows. */
+function bodyOf(table: Element): { body: HTMLElement; rows: HTMLTableElement } | null {
+	const body = Array.from(table.querySelectorAll<HTMLElement>(BODY)).find((each) => tableOf(each) === table);
+	const rows = body?.querySelector<HTMLTableElement>(ROWS);
+	return body && rows ? { body, rows } : null;
+}
+
+/** The header cells of the table, the filler's too. */
+function headersOf(table: Element): HTMLTableCellElement[] {
+	const row = Array.from(table.querySelectorAll<HTMLTableRowElement>(HEADERS)).find((each) => tableOf(each) === table);
+	return row ? Array.from(row.cells) : [];
+}
+
+/** The columns of a table's own colgroup, or of the table of its rows. */
+function colsOf(table: Element, selector = COLGROUP): HTMLTableColElement[] {
+	const colgroup = Array.from(table.children).find((each) => each.matches(selector));
+	return colgroup ? Array.from(colgroup.children).filter((each) => each instanceof HTMLTableColElement) : [];
+}
+
+/**
+ * @returns the height of a body as `value` names it, of HEIGHT_PATTERN; a share of the height of the table's parent in
+ *          pixels when that parent has a height of its own, which does not depend on the table; '' for none
+ */
+function heightOf(table: HTMLElement, value: string | null): string {
+	if (value === null || !HEIGHT_PATTERN.test(value)) {
+		return '';
+	}
+	if (!value.endsWith('%')) {
+		return value;
+	}
+	// a table of the document's, in an element
+	const parent = table.parentElement!;
+	const height = parent.clientHeight;
+	table.style.display = 'none';
+	const without = parent.clientHeight;
+	table.style.removeProperty('display');
+	return without === height && height > 0 ? `${(height * parseFloat(value)) / 100}px` : '';
+}
+
+/**
+ * Measures the widths the header cells' columns take by their content and the rows': those of copies of the header
+ * cells put above the rows a while, in the table of the rows laid out as wide as its content, or as its parent for a
+ * table as wide as its parent.
+ */
+function measure(table: HTMLElement, body: HTMLElement, rows: HTMLTableElement): number[] {
+	const cols = colsOf(rows, 'colgroup');
+	const saved = cols.map((col) => col.style.width);
+	const width = rows.style.width;
+	cols.forEach((col) => col.style.removeProperty('width'));
+	body.style.width = `${table.parentElement?.clientWidth ?? 0}px`;
+	rows.style.width = table.hasAttribute(FILL) ? '' : 'max-content';
+	rows.style.tableLayout = 'auto';
+	const copies = rows.createTHead().insertRow();
+	for (const header of headersOf(table)) {
+		const copy = header.cloneNode(true) as HTMLElement;
+		copy.removeAttribute('id');
+		copy.querySelectorAll('[id]').forEach((element) => element.removeAttribute('id'));
+		copies.appendChild(copy);
+	}
+	const widths = Array.from(copies.cells).map((cell) => cell.getBoundingClientRect().width);
+	copies.parentElement!.remove();
+	rows.style.removeProperty('table-layout');
+	rows.style.width = width;
+	body.style.removeProperty('width');
+	cols.forEach((col, index) => (col.style.width = saved[index]));
+	return widths;
+}
+
+/**
+ * Sizes the columns of the table's colgroup.ant-data-table-colgroup: as wide as their `data-dt-width`, of
+ * WIDTH_PATTERN; without, once there are rows, as their content and the rows' in a body of a height; and makes a table
+ * with `data-dt-fill` as wide as its parent.
+ */
+function size(page: Page, table: HTMLElement): void {
+	const cols = colsOf(table);
+	const widths = cols.map((col) => col.getAttribute(WIDTH));
+	const fill = table.hasAttribute(FILL);
+	if (widths.some((width) => width !== null)) {
+		cols.forEach((col, index) => {
+			const width = widths[index];
+			col.style.width = width !== null && WIDTH_PATTERN.test(width) ? width : '';
+		});
+		table.style.tableLayout = 'fixed';
+	} else {
+		const found = bodyOf(table);
+		if (cols.length > 0 && found && !page.fitted.has(table) && rowsOf(table).length > 0) {
+			page.fitted.add(table);
+			const measured = measure(table, found.body, found.rows);
+			const total = measured.reduce((sum, width) => sum + width, 0);
+			cols.forEach((col, index) => {
+				const width = measured[index] ?? 0;
+				col.style.width = fill ? `${total > 0 ? (width / total) * 100 : 0}%` : `${width}px`;
+			});
+			table.style.tableLayout = 'fixed';
+			table.style.width = fill ? '100%' : `${total}px`;
+		}
+	}
+	if (fill) {
+		table.style.width = '100%';
+	}
+}
+
+/**
+ * Lays out the table's body of a height: as high as it says, and the columns of the table of its rows as wide as the
+ * header cells above them, the filler's less the room of the body's scroll bar; the table of the rows takes the
+ * classes the table has, those scripts give it too.
+ */
+function layout(page: Page, table: HTMLElement): void {
+	size(page, table);
+	const found = bodyOf(table);
+	if (!found) {
+		return;
+	}
+	const { body, rows } = found;
+	const classes = `${table.className} ant-data-table-rows`.trim();
+	if (rows.className !== classes) {
+		rows.className = classes;
+	}
+	const height = heightOf(table, body.getAttribute(HEIGHT));
+	if (height === '') {
+		body.style.removeProperty('height');
+	} else {
+		body.style.height = height;
+	}
+	const headers = headersOf(table);
+	const widths = headers.map((header) => header.getBoundingClientRect().width);
+	const last = headers.length - 1;
+	if (last >= 0 && headers[last].classList.contains(FILLER)) {
+		widths[last] = Math.max(0, widths[last] - (body.offsetWidth - body.clientWidth));
+	}
+	colsOf(rows, 'colgroup').forEach((col, index) => {
+		col.style.width = index < widths.length ? `${widths[index]}px` : '';
+	});
+	const style = table.ownerDocument.defaultView!.getComputedStyle(table);
+	const spacing = style.borderCollapse === 'collapse' ? 0 : parseFloat(style.borderSpacing) || 0;
+	rows.style.borderSpacing = style.borderSpacing;
+	rows.style.marginLeft = `${-spacing}px`;
+	rows.style.width = `${widths.reduce((sum, width) => sum + width, 0) + spacing * (widths.length + 1)}px`;
+}
+
+/** The tables of the document with a body of a height, a colgroup to size, or as wide as their parents. */
+function laidOut(page: Page): HTMLElement[] {
+	return Array.from(page.document.querySelectorAll<HTMLElement>(`table[${TABLE}]`)).filter(
+		(table) => table.hasAttribute(FILL) || bodyOf(table) !== null || colsOf(table).length > 0
+	);
+}
+
+/** Lays the tables out, and watches anew the sizes of those of a body of a height and of their header cells. */
+function arrange(page: Page): void {
+	const tables = laidOut(page);
+	tables.forEach((table) => layout(page, table));
+	if (page.resizing) {
+		page.resizing.disconnect();
+		for (const table of tables.filter((each) => bodyOf(each) !== null)) {
+			page.resizing.observe(table);
+			headersOf(table).forEach((header) => page.resizing!.observe(header));
+		}
+	}
+}
+
+/** After each call: the checkboxes' states, the tables' focus, their last rows watched anew, layout and overlays. */
 function updated(page: Page): void {
 	mark(page.document);
 	refocus(page);
 	watch(page, page.document);
+	arrange(page);
+	place(page.document);
+	page.document.querySelectorAll(`table[${TABLE}] ${CHOOSER}`).forEach(updateChooser);
 }
 
 /**
@@ -248,15 +637,27 @@ export function startDataTable(adapter: Adapter, document: Document = window.doc
 		loading: new WeakSet(),
 		observer: null,
 		focused: null,
+		resizing: null,
+		fitted: new WeakSet(),
 		listening: new AbortController()
 	};
 	if (typeof view.IntersectionObserver === 'function') {
 		page.observer = new view.IntersectionObserver((entries) => seen(page, entries));
 	}
+	if (typeof view.ResizeObserver === 'function') {
+		page.resizing = new view.ResizeObserver((entries) => {
+			for (const table of new Set(entries.map(({ target }) => tableOf(target)))) {
+				if (table?.isConnected) {
+					layout(page, table);
+				}
+			}
+		});
+	}
 	const { signal } = page.listening;
 	document.addEventListener('click', (event) => clicked(page, event), { signal });
 	document.addEventListener('change', (event) => changed(page, event), { signal });
 	document.addEventListener('focusin', (event) => focused(page, event), { signal });
+	document.addEventListener('keydown', (event) => pressed(page, event), { signal });
 	const unsubscribe = [
 		adapter.register(TOP, (sent) => top(page, sent)),
 		adapter.onCall((call, phase) => {
@@ -272,11 +673,14 @@ export function startDataTable(adapter: Adapter, document: Document = window.doc
 	];
 	mark(document);
 	watch(page, document);
+	arrange(page);
+	place(document);
 	const stop = (): void => {
 		if (started.get(document) === stop) {
 			started.delete(document);
 			page.listening.abort();
 			page.observer?.disconnect();
+			page.resizing?.disconnect();
 			unsubscribe.forEach((each) => each());
 		}
 	};
