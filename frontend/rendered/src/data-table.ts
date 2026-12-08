@@ -36,7 +36,7 @@
  * properties, classes and the styles of the layout.
  */
 
-import { type Adapter, type Fields, sameOrigin, type Unsubscribe } from './adapter.js';
+import { ANSWER_MOST, type Adapter, type Fields, sameOrigin, type Unsubscribe } from './adapter.js';
 
 /** The attribute of a table's <table>. */
 const TABLE = 'data-antilia-table';
@@ -170,7 +170,7 @@ export const COUNT_MOST = 1000;
 
 export const TEXT_MOST = 1000;
 
-export const ANSWER_MOST = 4_000_000;
+export { ANSWER_MOST };
 
 /** The element of a table that had the focus last, with what finds its like after an update. */
 interface Focused {
@@ -949,8 +949,8 @@ function show(page: Page, table: HTMLElement, template: HTMLTemplateElement, ans
 	const items = count(template, ITEM_COUNT);
 	const size = count(template, COUNT);
 	const current = size ? Math.floor((count(template, FIRST) ?? 0) / size) : null;
-	if ((items !== null && items !== answer.itemCount)
-		|| (!more && current !== null && answer.currentPage !== null && answer.currentPage !== current)) {
+	if (more || (items !== null && items !== answer.itemCount)
+		|| (current !== null && answer.currentPage !== null && answer.currentPage !== current)) {
 		template.setAttribute(ITEM_COUNT, String(answer.itemCount));
 		send(page, template, template.getAttribute(RECOUNT));
 	}

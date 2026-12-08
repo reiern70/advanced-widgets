@@ -31,6 +31,8 @@
 	<entry key="DynamicDataTable.yes">Sí</entry>
 	<entry key="DynamicDataTable.no">No</entry>
 	<entry key="DynamicDataTable.checkLabel">${column}: ${row}</entry>
+	<entry key="DynamicDataTable.rowsError">No se pudieron cargar las filas.</entry>
+	<entry key="DynamicDataTable.more">Mostrar más</entry>
 	<entry key="MovableColumnsBehavior.moveColumn">Mover la columna: arrástrela o use las teclas de flecha</entry>
 	<entry key="ResizableColumnsBehavior.resizeColumn">Cambiar el ancho de la columna</entry>
 	<entry key="FloatingPanel.close">Cerrar</entry>

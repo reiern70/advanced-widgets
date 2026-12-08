@@ -614,7 +614,7 @@ class DynamicDataTableSelectionTest extends WicketTestCase
 		}
 	}
 
-	private static class TestTable extends JsonBasedDynamicDataTable<Row, Long>
+	private static class TestTable extends OldScriptTable<Row, Long>
 	{
 		private static final long serialVersionUID = 1L;
 

@@ -189,22 +189,50 @@ public final class ContractFixtures
 				{
 					continue;
 				}
-				assertTrue(pages.containsKey(name), "the contract's fixture " + name + " of " +
-					state + " is not rendered");
-				tester.getSession().setLocale(locale);
-				tester.startPage(pages.get(name).get());
-				String written = rendered(tester.getLastResponseAsString());
-				if (root != null)
-				{
-					written = markup(root(parse(written), root));
-				}
-				assertEquals(List.of(), check(contract, fixture(widget, name), written,
-					state + " " + name), state + " " + name + ": " + written);
+				checkFixture(tester, contract, widget, state, name, pages, locale, root);
 				covered.add(name);
 			}
 		}
 		assertEquals(new TreeSet<>(pages.keySet()), covered,
 			"a fixture rendered is not the contract's");
+	}
+
+	public static void checkWrittenStates(WicketTester tester, String widget, List<String> written,
+		Map<String, Supplier<? extends WebPage>> pages, Locale locale)
+	{
+		JSONObject contract = contract(widget);
+		JSONObject states = contract.getJSONObject("states");
+		Set<String> covered = new TreeSet<>();
+		for (String state : written)
+		{
+			assertTrue(states.has(state), "the contract has no state " + state);
+			JSONArray fixtures = states.getJSONObject(state).getJSONArray("fixtures");
+			for (int i = 0; i < fixtures.length(); i++)
+			{
+				String name = fixtures.getString(i);
+				checkFixture(tester, contract, widget, state, name, pages, locale, null);
+				covered.add(name);
+			}
+		}
+		assertEquals(new TreeSet<>(pages.keySet()), covered,
+			"a fixture rendered is not of the states written");
+	}
+
+	private static void checkFixture(WicketTester tester, JSONObject contract, String widget,
+		String state, String name, Map<String, Supplier<? extends WebPage>> pages, Locale locale,
+		String root)
+	{
+		assertTrue(pages.containsKey(name), "the contract's fixture " + name + " of " + state +
+			" is not rendered");
+		tester.getSession().setLocale(locale);
+		tester.startPage(pages.get(name).get());
+		String written = rendered(tester.getLastResponseAsString());
+		if (root != null)
+		{
+			written = markup(root(parse(written), root));
+		}
+		assertEquals(List.of(), check(contract, fixture(widget, name), written,
+			state + " " + name), state + " " + name + ": " + written);
 	}
 
 	/**

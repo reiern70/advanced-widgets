@@ -185,7 +185,7 @@ class DynamicDataTableFooterTest extends WicketTestCase
 	}
 
 	@Test
-	void aColumnWithAFooterTemplateGetsAnEmptyFooterCellTheBrowserFills()
+	void aColumnWithAFooterTemplateGetsItsFooterCellFilledWithTheFooterData()
 	{
 		startJsonTable(true);
 
@@ -193,9 +193,9 @@ class DynamicDataTableFooterTest extends WicketTestCase
 		List<TagTester> cells = footerCells();
 		assertEquals(2, cells.size());
 		assertEquals("amount", cells.get(1).getAttribute("class"));
-		assertFalse(cells.get(1).getValue().contains("60"), "the browser fills the cell");
-		tester.assertContains(Pattern.quote(
-			"\"footerTemplate\":\"\\u003cb\\u003e{{total}}\\u003c\\/b\\u003e\""));
+		assertTrue(cells.get(1).getValue().contains("<b data-dt-field=\"total\">60</b>"),
+			cells.get(1).getValue());
+		tester.assertContainsNot(Pattern.quote("footerTemplate"));
 	}
 
 	@Test
@@ -222,7 +222,7 @@ class DynamicDataTableFooterTest extends WicketTestCase
 	}
 
 	@Test
-	void refreshingSendsTheFooterDataWithTheRowsNotTheFooterRow()
+	void refreshingWritesTheFooterAgainWithTheRows()
 	{
 		startJsonTable(true);
 		provider.lines.add(new Line(4, "Pen", 40));
@@ -230,9 +230,10 @@ class DynamicDataTableFooterTest extends WicketTestCase
 		TableClicks.click(tester, "table:topNavigation:span:paging:navigator:next");
 
 		String response = tester.getLastResponseAsString();
-		assertTrue(response.contains("\"footer\":{\"total\":100}"), response);
-		assertFalse(response.contains(
+		assertTrue(response.contains(
 			"<component id=\"" + jsonTable.getFooterRow().getMarkupId() + "\""), response);
+		assertTrue(response.contains("<b data-dt-field=\"total\">100</b>"), response);
+		assertTrue(response.contains("<td class=\"amount\" data-dt-field=\"amount\">40</td>"), response);
 	}
 
 	@Test

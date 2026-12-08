@@ -58,6 +58,7 @@ import org.apache.wicket.markup.head.JavaScriptHeaderItem;
 import org.apache.wicket.markup.head.OnDomReadyHeaderItem;
 import org.apache.wicket.markup.html.IHeaderContributor;
 import org.apache.wicket.markup.html.WebMarkupContainer;
+import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.list.ListItem;
 import org.apache.wicket.markup.html.list.ListView;
 import org.apache.wicket.markup.html.navigation.paging.IPageableItems;
@@ -66,6 +67,7 @@ import org.apache.wicket.markup.repeater.RepeatingView;
 import org.apache.wicket.model.IComponentAssignedModel;
 import org.apache.wicket.model.IDetachable;
 import org.apache.wicket.model.IModel;
+import org.apache.wicket.model.ResourceModel;
 import org.apache.wicket.request.IRequestParameters;
 import org.apache.wicket.request.resource.CssResourceReference;
 import org.apache.wicket.request.resource.ResourceReference;
@@ -290,6 +292,10 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 	/** The CSS class of the table. */
 	public static final String CSS_CLASS = "ant-data-table";
 
+	static final String RECOUNT_ACTION = RESERVED_ACTION_PREFIX + "-recount";
+
+	static final String MORE_ACTION = RESERVED_ACTION_PREFIX + "-more";
+
 	/** The id of the component holding the rows, see {@link #newRowsBody(String)}. */
 	public static final String ROWS_BODY_ID = "body";
 
@@ -450,6 +456,10 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 	private boolean infiniteScroll;
 
 	private long loadedPages = 1;
+
+	private int pageLinkCount = 10;
+
+	private boolean navigatorShownAlways;
 
 	private boolean scrollToTop;
 
@@ -614,6 +624,21 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 				setVisible(hasFiller());
 			}
 		}.add(new LookBehavior(LookPart.TABLE_FILLER)));
+		WebMarkupContainer rowsError = new WebMarkupContainer("rowsError")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onConfigure()
+			{
+				super.onConfigure();
+				setVisible(isRenderedOnServer() && takesRowsAsJson());
+			}
+		};
+		rowsError.add(new Label("text",
+			new ResourceModel("DynamicDataTable.rowsError", "The rows could not be loaded."))
+			.add(AttributeModifier.replace("colspan", () -> String.valueOf(getCellCount()))));
+		add(rowsError);
 
 		add(actionBehavior = new ActionBehavior());
 		add(navigationBehavior = new NavigationBehavior());
@@ -2678,14 +2703,19 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 	 */
 	List<T> loadMoreRows()
 	{
-		long shown = getShownRowCount();
-		if (infiniteScroll == false || shown >= getItemCount())
+		return loadRowsFrom(getShownRowCount());
+	}
+
+	List<T> loadRowsFrom(long first)
+	{
+		if (infiniteScroll == false || first >= getItemCount())
 		{
 			return List.of();
 		}
-		loadedPages = shown / itemsPerPage + 1;
+		long count = Math.min(itemsPerPage, getItemCount() - first);
+		loadedPages = Math.max(loadedPages, (first + count + itemsPerPage - 1) / itemsPerPage);
 		currentPageRows = null;
-		return rows(shown, Math.min(itemsPerPage, getItemCount() - shown));
+		return rows(first, count);
 	}
 
 	/**
@@ -2936,6 +2966,26 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 		{
 			item.add(AttributeModifier.append("class", cssClass));
 		}
+		String field = hasFooter(column) ? getFooterField(column) : null;
+		if (field != null)
+		{
+			item.add(AttributeModifier.replace("data-dt-field", field));
+		}
+	}
+
+	String getFooterField(C column)
+	{
+		return null;
+	}
+
+	boolean takesRowsAsJson()
+	{
+		return false;
+	}
+
+	void recount(AjaxRequestTarget target)
+	{
+		refresh(target);
 	}
 
 	/**
@@ -3101,6 +3151,33 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 				tag.put("data-dt-fill", "");
 			}
 		}
+	}
+
+	/** @return how many pages around the current one the navigation links to, 10 by default */
+	public int getPageLinkCount()
+	{
+		return pageLinkCount;
+	}
+
+	/** Sets how many pages around the current one the navigation links to, 0 for none. */
+	public BaseDynamicDataTable<T, K, C> setPageLinkCount(int pageLinkCount)
+	{
+		this.pageLinkCount = Args.withinRange(0, Integer.MAX_VALUE, pageLinkCount,
+			"pageLinkCount");
+		return this;
+	}
+
+	/** @return whether the navigation shows for one page or none too, false by default */
+	public boolean isNavigatorShownAlways()
+	{
+		return navigatorShownAlways;
+	}
+
+	/** Sets whether the navigation shows for one page or none too. */
+	public BaseDynamicDataTable<T, K, C> setNavigatorShownAlways(boolean navigatorShownAlways)
+	{
+		this.navigatorShownAlways = navigatorShownAlways;
+		return this;
 	}
 
 	/** @return whether the server writes the rows too, in {@code @antilia/rendered}'s markup */
@@ -3327,6 +3404,18 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 		else if (CLEAR_SELECTION_ACTION.equals(action))
 		{
 			clearSelection(target);
+		}
+		else if (RECOUNT_ACTION.equals(action))
+		{
+			recount(target);
+		}
+		else if (MORE_ACTION.equals(action))
+		{
+			if (loadMoreRows().isEmpty() == false)
+			{
+				refreshToolbars(target);
+				refreshRows(target);
+			}
 		}
 		else if (action.startsWith(TOOLBAR_ACTION + ":"))
 		{

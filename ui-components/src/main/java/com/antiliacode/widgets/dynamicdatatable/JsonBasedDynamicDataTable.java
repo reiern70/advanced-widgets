@@ -17,41 +17,52 @@ import java.io.IOException;
 import java.io.Serializable;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.StringJoiner;
 
 import org.apache.wicket.Component;
+import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.behavior.AbstractAjaxBehavior;
 import org.apache.wicket.core.request.handler.IPartialPageRequestHandler;
 import org.apache.wicket.extensions.markup.html.repeater.data.sort.ISortState;
 import org.apache.wicket.extensions.markup.html.repeater.util.SingleSortState;
+import org.apache.wicket.markup.ComponentTag;
+import org.apache.wicket.markup.MarkupStream;
 import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.model.IModel;
+import org.apache.wicket.request.IRequestParameters;
 import org.apache.wicket.request.Url;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 import org.apache.wicket.request.resource.ResourceReference;
 import org.apache.wicket.request.handler.TextRequestHandler;
 import org.apache.wicket.util.lang.Args;
+import org.apache.wicket.util.string.Strings;
 
 import com.antiliacode.widgets.ScriptJson;
 import com.antiliacode.widgets.table.IMovableColumn;
+import com.antiliacode.widgets.theme.LookPart;
+import com.antiliacode.widgets.theme.Looks;
 import com.github.openjson.JSONArray;
 import com.github.openjson.JSONObject;
+import com.github.openjson.JSONTokener;
 
 /**
  * A dynamic data table whose body is rendered in the browser from JSON, instead of by Wicket
  * components.
  * <p>
- * Wicket renders only the {@code <table>} and its header. The rows come as JSON, either pulled
- * from the table's own endpoint (on load, on {@link #refresh(IPartialPageRequestHandler)} and,
- * optionally, {@link #setPollInterval(Duration) periodically}) or pushed by the application, for
- * example over a web socket with an {@link IWebSocketLightWeightMessage}. Each cell is the
- * column's template evaluated against the row's JSON by the {@link #setTemplateEngine template
- * engine}. Links in the cells are plain markup, not components, whose {@code data-dt-action}
- * attributes the table dispatches; see {@link BaseDynamicDataTable}.
+ * Wicket renders the {@code <table>}, its header and the rows of the first load from the
+ * columns' templates; further rows come as JSON, either pulled from the table's own endpoint (on
+ * {@link #refresh(IPartialPageRequestHandler)} and, optionally, {@link #setPollInterval(Duration)
+ * periodically}) or pushed by the application, for example over a web socket with an
+ * {@link IWebSocketLightWeightMessage}, and the browser fills a row template with them. A table
+ * with another {@link #setTemplateEngine template engine}, a raw {@code {{{path}}}} or a message
+ * type of its own has its rows rendered in the browser by the engine instead. Links in the cells
+ * are plain markup, not components, whose {@code data-dt-action} attributes the table dispatches;
+ * see {@link BaseDynamicDataTable}.
  * <p>
  * Action contributors are registered from the {@link CompoundDynamicColumn}s the table is given,
  * and with {@link #addActionContributor(IAjaxActionColumnContributor)} for contributors used in
@@ -97,6 +108,14 @@ public class JsonBasedDynamicDataTable<T, K extends Serializable>
 	/** The parameter asking the data endpoint for the next page of rows, scrolling infinitely. */
 	private static final String MORE_PARAMETER = "more";
 
+	static final String ROWS_CALL = "antilia-table-rows";
+
+	private static final String TOP_CALL = "/antilia/call/antilia-table-top";
+
+	private static final long POLL_LEAST = 1000;
+
+	private static final long POLL_MOST = 9_999_999;
+
 	/**
 	 * Where the browser fetches the rows of the table from.
 	 */
@@ -124,6 +143,14 @@ public class JsonBasedDynamicDataTable<T, K extends Serializable>
 	private Duration pollInterval;
 
 	private boolean pushEnabled;
+
+	private Boolean rendered;
+
+	private long renderedItemCount = -1;
+
+	private long renderedFirst = -1;
+
+	private transient Object footerJson;
 
 	/**
 	 * @param id
@@ -246,9 +273,17 @@ public class JsonBasedDynamicDataTable<T, K extends Serializable>
 	 */
 	private String rowsResourceUrl()
 	{
+		return rowsResourceUrl(true);
+	}
+
+	private String rowsResourceUrl(boolean paged)
+	{
 		PageParameters parameters = new PageParameters();
-		parameters.set(JsonRowsResource.FIRST, getCurrentPage() * getItemsPerPage());
-		parameters.set(JsonRowsResource.COUNT, getItemsPerPage());
+		if (paged)
+		{
+			parameters.set(JsonRowsResource.FIRST, getCurrentPage() * getItemsPerPage());
+			parameters.set(JsonRowsResource.COUNT, getItemsPerPage());
+		}
 		ISortState<Object> state = getSortState();
 		if (state instanceof SingleSortState<Object> single && single.getSort() != null)
 		{
@@ -294,12 +329,15 @@ public class JsonBasedDynamicDataTable<T, K extends Serializable>
 	 * @return {@code this}
 	 * @throws IllegalArgumentException
 	 *             if another message type is registered with the same id
+	 * @deprecated the table's rows are then rendered in the browser by the template engine
 	 */
+	@Deprecated
 	public JsonBasedDynamicDataTable<T, K> addMessageType(IWebSocketMessageType messageType)
 	{
 		Args.notNull(messageType, "messageType");
 		String typeId = Args.notEmpty(messageType.getTypeId(), "typeId");
 		IWebSocketMessageType registered = messageTypes.putIfAbsent(typeId, messageType);
+		rendered = null;
 		if (registered != null && registered != messageType)
 		{
 			throw new IllegalArgumentException(
@@ -311,12 +349,164 @@ public class JsonBasedDynamicDataTable<T, K extends Serializable>
 	@Override
 	protected Component newRowsBody(String id)
 	{
-		return new WebMarkupContainer(id);
+		return isRenderedOnServer() ? new JsonRowsBody(id, this) : new WebMarkupContainer(id);
+	}
+
+	@Override
+	public boolean isRenderedOnServer()
+	{
+		if (rendered == null)
+		{
+			rendered = templateEngine == BuiltInTemplateEngine.INSTANCE &&
+				messageTypes.values().stream().allMatch(type -> type == UpdateRowsMessageType.INSTANCE ||
+					type == RefreshMessageType.INSTANCE || type == UpdateRowMessageType.INSTANCE) &&
+				getColumns().stream().allMatch(this::isConverted);
+		}
+		return rendered;
+	}
+
+	private boolean isConverted(IDynamicColumn<T> column)
+	{
+		String footer = column.getFooterTemplate(this);
+		return RowTemplate.cell(null, column.getTemplate(this)) != null &&
+			(footer == null || RowTemplate.cell(null, footer) != null);
+	}
+
+	@Override
+	boolean takesRowsAsJson()
+	{
+		return true;
+	}
+
+	String rowsMarkup()
+	{
+		List<RowTemplate.Element> cells = new ArrayList<>();
+		for (IDynamicColumn<T> column : getVisibleColumns())
+		{
+			cells.add(RowTemplate.cell(column.getCssClass(), column.getTemplate(this)));
+		}
+		if (hasFiller())
+		{
+			cells.add(RowTemplate.filler(Looks.of(this).getPartClasses(LookPart.TABLE_FILLER)));
+		}
+		RowTemplate template = RowTemplate.of(cells);
+		renderedItemCount = getItemCount();
+		renderedFirst = getCurrentPage() * getItemsPerPage();
+		StringBuilder written = new StringBuilder("<template class=\"ant-data-table-row-template\"");
+		attribute(written, "data-dt-rows", rowsUrl());
+		attribute(written, "data-dt-first", String.valueOf(renderedFirst));
+		attribute(written, "data-dt-count",
+			String.valueOf(Math.min(JsonRowsResource.MAX_COUNT, getItemsPerPage())));
+		attribute(written, "data-dt-item-count", String.valueOf(renderedItemCount));
+		attribute(written, "data-dt-recount", RECOUNT_ACTION);
+		if (pollInterval != null)
+		{
+			attribute(written, "data-dt-poll", String.valueOf(
+				Math.max(POLL_LEAST, Math.min(POLL_MOST, pollInterval.toMillis()))));
+		}
+		written.append('>').append(template.template()).append("</template>");
+		JSONArray entries = new JSONArray(
+			getJsonSerializer().toJson(toRowEntries(getCurrentPageRowList(), getFirstRowNumber())));
+		String selected = Looks.of(this).getCssClass(LookPart.TABLE_ROW_SELECTED);
+		List<String> classes = Arrays.asList(
+			(Strings.isEmpty(selected) ? "selected" : selected.trim()).split("\\s+"));
+		for (int index = 0; index < entries.length(); index++)
+		{
+			template.writeRow(written, entries.getJSONObject(index), index, classes);
+		}
+		if (isInfiniteScroll() && getShownRowCount() < getItemCount())
+		{
+			written.append("<tr class=\"ant-data-table-more\"><td colspan=\"").append(getCellCount())
+				.append("\"><a data-dt-action=\"").append(MORE_ACTION).append("\">")
+				.append(Strings.escapeMarkup(getString("DynamicDataTable.more", null, "Show more")))
+				.append("</a></td></tr>");
+		}
+		onRowsSent(getCurrentPageKeys());
+		return written.toString();
+	}
+
+	private static void attribute(StringBuilder written, String name, String value)
+	{
+		written.append(' ').append(name).append("=\"").append(Strings.escapeMarkup(value)).append('"');
+	}
+
+	private String rowsUrl()
+	{
+		return rowsSource == RowsSource.RESOURCE && isInfiniteScroll() == false
+			? rowsResourceUrl(false) : dataBehavior.getCallbackUrl().toString();
+	}
+
+	@Override
+	void recount(AjaxRequestTarget target)
+	{
+		forgetRows();
+		refreshToolbars(target);
+		refreshFooter(target);
+		if (getItemCount() != renderedItemCount ||
+			getCurrentPage() * getItemsPerPage() != renderedFirst)
+		{
+			refreshRows(target);
+		}
+	}
+
+	@Override
+	String getFooterField(IDynamicColumn<T> column)
+	{
+		RowTemplate.Element cell = isRenderedOnServer()
+			? RowTemplate.cell(null, column.getFooterTemplate(this)) : null;
+		return cell != null ? RowTemplate.field(cell) : null;
+	}
+
+	@Override
+	protected Component newFooter(String id, IDynamicColumn<T> column)
+	{
+		if (isRenderedOnServer() == false)
+		{
+			return null;
+		}
+		return new WebMarkupContainer(id)
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void onComponentTagBody(MarkupStream markupStream, ComponentTag openTag)
+			{
+				RowTemplate.Element cell = RowTemplate.cell(null, column.getFooterTemplate(JsonBasedDynamicDataTable.this));
+				replaceComponentTagBody(markupStream, openTag,
+					cell != null ? RowTemplate.content(RowTemplate.fillFooter(cell, footerJson())) : "");
+			}
+		};
+	}
+
+	private Object footerJson()
+	{
+		if (footerJson == null)
+		{
+			footerJson = new JSONTokener(getJsonSerializer().toJson(getFooterData())).nextValue();
+		}
+		return footerJson;
+	}
+
+	@Override
+	protected void onDetach()
+	{
+		footerJson = null;
+		super.onDetach();
 	}
 
 	@Override
 	protected void refreshRows(IPartialPageRequestHandler target)
 	{
+		if (isRenderedOnServer())
+		{
+			target.add(getRowsBody());
+			if (takeScrollToTop())
+			{
+				target.appendJavaScript("Wicket.Event.publish(" + ScriptJson.quote(TOP_CALL) + ", " +
+					ScriptJson.of(new JSONObject().put("id", getMarkupId())) + ");");
+			}
+			return;
+		}
 		if (isFromResource())
 		{
 			target.appendJavaScript("if (" + getVarName() + ") { " + getVarName() + ".reload(" +
@@ -405,6 +595,10 @@ public class JsonBasedDynamicDataTable<T, K extends Serializable>
 	@Override
 	protected void refreshFooter(IPartialPageRequestHandler target)
 	{
+		if (isRenderedOnServer())
+		{
+			super.refreshFooter(target);
+		}
 	}
 
 	/**
@@ -492,9 +686,15 @@ public class JsonBasedDynamicDataTable<T, K extends Serializable>
 	 */
 	private String currentPageJson()
 	{
+		return currentPageJson(Long.MAX_VALUE);
+	}
+
+	private String currentPageJson(long most)
+	{
 		List<T> rows = getCurrentPageRowList();
 		Map<String, Object> data = new LinkedHashMap<>();
-		data.put("rows", toRowEntries(rows, getFirstRowNumber()));
+		data.put("rows", toRowEntries(rows.subList(0, (int)Math.min(rows.size(), most)),
+			getFirstRowNumber()));
 		data.put("itemCount", getItemCount());
 		data.put("currentPage", getCurrentPage());
 		if (takeScrollToTop())
@@ -519,6 +719,22 @@ public class JsonBasedDynamicDataTable<T, K extends Serializable>
 		List<T> rows = loadMoreRows();
 		Map<String, Object> data = new LinkedHashMap<>();
 		data.put("rows", toRowEntries(rows, first));
+		data.put("itemCount", getItemCount());
+		data.put("currentPage", getCurrentPage());
+		putFooter(data);
+		String json = getJsonSerializer().toJson(data);
+		if (rows.isEmpty() == false)
+		{
+			onRowsSent(getCurrentPageKeys());
+		}
+		return json;
+	}
+
+	private String rowsFromJson(long first)
+	{
+		List<T> rows = loadRowsFrom(first);
+		Map<String, Object> data = new LinkedHashMap<>();
+		data.put("rows", toRowEntries(rows, first + 1));
 		data.put("itemCount", getItemCount());
 		data.put("currentPage", getCurrentPage());
 		putFooter(data);
@@ -568,8 +784,15 @@ public class JsonBasedDynamicDataTable<T, K extends Serializable>
 	 */
 	public IWebSocketLightWeightMessage newUpdateRowsMessage(List<T> rows)
 	{
-		return new UpdateRowsMessage(getMarkupId(),
-			toRowEntries(rows, getFirstRowNumber()));
+		List<Map<String, Object>> entries = toRowEntries(rows, getFirstRowNumber());
+		if (isRenderedOnServer())
+		{
+			Map<String, Object> answer = new LinkedHashMap<>();
+			answer.put("rows", entries);
+			answer.put("itemCount", getItemCount());
+			return new RowsCall(getMarkupId(), UpdateRowsMessageType.TYPE_ID, "answer", answer);
+		}
+		return new UpdateRowsMessage(getMarkupId(), entries);
 	}
 
 	/**
@@ -580,7 +803,9 @@ public class JsonBasedDynamicDataTable<T, K extends Serializable>
 	 */
 	public IWebSocketLightWeightMessage newRefreshMessage()
 	{
-		return new RefreshMessage(getMarkupId());
+		return isRenderedOnServer()
+			? new RowsCall(getMarkupId(), RefreshMessageType.TYPE_ID, null, null)
+			: new RefreshMessage(getMarkupId());
 	}
 
 	/**
@@ -594,6 +819,23 @@ public class JsonBasedDynamicDataTable<T, K extends Serializable>
 	 */
 	public IWebSocketLightWeightMessage newUpdateRowMessage(T row)
 	{
+		if (isRenderedOnServer())
+		{
+			Map<String, Object> entry = new LinkedHashMap<>();
+			entry.put("key", getRowKey(row));
+			entry.put("data", row);
+			List<String> hiddenActions = getHiddenActions(row);
+			if (hiddenActions.isEmpty() == false)
+			{
+				entry.put("hiddenActions", hiddenActions);
+			}
+			Map<String, String> disabledActions = getDisabledActions(row);
+			if (disabledActions.isEmpty() == false)
+			{
+				entry.put("disabledActions", disabledActions);
+			}
+			return new RowsCall(getMarkupId(), UpdateRowMessageType.TYPE_ID, "row", entry);
+		}
 		return UpdateRowMessageType.newMessage(getMarkupId(), getRowKey(row), row,
 			getHiddenActions(row), getDisabledActions(row));
 	}
@@ -602,10 +844,13 @@ public class JsonBasedDynamicDataTable<T, K extends Serializable>
 	 * @param templateEngine
 	 *            the engine evaluating the column templates in the browser
 	 * @return {@code this}
+	 * @deprecated the table's rows are then rendered in the browser by the engine
 	 */
+	@Deprecated
 	public JsonBasedDynamicDataTable<T, K> setTemplateEngine(ITemplateEngine templateEngine)
 	{
 		this.templateEngine = Args.notNull(templateEngine, "templateEngine");
+		rendered = null;
 		return this;
 	}
 
@@ -684,7 +929,10 @@ public class JsonBasedDynamicDataTable<T, K extends Serializable>
 	public void renderHead(IHeaderResponse response)
 	{
 		super.renderHead(response);
-		templateEngine.renderHead(response);
+		if (isRenderedOnServer() == false)
+		{
+			templateEngine.renderHead(response);
+		}
 	}
 
 	@Override
@@ -802,6 +1050,31 @@ public class JsonBasedDynamicDataTable<T, K extends Serializable>
 		}
 	}
 
+	static final class RowsCall extends TableMessage
+	{
+		private final Map<String, Object> args = new LinkedHashMap<>();
+
+		RowsCall(String tableId, String typeId, String name, Object value)
+		{
+			super(tableId, typeId);
+			args.put("id", tableId);
+			if (name != null)
+			{
+				args.put(name, value);
+			}
+		}
+
+		public String getCall()
+		{
+			return ROWS_CALL;
+		}
+
+		public Map<String, Object> getArgs()
+		{
+			return args;
+		}
+	}
+
 	private static class RefreshMessage extends TableMessage
 	{
 		RefreshMessage(String tableId)
@@ -874,9 +1147,21 @@ public class JsonBasedDynamicDataTable<T, K extends Serializable>
 		@Override
 		public void onRequest()
 		{
-			boolean more = getComponent().getRequest().getRequestParameters()
-				.getParameterValue(MORE_PARAMETER).toBoolean(false);
-			String json = more ? moreRowsJson() : currentPageJson();
+			IRequestParameters parameters = getComponent().getRequest().getRequestParameters();
+			String json;
+			if (isRenderedOnServer())
+			{
+				long first = parameters.getParameterValue(JsonRowsResource.FIRST).toLong(0);
+				long count = parameters.getParameterValue(JsonRowsResource.COUNT)
+					.toLong(JsonRowsResource.MAX_COUNT);
+				json = isInfiniteScroll() && first > 0 ? rowsFromJson(first)
+					: currentPageJson(Math.max(1, Math.min(JsonRowsResource.MAX_COUNT, count)));
+			}
+			else
+			{
+				json = parameters.getParameterValue(MORE_PARAMETER).toBoolean(false)
+					? moreRowsJson() : currentPageJson();
+			}
 			getComponent().getRequestCycle().scheduleRequestHandlerAfterCurrent(
 				new TextRequestHandler("application/json", "UTF-8", json));
 		}

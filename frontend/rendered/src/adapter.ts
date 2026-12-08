@@ -43,6 +43,8 @@ export type CallPhase = 'start' | 'success' | 'done';
 /** The names of the functions a server's answer calls: lowercase letters, digits, dots and dashes, a letter first. */
 export const CALL_NAME = /^[a-z][a-z0-9.-]*$/;
 
+export const ANSWER_MOST = 4_000_000;
+
 /** How a module talks to the server that wrote its markup. */
 export interface Adapter {
 	/** The server: 'bails', 'wicket' or 'none'. */
