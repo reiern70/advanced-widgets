@@ -24,6 +24,7 @@ export { startDialogs } from './dialog.js';
 export { startDropdowns } from './dropdown.js';
 export { startMenu } from './menu.js';
 export { startNotifications } from './notifications.js';
+export { type PaletteMatcher, paletteMatchers, startPalettes } from './palette.js';
 export { BUBBLE_PLACEMENTS, type BubbleAlignment, type BubblePlacement, type BubbleSide, type Box, placeBubble,
 	type Placed } from './placement.js';
 export { startPopovers } from './popover.js';

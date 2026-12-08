@@ -14,11 +14,14 @@
 package com.antiliacode.widgets.demo.palette;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.apache.wicket.util.string.StringValue;
 import org.apache.wicket.util.tester.FormTester;
@@ -76,14 +79,23 @@ class PalettePageTest
 		return (Palette<?>)tester.getComponentFromLastRenderedPage(FORM + ":" + inForm(id));
 	}
 
+	/** @return the start tag of the palette the server wrote for the component */
+	private String root(String id)
+	{
+		Matcher found = Pattern.compile("<div class=\"[^\"]*\" id=\"" +
+			Pattern.quote(palette(id).getMarkupId()) + "-palette\"[^>]*>")
+			.matcher(tester.getLastResponseAsString());
+		assertTrue(found.find(), id);
+		return found.group();
+	}
+
 	@Test
 	void drawsThePalettesWithTheColumnsInTheirOrder()
 	{
-		tester.assertContains("Wicket.Palette.attach\\(\"" + palette("skills").getMarkupId() +
-			"\", \\{\"ordered\":false");
-		tester.assertContains("Wicket.Palette.attach\\(\"" + palette("columns").getMarkupId() +
-			"\", \\{\"ordered\":true");
-		tester.assertContains("\"selected\":\\[\"name\",\"country\",\"email\"\\]");
+		assertFalse(root("skills").contains("antilia-palette-ordered"));
+		assertTrue(root("columns").contains("antilia-palette-ordered"));
+		String written = tester.getLastResponseAsString();
+		assertTrue(written.indexOf("data-value=\"country\"") < written.indexOf("data-value=\"email\""));
 		tester.assertLabel("themed:choices",
 			"Skills: Java, Apache Wicket; columns: Name, Country, Email.");
 		assertTrue(!palette("disabled").isEnabledInHierarchy());
@@ -105,8 +117,7 @@ class PalettePageTest
 	@Test
 	void drawsTheCountriesByNameAPageAtATimeAndReportsThemByAjax()
 	{
-		tester.assertContains("Wicket.Palette.attach\\(\"" + palette("countries").getMarkupId() +
-			"\", \\{[^}]*\"pageSize\":30");
+		assertTrue(root("countries").contains("data-page-size=\"30\""));
 		tester.assertLabel(FORM + ":" + inForm("countriesChosen"),
 			"3 chosen: Germany, Spain, Uruguay.");
 		List<String> codes = PalettePage.countryCodes(Locale.ENGLISH);
@@ -134,40 +145,42 @@ class PalettePageTest
 		assertTrue(!page.isOrdered());
 		assertEquals(List.of("name", "email", "country"), page.getColumns(),
 			"in the order of the choices again");
-		tester.assertComponentOnAjaxResponse(palette("columns"));
-		tester.assertContains("\"ordered\":false");
+		assertTrue(tester.getLastResponseAsString().contains(
+			"<component id=\"" + palette("columns").getMarkupId() + "-palette\""));
+		assertFalse(tester.getLastResponseAsString().contains("antilia-palette-ordered"));
 	}
 
 	@Test
 	void numbersTheColumnsUnderTheirOwnTitlesUntilTheCheckBoxIsUnticked()
 	{
-		tester.assertContains("\"availableTitle\":\"Columns left out\"");
-		tester.assertContains("\"selectedTitle\":\"In the report\"");
-		tester.assertContains("\"numbered\":true");
+		tester.assertContains(">Columns left out</div>");
+		tester.assertContains(">In the report</div>");
+		assertTrue(root("columns").contains("antilia-palette-numbered"));
 
 		FormTester form = tester.newFormTester(FORM, false);
 		form.setValue(inForm("numbered"), false);
 		tester.executeAjaxEvent(FORM + ":" + inForm("numbered"), "change");
 
 		assertTrue(!page.isNumbered());
-		tester.assertComponentOnAjaxResponse(palette("columns"));
-		tester.assertContains("\"numbered\":false");
-		tester.assertContains("\"selectedTitle\":\"In the report\"");
+		assertTrue(tester.getLastResponseAsString().contains(
+			"<component id=\"" + palette("columns").getMarkupId() + "-palette\""));
+		assertFalse(tester.getLastResponseAsString().contains("antilia-palette-numbered"));
+		tester.assertContains(">In the report</div>");
 	}
 
 	@Test
 	void theCheckBoxTakesTheFilterOfTheSkillsAway()
 	{
-		tester.assertContains("Wicket.Palette.attach\\(\"" + palette("skills").getMarkupId() +
-			"\", \\{\"ordered\":false,\"numbered\":false,\"filterable\":true");
+		tester.assertContains("aria-controls=\"" + palette("skills").getMarkupId() + "-available\"");
 
 		FormTester form = tester.newFormTester(FORM, false);
 		form.setValue(inForm("filterable"), false);
 		tester.executeAjaxEvent(FORM + ":" + inForm("filterable"), "change");
 
 		assertTrue(!page.isFilterable());
-		tester.assertComponentOnAjaxResponse(palette("skills"));
-		tester.assertContains("\"filterable\":false");
+		assertTrue(tester.getLastResponseAsString().contains(
+			"<component id=\"" + palette("skills").getMarkupId() + "-palette\""));
+		assertFalse(tester.getLastResponseAsString().contains("antilia-palette-filter"));
 	}
 
 	@Test
@@ -179,8 +192,7 @@ class PalettePageTest
 		assertEquals(PaletteMatcher.WORDS, palette("matchWords").getMatcher());
 		for (String id : List.of("matchStart", "matchAnywhere", "matchEnd", "matchWords"))
 		{
-			tester.assertContains("Wicket.Palette.attach\\(\"" + palette(id).getMarkupId() +
-				"\", \\{[^}]*\"match\":\"" + palette(id).getMatcher().getName() + "\"");
+			assertTrue(root(id).contains("data-match=\"" + palette(id).getMatcher().getName() + "\""));
 		}
 		tester.assertContains("How the filter matches");
 	}

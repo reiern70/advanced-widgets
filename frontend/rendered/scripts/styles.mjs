@@ -56,6 +56,7 @@ export const SHEETS = [
 	{ name: 'dropdown', styles: ['dropdown.css', 'chips.css', 'scrollbar.css'], server: true },
 	{ name: 'menu', styles: ['menu.css'] },
 	{ name: 'notifications', styles: ['notifications.css'] },
+	{ name: 'palette', styles: ['palette.css', 'scrollbar.css'], server: true },
 	{ name: 'popover', styles: ['popover.css'], server: true },
 	{ name: 'progress-bar', styles: ['progress-bar.css'] },
 	{ name: 'tabs', styles: ['tabs.css', 'menu.css'] },

@@ -13,23 +13,57 @@
  */
 
 /*
- * antilia-palette.js: registers Wicket.Palette for PaletteBehavior, which calls
- * Wicket.Palette.attach(id, options). The lists get the scroll bars of Wicket.Scrollbar, when the
- * page loaded them.
+ * antilia-palette.js: the palettes of @antilia/rendered on the markup PaletteBehavior writes, started with the Wicket
+ * adapter once the document is ready, their lists given the scroll bars of Wicket.Scrollbar when the page has them;
+ * and Wicket.Palette, whose matchers are those a palette's data-match names, where an IPaletteMatcher puts its own.
  */
 
-import { Palette } from '../palette.js';
+import { wicketAdapter } from '@antilia/rendered/adapters/wicket';
+import { paletteMatchers, startPalettes } from '@antilia/rendered/palette';
+
 import type { ScrollbarHandle, ScrollbarOptions } from '../scrollbar.js';
-import { useWicketHost, wicket } from './host.js';
+import { wicket } from './host.js';
 
 interface ScrollbarGlobal {
 	attach(element: HTMLElement, options: ScrollbarOptions): ScrollbarHandle | undefined;
 }
 
+/** The lists of the palettes. */
+const LISTS = '[data-antilia-palette] > .antilia-palette-side > .antilia-scrollbar > .antilia-palette-list';
+
+/** Gives the lists in `root`, or `root` itself, the scroll bars of Wicket.Scrollbar, when the page has them. */
+function scrollbars(root: Element | Document): void {
+	const Scrollbar = window.Wicket?.Scrollbar as ScrollbarGlobal | undefined;
+	if (!Scrollbar?.attach) {
+		return;
+	}
+	const lists = Array.from(root.querySelectorAll<HTMLElement>(LISTS));
+	if (root instanceof HTMLElement && root.matches(LISTS)) {
+		lists.unshift(root);
+	}
+	for (const list of lists) {
+		Scrollbar.attach(list, { axis: 'y' });
+	}
+}
+
 const Wicket = wicket();
 if (Wicket.Palette === undefined) {
-	useWicketHost();
-	Palette.attachScrollbar = (list) =>
-		(window.Wicket?.Scrollbar as ScrollbarGlobal | undefined)?.attach(list, { axis: 'y' });
-	Wicket.Palette = Palette;
+	Wicket.Palette = {
+		matchers: paletteMatchers,
+		/** @deprecated PaletteBehavior writes the palette on the server: nothing to attach. */
+		attach(): null {
+			return null;
+		}
+	};
+	const start = (): void => {
+		const adapter = wicketAdapter();
+		startPalettes(adapter);
+		scrollbars(document);
+		adapter.onNodeAdded((element) => scrollbars(element));
+	};
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', start, { once: true });
+	} else {
+		start();
+	}
 }

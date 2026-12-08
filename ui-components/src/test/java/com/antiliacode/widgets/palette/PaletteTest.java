@@ -43,25 +43,45 @@ import org.junit.jupiter.api.Test;
 class PaletteTest extends WicketTestCase
 {
 	@Test
-	void attachesTheScriptToTheSelect()
+	void writesThePaletteAroundTheSelect()
 	{
 		TestPage page = new TestPage();
 		tester.startPage(page);
 
 		tester.assertContains("antilia-palette.*\\.js");
 		tester.assertContains("antilia-palette.*\\.css");
+		tester.assertContains("antilia-palette-server.*\\.css");
 		tester.assertContains("antilia-scrollbar.*\\.js");
-		tester.assertContains("Wicket.Palette.attach\\(\"" + page.palette.getMarkupId() + "\"");
-		tester.assertContains("\"ordered\":false");
-		tester.assertContains("\"availableTitle\":\"Available\"");
-		tester.assertContains("\"filterThreshold\":8");
-		tester.assertContains("\"pageSize\":30");
-		tester.assertContains("\"numbered\":false");
-		tester.assertContains("\"filterable\":true");
+		tester.assertContains("<div class=\"antilia-palette\" id=\"" + page.palette.getMarkupId() +
+			"-palette\" data-antilia-palette=\"\" data-match=\"anywhere\" data-page-size=\"30\"");
+		tester.assertContains(">Available</div>");
+		tester.assertContains("class=\"antilia-palette-native\"");
+		assertFalse(tester.getLastResponseAsString().contains("Wicket.Palette.attach"));
+		assertFalse(tester.getLastResponseAsString().contains("antilia-palette-filter"),
+			"no filter for fewer than eight choices");
+		assertFalse(tester.getLastResponseAsString().contains("antilia-palette-ordered"));
 		assertEquals("multiple", tester.getTagByWicketId("palette").getAttribute("multiple"));
-		assertFalse(tester.getLastResponseAsString().contains("\"selected\":["),
-			"the select gives the choice while the order does not matter");
 		assertFalse(tester.getLastResponseAsString().contains("style="), "no inline style");
+	}
+
+	@Test
+	void writesItsRegionForAjax()
+	{
+		TestPage page = new TestPage();
+		tester.startPage(page);
+
+		assertEquals(page.palette.getMarkupId() + "-palette",
+			page.palette.getPaletteBehavior().getAjaxRegionMarkupId(page.palette));
+	}
+
+	@Test
+	void namesTheMatcherAnywhereForANameAScriptCannotTake()
+	{
+		TestPage page = new TestPage();
+		page.palette.setMatcher(() -> "my matcher\"");
+		tester.startPage(page);
+
+		tester.assertContains("data-match=\"anywhere\"");
 	}
 
 	@Test
@@ -70,23 +90,30 @@ class PaletteTest extends WicketTestCase
 		tester.getSession().setLocale(Locale.GERMAN);
 		tester.startPage(new TestPage());
 
-		tester.assertContains("\"availableTitle\":\"Verfügbar\"");
-		tester.assertContains("\"selectedTitle\":\"Ausgewählt\"");
-		tester.assertContains("\"addAll\":\"Alle hinzufügen\"");
+		tester.assertContains(">Verfügbar</div>");
+		tester.assertContains(">Ausgewählt</div>");
+		tester.assertContains("title=\"Alle hinzufügen\"");
 	}
 
 	@Test
-	void passesTheChosenOnesInTheirOrderWhileTheOrderMatters()
+	void writesTheChosenOnesFirstInTheirOrderWhileTheOrderMatters()
 	{
 		TestPage page = new TestPage();
 		page.palette.setModelObject(new ArrayList<>(List.of("Cherry", "Apple")));
 		page.palette.setOrdered(true).setPageSize(5).getPaletteBehavior().setFilterThreshold(0);
 		tester.startPage(page);
 
-		tester.assertContains("\"ordered\":true");
-		tester.assertContains("\"filterThreshold\":0");
-		tester.assertContains("\"pageSize\":5");
-		tester.assertContains("\"selected\":\\[\"2\",\"0\"\\]");
+		String written = tester.getLastResponseAsString();
+		tester.assertContains("antilia-palette-ordered");
+		tester.assertContains("data-page-size=\"5\"");
+		tester.assertContains("antilia-palette-filter");
+		tester.assertContains("antilia-palette-up");
+		assertTrue(written.indexOf("<option selected=\"selected\" value=\"2\">") <
+			written.indexOf("<option selected=\"selected\" value=\"0\">"), written);
+		assertTrue(written.indexOf("value=\"0\">Apple</option>") <
+			written.indexOf("value=\"1\">Banana</option>"), written);
+		assertTrue(written.indexOf("data-value=\"2\"") < written.indexOf("data-value=\"0\""),
+			written);
 	}
 
 	@Test
@@ -100,16 +127,17 @@ class PaletteTest extends WicketTestCase
 		tester.startPage(page);
 
 		assertTrue(page.palette.isNumbered());
-		tester.assertContains("\"numbered\":true");
-		tester.assertContains("\"availableTitle\":\"Fruit\"");
-		tester.assertContains("\"selectedTitle\":\"Basket\"");
-		tester.assertContains("\"addAll\":\"Alle hinzufügen\"");
+		tester.assertContains("antilia-palette-numbered");
+		tester.assertContains("aria-hidden=\"true\">1\\.</span>");
+		tester.assertContains(">Fruit</div>");
+		tester.assertContains(">Basket</div>");
+		tester.assertContains("title=\"Alle hinzufügen\"");
 
 		// an empty title gives that of the bundles again
 		page.palette.setAvailableTitle(Model.of("")).setSelectedTitle(null);
 		tester.startPage(page);
-		tester.assertContains("\"availableTitle\":\"Verfügbar\"");
-		tester.assertContains("\"selectedTitle\":\"Ausgewählt\"");
+		tester.assertContains(">Verfügbar</div>");
+		tester.assertContains(">Ausgewählt</div>");
 	}
 
 	@Test
@@ -157,23 +185,23 @@ class PaletteTest extends WicketTestCase
 	{
 		TestPage page = new TestPage();
 		tester.startPage(page);
-		tester.assertContains("\"match\":\"anywhere\"");
+		tester.assertContains("data-match=\"anywhere\"");
 		assertEquals(PaletteMatcher.ANYWHERE, page.palette.getMatcher());
 
 		page = new TestPage();
 		page.palette.setMatcher(PaletteMatcher.START);
 		tester.startPage(page);
-		tester.assertContains("\"match\":\"start\"");
+		tester.assertContains("data-match=\"start\"");
 
 		page = new TestPage();
 		page.palette.setMatcher(PaletteMatcher.END);
 		tester.startPage(page);
-		tester.assertContains("\"match\":\"end\"");
+		tester.assertContains("data-match=\"end\"");
 
 		page = new TestPage();
 		page.palette.setMatcher(PaletteMatcher.WORDS);
 		tester.startPage(page);
-		tester.assertContains("\"match\":\"words\"");
+		tester.assertContains("data-match=\"words\"");
 
 		page = new TestPage();
 		page.palette.setMatcher(null);
@@ -203,7 +231,7 @@ class PaletteTest extends WicketTestCase
 		});
 		tester.startPage(page);
 
-		tester.assertContains("\"match\":\"words\"");
+		tester.assertContains("data-match=\"words\"");
 		tester.assertContains("Wicket.Palette.matchers.words = ");
 	}
 
