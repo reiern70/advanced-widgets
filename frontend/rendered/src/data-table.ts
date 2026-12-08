@@ -32,10 +32,11 @@
  * of a table, or disabled it: to the element of the same action in the same row, else to an enabled one of the same
  * action, else to the table; and registers `antilia-table-top({ id })`, which scrolls a table whose top is above the
  * window back into sight. It listens to the document's clicks, changes, keys and focus, so a table an update brings
- * works with nothing started for it. It writes no markup: it sets properties, classes and the styles of the layout.
+ * works with nothing started for it. It writes no markup but copies of a row template filled with rows of JSON: it sets
+ * properties, classes and the styles of the layout.
  */
 
-import type { Adapter, Fields, Unsubscribe } from './adapter.js';
+import { type Adapter, type Fields, sameOrigin, type Unsubscribe } from './adapter.js';
 
 /** The attribute of a table's <table>. */
 const TABLE = 'data-antilia-table';
@@ -127,6 +128,50 @@ export const EVENT = 'action';
 /** The function the server's answers call to scroll a table back into sight. */
 export const TOP = 'antilia-table-top';
 
+export const ROWS_CALL = 'antilia-table-rows';
+
+const TEMPLATE = 'template.ant-data-table-row-template';
+
+const ROWS_URL = 'data-dt-rows';
+
+const FIRST = 'data-dt-first';
+
+const COUNT = 'data-dt-count';
+
+const ITEM_COUNT = 'data-dt-item-count';
+
+const RECOUNT = 'data-dt-recount';
+
+const POLL = 'data-dt-poll';
+
+export const POLL_PATTERN = /^[1-9]\d{3,6}$/;
+
+const FIELD = 'data-dt-field';
+
+const CHECKED = 'data-dt-checked';
+
+const FILLS = 'data-dt-attr-';
+
+const FILLED: Readonly<Record<string, readonly string[] | null>> = {
+	'aria-label': null,
+	'aria-description': null,
+	title: null,
+	alt: ['img', 'area', 'input'],
+	value: ['input', 'option', 'button', 'progress', 'meter']
+};
+
+const ROWS_ERROR = 'tr.ant-data-table-rows-error';
+
+const ACTION_DISABLED = 'ant-data-table-action-disabled';
+
+const UNAVAILABLE = 'data-dt-unavailable';
+
+export const COUNT_MOST = 1000;
+
+export const TEXT_MOST = 1000;
+
+export const ANSWER_MOST = 4_000_000;
+
 /** The element of a table that had the focus last, with what finds its like after an update. */
 interface Focused {
 	element: Element;
@@ -150,6 +195,8 @@ interface Page {
 	fitted: WeakSet<Element>;
 	/** Aborted as the module stops: its listeners. */
 	listening: AbortController;
+	fetching: Map<Element, AbortController>;
+	polls: Map<Element, ReturnType<typeof setTimeout>>;
 }
 
 /** The documents started, with what stops each. */
@@ -372,6 +419,10 @@ function seen(page: Page, entries: IntersectionObserverEntry[]): void {
 	for (const entry of entries) {
 		const table = tableOf(entry.target);
 		if (!entry.isIntersecting || !table || page.loading.has(table) || !entry.target.isConnected) {
+			continue;
+		}
+		if (templateOf(table)) {
+			load(page, table, true);
 			continue;
 		}
 		const link = entry.target.querySelector(`[${ACTION}]`);
@@ -627,6 +678,429 @@ function arrange(page: Page): void {
 	}
 }
 
+interface Row {
+	key: string;
+	number: number | null;
+	selected: boolean | null;
+	data: Record<string, unknown>;
+	hidden: string[];
+	disabled: Map<string, string>;
+}
+
+interface Answer {
+	rows: Row[];
+	itemCount: number;
+	currentPage: number | null;
+	footer: Record<string, unknown> | null | undefined;
+	top: boolean;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isCount(value: unknown, least: number): value is number {
+	return typeof value === 'number' && Number.isInteger(value) && value >= least;
+}
+
+function rowOf(sent: unknown): Row | null {
+	if (!isObject(sent)) {
+		return null;
+	}
+	const { key, number, selected, data, hiddenActions, disabledActions } = sent;
+	if (typeof key !== 'string' || key === '' || Array.from(key).length > VALUE_MOST || !isObject(data)
+		|| (number !== undefined && !isCount(number, 1)) || (selected !== undefined && typeof selected !== 'boolean')
+		|| (hiddenActions !== undefined && !(Array.isArray(hiddenActions)
+			&& hiddenActions.every((each) => typeof each === 'string')))
+		|| (disabledActions !== undefined && !(isObject(disabledActions)
+			&& Object.values(disabledActions).every((each) => typeof each === 'string')))) {
+		return null;
+	}
+	return {
+		key,
+		number: number ?? null,
+		selected: selected ?? null,
+		data,
+		hidden: (hiddenActions as string[] | undefined) ?? [],
+		disabled: new Map(Object.entries((disabledActions as Record<string, string> | undefined) ?? {})
+			.map(([name, reason]) => [name, cut(reason)]))
+	};
+}
+
+export function answerOf(sent: unknown, most: number): Answer | null {
+	if (!isObject(sent) || !Array.isArray(sent.rows) || sent.rows.length > COUNT_MOST || !isCount(sent.itemCount, 0)
+		|| (sent.currentPage !== undefined && !isCount(sent.currentPage, 0))
+		|| (sent.footer !== undefined && sent.footer !== null && !isObject(sent.footer))
+		|| (sent.top !== undefined && typeof sent.top !== 'boolean')) {
+		return null;
+	}
+	const rows = sent.rows.map(rowOf);
+	if (rows.some((row) => row === null)) {
+		return null;
+	}
+	return {
+		rows: (rows as Row[]).slice(0, Math.max(0, most)),
+		itemCount: sent.itemCount,
+		currentPage: (sent.currentPage as number | undefined) ?? null,
+		footer: sent.footer as Record<string, unknown> | null | undefined,
+		top: sent.top === true
+	};
+}
+
+function cut(text: string): string {
+	return text.length > TEXT_MOST ? Array.from(text).slice(0, TEXT_MOST).join('') : text;
+}
+
+function textOf(value: unknown): string {
+	if (typeof value === 'string') {
+		return cut(value);
+	}
+	return (typeof value === 'number' && Number.isFinite(value)) || typeof value === 'boolean' ? String(value) : '';
+}
+
+function valueAt(data: unknown, path: string): unknown {
+	let value = data;
+	for (const name of path.split('.')) {
+		if (typeof value !== 'object' || value === null || !Object.hasOwn(value, name)) {
+			return undefined;
+		}
+		value = (value as Record<string, unknown>)[name];
+	}
+	return value;
+}
+
+function rowValue(row: Row, path: string): unknown {
+	switch (path) {
+		case '@number':
+			return row.number;
+		case '@key':
+			return row.key;
+		case '@selected':
+			return row.selected === true;
+		default:
+			return valueAt(row.data, path);
+	}
+}
+
+function numberOr(value: string | null, otherwise: number): number {
+	return value !== null && /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : otherwise;
+}
+
+function setFilled(element: Element, name: string, text: string): void {
+	const on = FILLED[name];
+	const tag = element.localName;
+	if (on === undefined || (on !== null && !on.includes(tag))) {
+		return;
+	}
+	if (name === 'value' && (tag === 'progress' || tag === 'meter')) {
+		const value = numberOr(text, NaN);
+		const least = tag === 'meter' ? numberOr(element.getAttribute('min'), 0) : 0;
+		if (value >= least && value <= numberOr(element.getAttribute('max'), 1)) {
+			element.setAttribute(name, text);
+		} else {
+			element.removeAttribute(name);
+		}
+		return;
+	}
+	element.setAttribute(name, text);
+}
+
+function fill(element: Element, of: (path: string) => unknown): void {
+	for (const field of element.querySelectorAll(`[${FIELD}]`)) {
+		field.textContent = textOf(of(field.getAttribute(FIELD)!));
+	}
+	const filling = Object.keys(FILLED).map((name) => `[${FILLS}${name}]`).join(', ');
+	for (const each of element.querySelectorAll(filling)) {
+		for (const name of Object.keys(FILLED)) {
+			const pattern = each.getAttribute(`${FILLS}${name}`);
+			if (pattern !== null) {
+				setFilled(each, name, cut(pattern.replace(/\{\{\s*([^{}\s]+)\s*\}\}/g, (_, path: string) => textOf(of(path)))));
+			}
+		}
+	}
+	for (const box of element.querySelectorAll<HTMLInputElement>(`input[${CHECKED}]`)) {
+		box.checked = box.defaultChecked = of(box.getAttribute(CHECKED)!) === true;
+	}
+}
+
+function restrict(copy: Element, row: Row): void {
+	for (const element of Array.from(copy.querySelectorAll(`[${ACTION}]`))) {
+		const action = element.getAttribute(ACTION)!;
+		const hidden = row.hidden.includes(action);
+		const reason = row.disabled.get(action);
+		if (!hidden && reason === undefined) {
+			continue;
+		}
+		if (element.getAttribute(UNAVAILABLE) === 'text') {
+			element.replaceWith(...Array.from(element.childNodes));
+		} else if (hidden) {
+			element.remove();
+		} else {
+			element.setAttribute('aria-disabled', 'true');
+			element.classList.add(ACTION_DISABLED);
+			if (reason) {
+				element.setAttribute('title', reason);
+				element.setAttribute('aria-description', reason);
+			}
+		}
+	}
+}
+
+function templateOf(table: Element): HTMLTemplateElement | null {
+	return Array.from(table.querySelectorAll<HTMLTemplateElement>(TEMPLATE)).find((each) => tableOf(each) === table)
+		?? null;
+}
+
+function selectedClasses(table: Element): string[] {
+	return (table.getAttribute(SELECTED_CLASS) ?? 'selected').split(/\s+/).filter(Boolean);
+}
+
+function copyOf(template: HTMLTemplateElement, row: Row & { selected: boolean }, index: number, classes: string[]):
+	Element | null {
+	const source = Array.from(template.content.children).find((each) => each.localName === 'tr');
+	if (!source) {
+		return null;
+	}
+	const copy = template.ownerDocument.importNode(source, true);
+	copy.setAttribute('data-key', row.key);
+	if (row.number !== null) {
+		copy.setAttribute('data-number', String(row.number));
+	}
+	fill(copy, (path) => rowValue(row, path));
+	restrict(copy, row);
+	copy.classList.add(index % 2 === 0 ? 'even' : 'odd');
+	const box = boxOf(copy);
+	if (box) {
+		box.checked = box.defaultChecked = row.selected;
+	}
+	classes.forEach((name) => copy.classList.toggle(name, row.selected));
+	return copy;
+}
+
+function isSelected(row: Element, classes: string[]): boolean {
+	return boxOf(row)?.checked ?? classes.every((name) => row.classList.contains(name));
+}
+
+function markPageBox(table: Element): void {
+	const boxes = rowsOf(table).map(boxOf).filter((box): box is HTMLInputElement => box !== null);
+	const pageBox = Array.from(table.querySelectorAll<HTMLInputElement>(PAGE_BOX)).find((box) => tableOf(box) === table);
+	if (pageBox) {
+		const checked = boxes.filter((box) => box.checked).length;
+		pageBox.defaultChecked = boxes.length > 0 && checked === boxes.length;
+		pageBox.toggleAttribute(INDETERMINATE, checked > 0 && checked < boxes.length);
+	}
+}
+
+function count(template: Element, name: string): number | null {
+	const value = template.getAttribute(name);
+	return value !== null && /^\d{1,15}$/.test(value) ? Number(value) : null;
+}
+
+function windowOf(table: Element, template: Element, more: boolean): { first: number; count: number } {
+	const first = count(template, FIRST) ?? 0;
+	const size = Math.min(COUNT_MOST, Math.max(1, count(template, COUNT) ?? COUNT_MOST));
+	const shown = rowsOf(table).length;
+	return more ? { first: first + shown, count: size } : { first, count: Math.min(COUNT_MOST, Math.max(size, shown)) };
+}
+
+function errorOf(table: Element): HTMLElement | null {
+	return Array.from(table.querySelectorAll<HTMLElement>(ROWS_ERROR)).find((each) => tableOf(each) === table) ?? null;
+}
+
+function failed(table: Element): void {
+	table.removeAttribute('aria-busy');
+	const error = errorOf(table);
+	if (error) {
+		error.hidden = false;
+	}
+}
+
+function show(page: Page, table: HTMLElement, template: HTMLTemplateElement, answer: Answer, more: boolean): void {
+	table.removeAttribute('aria-busy');
+	const body = template.parentElement!;
+	const classes = selectedClasses(table);
+	const shown = rowsOf(table);
+	const selected = new Set(shown.filter((row) => isSelected(row, classes)).map((row) => row.getAttribute('data-key')));
+	if (!more) {
+		shown.forEach((row) => row.remove());
+	}
+	const last = Array.from(body.children).find((each) => each.matches(`tr.${MORE}`)) ?? null;
+	const before = more ? shown.length : 0;
+	answer.rows.forEach((row, index) => {
+		const copy = copyOf(template, { ...row, selected: row.selected ?? selected.has(row.key) }, before + index, classes);
+		if (copy) {
+			body.insertBefore(copy, last);
+		}
+	});
+	markPageBox(table);
+	if (last && rowsOf(table).length >= answer.itemCount) {
+		unwatch(page, last);
+		last.remove();
+	}
+	const footer = Array.from(table.querySelectorAll('tfoot > tr.ant-data-table-footer'))
+		.find((each) => tableOf(each) === table);
+	if (footer && answer.footer !== undefined) {
+		fill(footer, (path) => valueAt(answer.footer, path));
+	}
+	const error = errorOf(table);
+	if (error) {
+		error.hidden = true;
+	}
+	const items = count(template, ITEM_COUNT);
+	const size = count(template, COUNT);
+	const current = size ? Math.floor((count(template, FIRST) ?? 0) / size) : null;
+	if ((items !== null && items !== answer.itemCount)
+		|| (!more && current !== null && answer.currentPage !== null && answer.currentPage !== current)) {
+		template.setAttribute(ITEM_COUNT, String(answer.itemCount));
+		send(page, template, template.getAttribute(RECOUNT));
+	}
+	if (answer.top && table.getBoundingClientRect().top < 0) {
+		table.scrollIntoView({ block: 'start' });
+	}
+	updated(page);
+}
+
+function load(page: Page, table: HTMLElement, more = false): void {
+	const template = templateOf(table);
+	if (!template || (more && page.fetching.has(table))) {
+		return;
+	}
+	page.fetching.get(table)?.abort();
+	const asked = windowOf(table, template, more);
+	const url = page.adapter.resourceUrl(template.getAttribute(ROWS_URL) ?? '', asked);
+	if (url === null) {
+		page.fetching.delete(table);
+		failed(table);
+		return;
+	}
+	const controller = new AbortController();
+	page.fetching.set(table, controller);
+	table.setAttribute('aria-busy', 'true');
+	const ours = (): boolean => page.fetching.get(table) === controller;
+	fetch(url, {
+		signal: controller.signal,
+		credentials: 'same-origin',
+		cache: 'no-store',
+		headers: { ...page.adapter.headers(), Accept: 'application/json' }
+	})
+		.then((response) => {
+			const length = Number(response.headers.get('Content-Length') ?? 0);
+			if (!response.ok || !/^application\/json\b/i.test(response.headers.get('Content-Type') ?? '')
+				|| length > ANSWER_MOST) {
+				throw new Error(`the rows were not answered: ${response.status}`);
+			}
+			return response.text();
+		})
+		.then((text) => {
+			if (text.length > ANSWER_MOST) {
+				throw new Error('the rows answered are too long');
+			}
+			const answer = answerOf(JSON.parse(text), asked.count);
+			if (!answer) {
+				throw new Error('the rows answered are of another shape');
+			}
+			if (ours()) {
+				page.fetching.delete(table);
+				if (table.isConnected) {
+					show(page, table, template, answer, more);
+				}
+			}
+		})
+		.catch(() => {
+			if (ours()) {
+				page.fetching.delete(table);
+				failed(table);
+			}
+		});
+}
+
+function lengthOf(value: unknown): number {
+	try {
+		return JSON.stringify(value)?.length ?? Infinity;
+	} catch {
+		return Infinity;
+	}
+}
+
+function replaceRow(page: Page, table: HTMLElement, template: HTMLTemplateElement, row: Row): void {
+	const rows = rowsOf(table);
+	const shown = rows.find((each) => each.getAttribute('data-key') === row.key);
+	if (!shown) {
+		return;
+	}
+	const kept = Number(shown.getAttribute('data-number'));
+	const copy = copyOf(template, { ...row, number: row.number ?? (kept >= 1 ? kept : null),
+		selected: row.selected ?? isSelected(shown, selectedClasses(table)) }, rows.indexOf(shown), selectedClasses(table));
+	if (copy) {
+		shown.replaceWith(copy);
+		markPageBox(table);
+		updated(page);
+	}
+}
+
+function rowsCalled(page: Page, sent: unknown): void {
+	const { id, answer, row } = isObject(sent) ? sent : {};
+	const table = typeof id === 'string' ? page.document.getElementById(id) : null;
+	const template = table && tableOf(table) === table ? templateOf(table) : null;
+	if (!table || !template) {
+		return;
+	}
+	if (row !== undefined) {
+		const read = lengthOf(row) > ANSWER_MOST ? null : rowOf(row);
+		if (read) {
+			replaceRow(page, table, template, read);
+		} else {
+			failed(table);
+		}
+		return;
+	}
+	if (answer === undefined) {
+		load(page, table);
+		return;
+	}
+	page.fetching.get(table)?.abort();
+	page.fetching.delete(table);
+	const read = lengthOf(answer) > ANSWER_MOST ? null : answerOf(answer, windowOf(table, template, false).count);
+	if (read) {
+		show(page, table, template, read, false);
+	} else {
+		failed(table);
+	}
+}
+
+function poll(page: Page, table: HTMLElement, template: Element): void {
+	const every = template.getAttribute(POLL);
+	if (page.polls.has(table) || every === null || !POLL_PATTERN.test(every)) {
+		return;
+	}
+	page.polls.set(table, setTimeout(() => {
+		page.polls.delete(table);
+		if (table.isConnected) {
+			if (!page.fetching.has(table)) {
+				load(page, table);
+			}
+			poll(page, table, template);
+		}
+	}, Number(every)));
+}
+
+function scan(page: Page): void {
+	for (const table of page.document.querySelectorAll<HTMLElement>(`table[${TABLE}]`)) {
+		const template = templateOf(table);
+		if (!template) {
+			continue;
+		}
+		if (sameOrigin(template.getAttribute(ROWS_URL), page.document) === null) {
+			failed(table);
+			continue;
+		}
+		if (table.getAttribute('aria-busy') === 'true' && !page.fetching.has(table)) {
+			load(page, table);
+		}
+		poll(page, table, template);
+	}
+}
+
 /** After each call: the checkboxes' states, the tables' focus, their last rows watched anew, layout and overlays. */
 function updated(page: Page): void {
 	mark(page.document);
@@ -641,6 +1115,7 @@ function updated(page: Page): void {
 	arrange(page);
 	place(page.document);
 	page.document.querySelectorAll(`table[${TABLE}] ${CHOOSER}`).forEach(updateChooser);
+	scan(page);
 }
 
 /**
@@ -665,7 +1140,9 @@ export function startDataTable(adapter: Adapter, document: Document = window.doc
 		focused: null,
 		resizing: null,
 		fitted: new WeakSet(),
-		listening: new AbortController()
+		listening: new AbortController(),
+		fetching: new Map(),
+		polls: new Map()
 	};
 	if (typeof view.IntersectionObserver === 'function') {
 		page.observer = new view.IntersectionObserver((entries) => seen(page, entries));
@@ -686,6 +1163,7 @@ export function startDataTable(adapter: Adapter, document: Document = window.doc
 	document.addEventListener('keydown', (event) => pressed(page, event), { signal });
 	const unsubscribe = [
 		adapter.register(TOP, (sent) => top(page, sent)),
+		adapter.register(ROWS_CALL, (sent) => rowsCalled(page, sent)),
 		adapter.onCall((call, phase) => {
 			if (phase === 'done') {
 				const table = tableOf(call.element);
@@ -701,12 +1179,16 @@ export function startDataTable(adapter: Adapter, document: Document = window.doc
 	watch(page, document);
 	arrange(page);
 	place(document);
+	scan(page);
 	const stop = (): void => {
 		if (started.get(document) === stop) {
 			started.delete(document);
 			page.listening.abort();
 			page.observer?.disconnect();
 			page.resizing?.disconnect();
+			page.fetching.forEach((each) => each.abort());
+			page.fetching.clear();
+			page.polls.forEach((each) => clearTimeout(each));
 			unsubscribe.forEach((each) => each());
 		}
 	};
