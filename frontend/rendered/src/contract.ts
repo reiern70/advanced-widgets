@@ -38,6 +38,8 @@ export interface Part {
 	look?: string;
 	/** AW's classes it has in every state. */
 	classes?: string[];
+	/** The only classes it may have besides `classes` and its states' own; any when left out. */
+	'optional-classes'?: string[];
 	/** The tags it may have, lower case; any when left out. */
 	tags?: string[];
 	/** Its attributes, by their names. */
@@ -186,8 +188,8 @@ function eventAttributes(contract: Contract, part: Part): string[] {
 		.map(({ name }) => `data-antilia-on-${name}`);
 }
 
-/** @returns the problems of a part found in a fixture */
-function checkPart(contract: Contract, part: Part, element: Element): string[] {
+/** @returns the problems of a part found in a fixture, which has the state's classes too */
+function checkPart(contract: Contract, part: Part, element: Element, stated: string[] = []): string[] {
 	const problems: string[] = [];
 	const tag = element.tagName.toLowerCase();
 	if (part.tags && !part.tags.includes(tag)) {
@@ -196,6 +198,13 @@ function checkPart(contract: Contract, part: Part, element: Element): string[] {
 	for (const name of part.classes ?? []) {
 		if (!element.classList.contains(name)) {
 			problems.push(`${part.name} has no class ${name}`);
+		}
+	}
+	const optional = part['optional-classes'];
+	const classes = [...(part.classes ?? []), ...(optional ?? []), ...stated];
+	for (const name of optional ? Array.from(element.classList) : []) {
+		if (!classes.includes(name)) {
+			problems.push(`${part.name} has the class ${name}, which the contract does not allow`);
 		}
 	}
 	for (const [name, rule] of Object.entries(part.attributes ?? {})) {
@@ -241,7 +250,7 @@ export function checkFixture(contract: Contract, state: string, html: string): s
 		} else if (!element) {
 			problems.push(`${state} has no ${name} (${part.selector})`);
 		} else {
-			problems.push(...checkPart(contract, part, element));
+			problems.push(...checkPart(contract, part, element, expected.classes?.[name]));
 		}
 	}
 	for (const name of expected.optional ?? []) {
@@ -250,7 +259,7 @@ export function checkFixture(contract: Contract, state: string, html: string): s
 		if (!part) {
 			problems.push(`${state} names ${name}, which is no part`);
 		} else if (element) {
-			problems.push(...checkPart(contract, part, element));
+			problems.push(...checkPart(contract, part, element, expected.classes?.[name]));
 		}
 	}
 	for (const name of expected.absent ?? []) {

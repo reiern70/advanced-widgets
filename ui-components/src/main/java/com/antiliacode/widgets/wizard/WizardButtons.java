@@ -19,7 +19,6 @@ import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.ResourceModel;
 
-import com.antiliacode.widgets.button.AjaxActionButton;
 import com.antiliacode.widgets.button.ButtonBehavior.Variant;
 import com.antiliacode.widgets.icon.IIcon;
 import com.antiliacode.widgets.icon.SvgIcon;
@@ -46,7 +45,7 @@ final class WizardButtons
 			private static final long serialVersionUID = 1L;
 
 			@Override
-			public void onClick(AjaxRequestTarget target)
+			protected void onSubmit(AjaxRequestTarget target)
 			{
 				wizard.first(target);
 			}
@@ -72,7 +71,7 @@ final class WizardButtons
 			private static final long serialVersionUID = 1L;
 
 			@Override
-			public void onClick(AjaxRequestTarget target)
+			protected void onSubmit(AjaxRequestTarget target)
 			{
 				wizard.previous(target);
 			}
@@ -103,7 +102,7 @@ final class WizardButtons
 			private static final long serialVersionUID = 1L;
 
 			@Override
-			public void onClick(AjaxRequestTarget target)
+			protected void onSubmit(AjaxRequestTarget target)
 			{
 				wizard.cancel(target);
 			}
@@ -188,10 +187,8 @@ final class WizardButtons
 		}.setVariant(Variant.PRIMARY);
 	}
 
-	/**
-	 * A default button submitting nothing, shown and enabled as the step shown says.
-	 */
-	private abstract static class ActionButton<T> extends AjaxActionButton
+	/** A default button submitting nothing, shown and enabled as the step shown says. */
+	private abstract static class ActionButton<T> extends WizardSubmitButton
 	{
 		private static final long serialVersionUID = 1L;
 
@@ -199,8 +196,9 @@ final class WizardButtons
 
 		ActionButton(String id, String kind, IIcon icon, Wizard<T> wizard)
 		{
-			super(id, new ResourceModel("Wizard." + kind));
+			super(id, new ResourceModel("Wizard." + kind), wizard.getForm());
 			this.wizard = wizard;
+			setDefaultFormProcessing(false);
 			setIcon(icon);
 			add(AttributeModifier.append("class", CLASS_PREFIX + kind));
 		}
