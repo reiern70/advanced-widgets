@@ -14,10 +14,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type Adapter, type Call, type CallPhase, type Fields, noServer, type Unsubscribe } from '../src/adapter.js';
+import { type Adapter, type Call, type CallPhase, type Fields, noServer, sameOrigin, type Unsubscribe, withQuery } from
+	'../src/adapter.js';
 import { checkFixture, type Contract } from '../src/contract.js';
-import { EVENT, HEIGHT_PATTERN, measureColumns, startDataTable, TOP, VALUE_MOST, WIDTH_PATTERN } from
-	'../src/data-table.js';
+import { ANSWER_MOST, COUNT_MOST, EVENT, HEIGHT_PATTERN, measureColumns, POLL_PATTERN, ROWS_CALL, startDataTable,
+	TEXT_MOST, TOP, VALUE_MOST, WIDTH_PATTERN } from '../src/data-table.js';
 import { startDataTable as exported } from '../src/index.js';
 import table from '../contract/data-table.json';
 
@@ -83,7 +84,12 @@ function fake() {
 		onNodeRemoving: vi.fn((listener: (element: Element) => void) => {
 			removing.push(listener);
 			return () => stopped.push('removing');
-		})
+		}),
+		resourceUrl: (url: string, fields?: Fields) => {
+			const own = sameOrigin(url, document);
+			return own === null ? null : withQuery(own, fields);
+		},
+		headers: () => ({ 'X-Checked': 'yes' })
 	};
 	return server;
 }
@@ -176,6 +182,7 @@ function update(html: string): HTMLElement {
 beforeEach(() => {
 	server = fake();
 	Observer.last = null;
+	vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => undefined)));
 });
 
 afterEach(() => {
@@ -183,6 +190,8 @@ afterEach(() => {
 	stop = undefined;
 	document.body.innerHTML = '';
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+	vi.useRealTimers();
 	delete (window as { IntersectionObserver?: unknown }).IntersectionObserver;
 });
 
@@ -522,7 +531,8 @@ describe('the call antilia-table-top', () => {
 
 		expect(TOP).toBe('antilia-table-top');
 		expect(server.adapter.register).toHaveBeenCalledWith(TOP, expect.any(Function));
-		expect(CONTRACT.calls).toEqual([{ name: TOP, fields: ['id'] }]);
+		expect(server.adapter.register).toHaveBeenCalledWith(ROWS_CALL, expect.any(Function));
+		expect(CONTRACT.calls).toEqual([{ name: TOP, fields: ['id'] }, { name: ROWS_CALL, fields: ['id', 'answer', 'row'] }]);
 		expect(CONTRACT.events).toEqual([{ name: EVENT, part: 'root', fields: ['action', 'key', 'value'] }]);
 	});
 
@@ -1064,7 +1074,7 @@ describe('the module', () => {
 		click($('a.next'));
 
 		expect(server.fired).toHaveLength(1);
-		expect(server.adapter.register).toHaveBeenCalledTimes(1);
+		expect(server.adapter.register).toHaveBeenCalledTimes(2);
 	});
 
 	it('stops listening, calling and watching, once', () => {
@@ -1079,7 +1089,7 @@ describe('the module', () => {
 
 		expect(server.fired).toEqual([]);
 		expect(observer.disconnected).toBe(true);
-		expect(server.stopped).toEqual([`register ${TOP}`, 'call', 'removing']);
+		expect(server.stopped).toEqual([`register ${TOP}`, `register ${ROWS_CALL}`, 'call', 'removing']);
 
 		stop = startDataTable(server.adapter);
 		click($('a.ant-data-table-sort'));
@@ -1101,5 +1111,498 @@ describe('the module', () => {
 		own();
 		click($('a.next', other));
 		expect(server.fired).toHaveLength(2);
+	});
+});
+
+const ANSWERS = import.meta.glob<unknown>('../contract/data-table/rows/answer-*.json', { import: 'default',
+	eager: true });
+
+function answer(name: string): Record<string, unknown> {
+	return structuredClone(ANSWERS[`../contract/data-table/rows/${name}`]) as Record<string, unknown>;
+}
+
+function answering(body: unknown, init: ResponseInit = {}): ReturnType<typeof vi.fn> {
+	const fetched = vi.fn(() => Promise.resolve(new Response(typeof body === 'string' ? body : JSON.stringify(body),
+		{ status: 200, headers: { 'Content-Type': 'application/json;charset=UTF-8' }, ...init })));
+	vi.stubGlobal('fetch', fetched);
+	return fetched;
+}
+
+function tableOf(name: string): HTMLElement {
+	const holder = document.createElement('div');
+	holder.innerHTML = fixture(name);
+	return holder.firstElementChild as HTMLElement;
+}
+
+function settled(): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+async function idle(): Promise<void> {
+	await vi.waitFor(() => expect($('table').hasAttribute('aria-busy')).toBe(false));
+	await settled();
+}
+
+function templated(row: string, attributes = ''): string {
+	return fixture('json-loading.html').replace(/<template([^>]*)><tr>.*<\/tr><\/template>/,
+		`<template$1${attributes}><tr>${row}</tr></template>`);
+}
+
+function rowAnswer(data: Record<string, unknown>, more: Record<string, unknown> = {}): Record<string, unknown> {
+	return { rows: [{ key: '1', number: 1, data, ...more }], itemCount: 900, currentPage: 0 };
+}
+
+describe('a table of a row template', () => {
+	it('fetches its rows while it is busy, and shows them as the server writes them', async () => {
+		const fetched = answering(answer('answer-page.json'));
+		page(fixture('json-loading.html'));
+		await idle();
+
+		expect($('table').isEqualNode(tableOf('json-paged.html'))).toBe(true);
+		expect(checkFixture(CONTRACT, 'json-paged', document.body.innerHTML)).toEqual([]);
+		expect(fetched).toHaveBeenCalledTimes(1);
+		const [url, init] = fetched.mock.calls[0] as unknown as [string, RequestInit];
+		expect(url).toBe('/people/rows?first=0&count=3');
+		expect(init).toMatchObject({ credentials: 'same-origin', cache: 'no-store',
+			headers: { 'X-Checked': 'yes', Accept: 'application/json' } });
+		expect($<HTMLInputElement>('input.ant-data-table-select-page').indeterminate).toBe(true);
+		expect(server.fired).toEqual([]);
+	});
+
+	it('fetches nothing while it is not busy, and writes nothing into it', async () => {
+		page(fixture('json-paged.html'));
+		await settled();
+
+		expect(fetch).not.toHaveBeenCalled();
+		expect(document.body.innerHTML).toBe(fixture('json-paged.html'));
+	});
+
+	it('takes the rows of the call, or fetches them again without, all those shown', async () => {
+		page(fixture('json-loading.html'));
+		const pending = (vi.mocked(fetch).mock.calls[0] as unknown as [string, RequestInit])[1].signal!;
+
+		server.call({ id: 'people', answer: answer('answer-page.json') }, ROWS_CALL);
+
+		expect(pending.aborted).toBe(true);
+		expect($('table').isEqualNode(tableOf('json-paged.html'))).toBe(true);
+
+		const fetched = answering(answer('answer-page.json'));
+		const template = $('template');
+		template.setAttribute('data-dt-count', '2');
+		server.call({ id: 'people' }, ROWS_CALL);
+		await idle();
+		expect(fetched.mock.calls[0]).toEqual(['/people/rows?first=0&count=3', expect.anything()]);
+		expect($('table').isEqualNode(tableOf('json-paged.html').cloneNode(true))).toBe(false);
+		template.setAttribute('data-dt-count', '3');
+		expect($('table').isEqualNode(tableOf('json-paged.html'))).toBe(true);
+	});
+
+	it('leaves a call alone that names no table of a row template', () => {
+		page(fixture('paged.html') + fixture('json-paged.html').replace('id="people"', 'id="json"'));
+
+		for (const sent of [null, 'people', { id: 3 }, { id: 'nobody' }, { id: 'people', answer: answer('answer-empty.json') }]) {
+			server.call(sent, ROWS_CALL);
+		}
+
+		expect(document.body.innerHTML).toBe(fixture('paged.html') +
+			fixture('json-paged.html').replace('id="people"', 'id="json"'));
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it('keeps its rows and shows the error when the rows are not answered, or not of the shape', async () => {
+		const failures: Array<[unknown, ResponseInit?]> = [
+			[answer('answer-page.json'), { status: 500 }],
+			[answer('answer-page.json'), { headers: { 'Content-Type': 'text/html' } }],
+			[answer('answer-page.json'), { headers: { 'Content-Type': 'application/json',
+				'Content-Length': String(ANSWER_MOST + 1) } }],
+			[`{"rows": [], "itemCount": 0, "pad": "${'x'.repeat(ANSWER_MOST)}"}`],
+			['{"rows": ['],
+			[{ error: 'The rows could not be loaded.' }],
+			[{ ...answer('answer-page.json'), itemCount: -1 }],
+			[{ ...answer('answer-page.json'), rows: [{ key: 'x'.repeat(VALUE_MOST + 1), data: {} }] }]
+		];
+		for (const [body, init] of failures) {
+			answering(body, init);
+			page(fixture('json-paged.html'));
+			server.call({ id: 'people' }, ROWS_CALL);
+			await idle();
+
+			expect($('table').isEqualNode(tableOf('json-error.html')), JSON.stringify(init)).toBe(true);
+			stop!();
+		}
+		vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('offline'))));
+		page(fixture('json-paged.html'));
+		server.call({ id: 'people' }, ROWS_CALL);
+		await idle();
+		expect($('table').isEqualNode(tableOf('json-error.html'))).toBe(true);
+		expect(checkFixture(CONTRACT, 'json-error', document.body.innerHTML)).toEqual([]);
+
+		answering(answer('answer-page.json'));
+		server.call({ id: 'people' }, ROWS_CALL);
+		await idle();
+		expect($('table').isEqualNode(tableOf('json-paged.html'))).toBe(true);
+	});
+
+	it('checks an answer of the call as one fetched', () => {
+		page(fixture('json-paged.html'));
+		const cyclic: Record<string, unknown> = { rows: [], itemCount: 0 };
+		cyclic.self = cyclic;
+
+		for (const sent of [{ rows: 'none' }, cyclic, { rows: [], itemCount: 0, pad: 'x'.repeat(ANSWER_MOST) }]) {
+			document.body.innerHTML = fixture('json-paged.html');
+			server.call({ id: 'people', answer: sent }, ROWS_CALL);
+			expect($('table').isEqualNode(tableOf('json-error.html'))).toBe(true);
+		}
+	});
+
+	it('shows the error at once, and fetches nothing, for rows of another origin', async () => {
+		page(fixture('json-loading.html').replace('data-dt-rows="/people/rows"',
+			'data-dt-rows="https://elsewhere.example/rows"'));
+		server.call({ id: 'people' }, ROWS_CALL);
+		await settled();
+
+		expect(fetch).not.toHaveBeenCalled();
+		expect($('tr.ant-data-table-rows-error').hidden).toBe(false);
+		expect($('table').hasAttribute('aria-busy')).toBe(false);
+	});
+
+	it('shows the rows asked for at most, and texts of TEXT_MOST at most', () => {
+		page(fixture('json-paged.html'));
+		const long = 'é'.repeat(TEXT_MOST + 5);
+		const rows = Array.from({ length: 5 }, (_, index) => ({ key: `k${index}`, data: { name: long },
+			disabledActions: { greet: long } }));
+
+		server.call({ id: 'people', answer: { rows, itemCount: 900, currentPage: 0 } }, ROWS_CALL);
+
+		expect(Array.from(document.querySelectorAll('tr[data-key]'), (row) => row.getAttribute('data-key')))
+			.toEqual(['k0', 'k1', 'k2']);
+		expect($('tr[data-key="k0"] td.name').textContent).toBe('é'.repeat(TEXT_MOST));
+		expect($('tr[data-key="k0"] td.name').title).toBe('é'.repeat(TEXT_MOST));
+		expect($('tr[data-key="k0"] button').getAttribute('aria-description')).toBe('é'.repeat(TEXT_MOST));
+		expect($('tr[data-key="k0"]').hasAttribute('data-number')).toBe(false);
+		expect(COUNT_MOST).toBe(1000);
+	});
+
+	it('asks for COUNT_MOST rows at most', async () => {
+		const fetched = answering({ rows: [], itemCount: 900, currentPage: 0 });
+		page(fixture('json-loading.html').replace('data-dt-count="3"', 'data-dt-count="5000"'));
+		await idle();
+
+		expect(fetched.mock.calls[0]).toEqual([`/people/rows?first=0&count=${COUNT_MOST}`, expect.anything()]);
+	});
+
+	it('fills texts, and the attributes it may on the elements it may, of a row\'s values', () => {
+		page(templated('<td data-dt-field="a.b"></td><td data-dt-field="@key"></td><td data-dt-field="@selected"></td>'
+			+ '<td data-dt-field="flag"></td><td data-dt-field="list.1"></td><td data-dt-field="nested"></td>'
+			+ '<td data-dt-field="missing.deep"></td><td data-dt-field="inherited"><b>old</b></td>'
+			+ '<td><a href="/x" data-dt-attr-href="javascript:{{a.b}}" data-dt-attr-onclick="{{a.b}}" '
+			+ 'data-dt-attr-style="color: red" data-dt-attr-aria-label="Open {{ a.b }}" '
+			+ 'data-dt-attr-aria-description="{{a.b}}{{a.b}}" data-dt-attr-value="{{a.b}}" '
+			+ 'data-dt-attr-alt="{{a.b}}">a</a></td>'
+			+ '<td><input data-dt-attr-value="{{a.b}}" data-dt-attr-alt="{{flag}}"><img alt="" data-dt-attr-alt="{{a.b}}">'
+			+ '<option data-dt-attr-value="{{list.0}}"></option><button data-dt-attr-value="{{@number}}"></button></td>'));
+
+		server.call({ id: 'people', answer: rowAnswer({ a: { b: 'B <i>' }, flag: false, list: [7, 8.5],
+			nested: { x: 1 } }) }, ROWS_CALL);
+
+		const cells = Array.from(document.querySelectorAll('tr[data-key] td'));
+		expect(cells.slice(0, 8).map((cell) => cell.textContent))
+			.toEqual(['B <i>', '1', 'false', 'false', '8.5', '', '', '']);
+		expect(cells[7].children).toHaveLength(0);
+		const link = $('tr[data-key] a');
+		expect(link.getAttribute('href')).toBe('/x');
+		expect(link.hasAttribute('onclick')).toBe(false);
+		expect(link.hasAttribute('style')).toBe(false);
+		expect(link.hasAttribute('value')).toBe(false);
+		expect(link.hasAttribute('alt')).toBe(false);
+		expect(link.getAttribute('aria-label')).toBe('Open B <i>');
+		expect(link.getAttribute('aria-description')).toBe('B <i>B <i>');
+		expect($('tr[data-key] input').getAttribute('value')).toBe('B <i>');
+		expect($('tr[data-key] input').getAttribute('alt')).toBe('false');
+		expect($('tr[data-key] img').getAttribute('alt')).toBe('B <i>');
+		expect($('tr[data-key] option').getAttribute('value')).toBe('7');
+		expect($('tr[data-key] button').getAttribute('value')).toBe('1');
+	});
+
+	it('sets a gauge\'s value only to a number in its range', () => {
+		const gauges = '<td><progress max="100" value="5" data-dt-attr-value="{{v}}"></progress>'
+			+ '<progress data-dt-attr-value="{{v}}"></progress>'
+			+ '<meter min="10" max="20" value="15" data-dt-attr-value="{{v}}"></meter></td>';
+		const values: Array<[unknown, Array<string | null>]> = [
+			[50, ['50', null, null]],
+			[0.5, ['0.5', '0.5', null]],
+			[15, ['15', null, '15']],
+			[-1, [null, null, null]],
+			[101, [null, null, null]],
+			['1e1', [null, null, null]],
+			['', [null, null, null]],
+			['abc', [null, null, null]]
+		];
+		for (const [value, expected] of values) {
+			page(templated(gauges));
+			server.call({ id: 'people', answer: rowAnswer({ v: value }) }, ROWS_CALL);
+
+			expect(Array.from(document.querySelectorAll('tr[data-key] [data-dt-attr-value]'),
+				(gauge) => gauge.getAttribute('value')), String(value)).toEqual(expected);
+			stop!();
+		}
+	});
+
+	it('checks the boxes of data-dt-checked whose value is true', () => {
+		page(templated('<td><input type="checkbox" data-dt-checked="on"></td>'));
+
+		for (const [on, checked] of [[true, true], ['true', false], [1, false], [null, false]] as const) {
+			server.call({ id: 'people', answer: rowAnswer({ on }) }, ROWS_CALL);
+			const box = $<HTMLInputElement>('tr[data-key] input');
+			expect([box.checked, box.hasAttribute('checked')], String(on)).toEqual([checked, checked]);
+		}
+	});
+
+	it('hides and disables only the actions the template has, the text of those that leave it', () => {
+		page(templated('<td><button type="button" data-dt-action="open" data-dt-unavailable="text">Open <b>it</b>'
+			+ '</button><button type="button" data-dt-action="close" title="Close">Close</button>'
+			+ '<button type="button" data-dt-action="edit">Edit</button></td>'));
+
+		server.call({ id: 'people', answer: rowAnswer({}, { hiddenActions: ['open', 'unknown'],
+			disabledActions: { close: '', unknown: 'No' } }) }, ROWS_CALL);
+		expect($('tr[data-key] td').innerHTML).toBe('Open <b>it</b><button type="button" data-dt-action="close" '
+			+ 'title="Close" aria-disabled="true" class="ant-data-table-action-disabled">Close</button>'
+			+ '<button type="button" data-dt-action="edit">Edit</button>');
+
+		server.call({ id: 'people', answer: rowAnswer({}, { hiddenActions: ['close'],
+			disabledActions: { open: 'Later', edit: 'Locked' } }) }, ROWS_CALL);
+		expect($('tr[data-key] td').innerHTML).toBe('Open <b>it</b><button type="button" data-dt-action="edit" '
+			+ 'aria-disabled="true" class="ant-data-table-action-disabled" title="Locked" aria-description="Locked">'
+			+ 'Edit</button>');
+
+		click($('tr[data-key] button'));
+		expect(server.fired).toEqual([]);
+	});
+
+	it('keeps the selection of a row the answer says nothing of', () => {
+		page(fixture('json-paged.html'));
+		const rows = (answer('answer-page.json').rows as Array<Record<string, unknown>>)
+			.map(({ selected, ...row }) => row);
+
+		server.call({ id: 'people', answer: { rows, itemCount: 900, currentPage: 0 } }, ROWS_CALL);
+		expect(Array.from(document.querySelectorAll('tr.selected'), (row) => row.getAttribute('data-key'))).toEqual(['2']);
+
+		toggle($<HTMLInputElement>('tr[data-key="2"] input'), false);
+		toggle($<HTMLInputElement>('tr[data-key="3"] input'), true);
+		server.call({ id: 'people', answer: { rows, itemCount: 900, currentPage: 0 } }, ROWS_CALL);
+		expect(Array.from(document.querySelectorAll('tr.selected'), (row) => row.getAttribute('data-key'))).toEqual(['3']);
+
+		document.querySelector('table')!.setAttribute('data-dt-selected-class', 'chosen picked');
+		server.call({ id: 'people', answer: { rows: rows.map((row) => ({ ...row, selected: true })), itemCount: 900,
+			currentPage: 0 } }, ROWS_CALL);
+		expect(document.querySelectorAll('tr.chosen.picked')).toHaveLength(3);
+		const pageBox = $<HTMLInputElement>('input.ant-data-table-select-page');
+		expect([pageBox.checked, pageBox.indeterminate, pageBox.hasAttribute('checked')]).toEqual([true, false, true]);
+	});
+
+	it('writes a row of the call again in its place, keeping its number and selection unless it gives them', () => {
+		page(fixture('json-paged.html'));
+		const before = Array.from(document.querySelectorAll('tr[data-key]'));
+
+		server.call({ id: 'people', row: { key: '2', data: { name: 'Person 222' }, hiddenActions: ['greet'] } },
+			ROWS_CALL);
+		const rows = Array.from(document.querySelectorAll('tr[data-key]'));
+		expect(rows[0]).toBe(before[0]);
+		expect(rows[2]).toBe(before[2]);
+		expect(rows[1]).not.toBe(before[1]);
+		expect(rows[1].outerHTML).toBe('<tr data-key="2" data-number="2" class="odd selected">'
+			+ '<td class="ant-data-table-selection"><input type="checkbox" class="ant-data-table-select" '
+			+ 'data-dt-action="_antilia-select" data-dt-action-unchecked="_antilia-deselect" aria-label="Select row" '
+			+ 'checked=""></td><td class="name" data-dt-field="name" data-dt-attr-title="{{name}}, row {{@number}}" '
+			+ 'title="Person 222, row 2">Person 222</td><td class="number" data-dt-field="@number">2</td><td></td></tr>');
+
+		server.call({ id: 'people', row: { key: '2', number: 7, selected: false, data: { name: 'Person 7' } } },
+			ROWS_CALL);
+		expect($('tr[data-key="2"]').className).toBe('odd');
+		expect($('tr[data-key="2"] td.number').textContent).toBe('7');
+		expect($<HTMLInputElement>('input.ant-data-table-select-page').hasAttribute('data-dt-indeterminate')).toBe(false);
+
+		$('tr[data-key="2"]').removeAttribute('data-number');
+		server.call({ id: 'people', row: { key: '2', data: { name: 'Person 2' } } }, ROWS_CALL);
+		expect($('tr[data-key="2"]').hasAttribute('data-number')).toBe(false);
+
+		server.call({ id: 'people', row: { key: '9', data: { name: 'Person 9' } } }, ROWS_CALL);
+		expect(document.querySelectorAll('tr[data-key]')).toHaveLength(3);
+		expect($('tr.ant-data-table-rows-error').hidden).toBe(true);
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it('shows the error for a row of the call of another shape, and keeps the rows', () => {
+		for (const row of [null, { key: '2' }, { key: '', data: {} }, { key: '2', data: { pad: 'x'.repeat(ANSWER_MOST) } }]) {
+			page(fixture('json-paged.html'));
+			server.call({ id: 'people', row }, ROWS_CALL);
+
+			expect($('table').isEqualNode(tableOf('json-error.html')), JSON.stringify(row)?.slice(0, 40)).toBe(true);
+			stop!();
+		}
+	});
+
+	it('sends the recount once when an answer\'s counts are not those shown, with no more than its name', () => {
+		page(fixture('json-paged.html'));
+
+		server.call({ id: 'people', answer: answer('answer-empty.json') }, ROWS_CALL);
+		expect(document.querySelectorAll('tr[data-key]')).toHaveLength(0);
+		expect($('tfoot [data-dt-field="count"]').textContent).toBe('0');
+		expect($('template').getAttribute('data-dt-item-count')).toBe('0');
+		expect(sent()).toEqual([{ action: '_antilia-recount' }]);
+
+		server.call({ id: 'people', answer: answer('answer-empty.json') }, ROWS_CALL);
+		server.call({ id: 'people', answer: { ...answer('answer-empty.json'), currentPage: 2 } }, ROWS_CALL);
+		expect(sent()).toEqual([{ action: '_antilia-recount' }, { action: '_antilia-recount' }]);
+
+		document.body.innerHTML = fixture('json-empty.html');
+		server.call({ id: 'people', answer: answer('answer-empty.json') }, ROWS_CALL);
+		expect($('table').isEqualNode(tableOf('json-empty.html'))).toBe(true);
+		expect(checkFixture(CONTRACT, 'json-empty', document.body.innerHTML)).toEqual([]);
+		expect(sent()).toHaveLength(2);
+	});
+
+	it('leaves its footer as it is without one in the answer, empty with null', () => {
+		page(fixture('json-paged.html'));
+
+		server.call({ id: 'people', answer: { rows: [], itemCount: 900 } }, ROWS_CALL);
+		expect($('tfoot [data-dt-field="count"]').textContent).toBe('900');
+		server.call({ id: 'people', answer: { rows: [], itemCount: 900, footer: null } }, ROWS_CALL);
+		expect($('tfoot [data-dt-field="count"]').textContent).toBe('');
+	});
+
+	it('scrolls back into sight when the answer says so and its top is above the window', () => {
+		page(fixture('json-paged.html'));
+		const scroll = vi.fn();
+		const table = $('table');
+		table.scrollIntoView = scroll;
+		vi.spyOn(table, 'getBoundingClientRect').mockReturnValue({ top: -10 } as DOMRect);
+
+		server.call({ id: 'people', answer: answer('answer-page.json') }, ROWS_CALL);
+		expect(scroll).not.toHaveBeenCalled();
+		server.call({ id: 'people', answer: { ...answer('answer-page.json'), top: true } }, ROWS_CALL);
+		expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+	});
+
+	it('fetches its rows as often as data-dt-poll says, of POLL_PATTERN, while it is in the page', async () => {
+		vi.useFakeTimers();
+		const fetched = answering(answer('answer-page.json'));
+		page(fixture('json-paged.html').replace('data-dt-recount', 'data-dt-poll="1000" data-dt-recount'));
+
+		vi.advanceTimersByTime(999);
+		expect(fetched).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(1);
+		expect(fetched).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(fetched).toHaveBeenCalledTimes(2);
+
+		update(fixture('json-paged.html'));
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(fetched).toHaveBeenCalledTimes(2);
+
+		for (const every of ['999', '10000000', '01000', '1e4', 'soon']) {
+			expect(POLL_PATTERN.test(every), every).toBe(false);
+			update(fixture('json-paged.html').replace('data-dt-recount', `data-dt-poll="${every}" data-dt-recount`));
+			await vi.advanceTimersByTimeAsync(20000);
+		}
+		expect(fetched).toHaveBeenCalledTimes(2);
+		expect(POLL_PATTERN.test('9999999')).toBe(true);
+	});
+
+	it('does not fetch again while a fetch is out, and stops polling as the module stops', async () => {
+		vi.useFakeTimers();
+		page(fixture('json-paged.html').replace('data-dt-recount', 'data-dt-poll="1000" data-dt-recount'));
+
+		await vi.advanceTimersByTimeAsync(3000);
+		expect(fetch).toHaveBeenCalledTimes(1);
+		const signal = (vi.mocked(fetch).mock.calls[0] as unknown as [string, RequestInit])[1].signal!;
+		stop!();
+		expect(signal.aborted).toBe(true);
+		await vi.advanceTimersByTimeAsync(3000);
+		expect(fetch).toHaveBeenCalledTimes(1);
+		expect($('tr.ant-data-table-rows-error').hidden).toBe(true);
+	});
+
+	it('drops an answer of a fetch another took the place of, or of a table taken out of the page', async () => {
+		let answer1: (response: Response) => void = () => undefined;
+		vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (answer1 = resolve))));
+		page(fixture('json-paged.html'));
+		server.call({ id: 'people' }, ROWS_CALL);
+		const first = answer1;
+		server.call({ id: 'people' }, ROWS_CALL);
+		first(new Response(JSON.stringify(answer('answer-empty.json')),
+			{ headers: { 'Content-Type': 'application/json' } }));
+		await settled();
+		expect(document.querySelectorAll('tr[data-key]')).toHaveLength(3);
+
+		const table = $('table');
+		table.remove();
+		answer1(new Response(JSON.stringify(answer('answer-empty.json')),
+			{ headers: { 'Content-Type': 'application/json' } }));
+		await settled();
+		expect(table.querySelectorAll('tr[data-key]')).toHaveLength(3);
+	});
+});
+
+describe('an infinite table of a row template', () => {
+	function infinite(): string {
+		const template = /<template.*<\/template>/.exec(fixture('json-paged.html'))![0];
+		return fixture('infinite.html').replace('<tbody>', `<tbody>${template.replace('"900"', '"8"')}`);
+	}
+
+	function more(from: number, to: number, itemCount: number): Record<string, unknown> {
+		const rows = [];
+		for (let number = from; number <= to; number++) {
+			rows.push({ key: String(number), number, data: { name: `Person ${number}` } });
+		}
+		return { rows, itemCount };
+	}
+
+	it('fetches its next rows as its last row comes into sight, until all are shown', async () => {
+		(window as { IntersectionObserver?: unknown }).IntersectionObserver = Observer;
+		const fetched = answering(more(4, 6, 8));
+		page(infinite());
+		const observer = Observer.last!;
+
+		observer.see($('tr.ant-data-table-more'));
+		observer.see($('tr.ant-data-table-more'));
+		await idle();
+
+		expect(server.fired).toEqual([]);
+		expect(fetched).toHaveBeenCalledTimes(1);
+		expect(fetched.mock.calls[0]).toEqual(['/people/rows?first=3&count=3', expect.anything()]);
+		expect(Array.from(document.querySelectorAll('tr[data-key]'), (row) => `${row.getAttribute('data-key')} ${row.className}`))
+			.toEqual(['1 even', '2 odd', '3 even', '4 odd', '5 even', '6 odd']);
+		expect($('tbody > tr:last-child').className).toBe('ant-data-table-more');
+		expect(observer.watched.has($('tr.ant-data-table-more'))).toBe(true);
+
+		answering(more(7, 8, 8));
+		const last = $('tr.ant-data-table-more');
+		observer.see(last);
+		await idle();
+		expect(document.querySelectorAll('tr[data-key]')).toHaveLength(8);
+		expect(last.isConnected).toBe(false);
+		expect(observer.watched.has(last)).toBe(false);
+		expect(sent()).toEqual([]);
+
+		answering(more(1, 9, 8));
+		server.call({ id: 'people' }, ROWS_CALL);
+		await idle();
+		expect(vi.mocked(fetch).mock.calls[0]).toEqual(['/people/rows?first=0&count=8', expect.anything()]);
+		expect(document.querySelectorAll('tr[data-key]')).toHaveLength(8);
+	});
+
+	it('sends a recount when the count changed, and fetches no next rows while a fetch is out', async () => {
+		(window as { IntersectionObserver?: unknown }).IntersectionObserver = Observer;
+		page(infinite());
+		server.call({ id: 'people' }, ROWS_CALL);
+		Observer.last!.see($('tr.ant-data-table-more'));
+		expect(fetch).toHaveBeenCalledTimes(1);
+
+		answering({ ...more(4, 6, 30), currentPage: 1 });
+		document.body.innerHTML = infinite();
+		Observer.last!.see($('tr.ant-data-table-more'));
+		await idle();
+		expect(sent()).toEqual([{ action: '_antilia-recount' }]);
 	});
 });
