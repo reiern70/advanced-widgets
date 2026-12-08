@@ -46,6 +46,7 @@ export const LOOK_STYLES = {
  */
 export const SHEETS = [
 	{ name: 'autocomplete', styles: ['autocomplete.css', 'chips.css', 'scrollbar.css'], server: true },
+	{ name: 'button', styles: ['button.css'] },
 	{ name: 'chips', styles: ['autocomplete.css', 'chips.css', 'scrollbar.css'] },
 	{ name: 'clipboard', styles: ['clipboard.css'], own: ['clipboard.css'], server: true },
 	{ name: 'data-table', styles: ['data-table.css'], server: true },

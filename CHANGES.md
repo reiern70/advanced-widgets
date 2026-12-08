@@ -71,6 +71,7 @@ What 11.0.0-RC12 has, and:
 - `@antilia/rendered` has the progress bar's contract, which `ProgressBar` and its `markup()` write; the bar needs no module (#213, reiern70/bails#401).
 - The tabs' contract and module take icons, the list's label, actions, marks of changes not saved and closing tabs, each optional: the close button, Delete and the middle button close a tab at once with `close`, and a tab with changes, or one the server closes itself, sends `closing`; `a.antilia-tab-button` loses its underline in `styles/tabs.css` (#213, #241).
 - The autocompletes write the autocomplete contract's markup, their rows' templates as fields of text, and start `@antilia/rendered`'s module, with no inline script; the contract takes row templates, actions and their tooltips, find bars, search boxes and sending the form on a choice, `MultiAutocomplete.setMaxValues` limits the values, `setTemplateEngine` and `newOptions` are deprecated, `Wicket.Autocomplete` does nothing, and the core's Bails copies of the autocomplete and the chips are gone (#213).
+- `@antilia/rendered` has the buttons' contract and module: `setBusyWhileCalling(true)` keeps a button busy while its calls run, and `ButtonDownloadBehavior.busy()` writes `Wicket.Event.publish("/antilia/call/antilia.button.busy", …)` instead of the deprecated `Wicket.Button.busy(…)` (#213, reiern70/bails#404).
 
 **Upgrading:**
 

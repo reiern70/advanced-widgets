@@ -66,7 +66,7 @@ export const WIDGETS = SHEETS.map(({ name, styles: sheets, own }) => ({
 	styles: sheets,
 	...(own ? { own } : {}),
 	...(['wizard', 'clipboard', 'dropdown', 'uploader', 'notifications', 'date-picker', 'menu', 'progress-bar',
-		'autocomplete', 'chips'].includes(name) ? { script: false } : {})
+		'autocomplete', 'chips', 'button'].includes(name) ? { script: false } : {})
 }));
 
 /** The first line of every script and style sheet. */
