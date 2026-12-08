@@ -13,10 +13,9 @@
  */
 package com.antiliacode.widgets.tabs;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.util.Locale;
 
 import org.apache.wicket.Component;
 import org.apache.wicket.markup.html.basic.Label;
@@ -46,30 +45,17 @@ class TabsOverflowMenuBehaviorTest extends WicketTestCase
 	}
 
 	@Test
-	void attachesTheMenuOfAllTabsAfterTheTabs()
+	@SuppressWarnings("deprecation")
+	void addsNothingToTheMenuTheTabsWrite()
 	{
 		TabbedPanel tabs = tabs();
 		tabs.add(new TabsOverflowMenuBehavior());
 		tester.startPage(new TabbedPanelTest.TestPage(tabs));
 
 		String html = tester.getLastResponseAsString();
-		tester.assertContains("TabsOverflowMenuBehavior/antilia-tabs-overflow-menu.*\\.js");
+		assertFalse(html.contains("antilia-tabs-overflow-menu"), "no script");
+		assertEquals(1, html.split("antilia-tabs-overflow-button", -1).length - 1);
 		tester.assertContains("menu.Menu/antilia-menu.*\\.css");
-		tester.assertContains("TabsStyleBehavior/antilia-tabs.*\\.css");
-		String attach = "Wicket.TabsOverflowMenu.attach(\"" + tabs.getTabsMarkupId() +
-			"\", {\"label\":\"All tabs\"});";
-		assertTrue(html.contains(attach), html);
-		assertTrue(html.indexOf("Wicket.Tabs.attach(") < html.indexOf(attach), "after the tabs");
-	}
-
-	@Test
-	void saysItsLabelInTheSessionsLanguage()
-	{
-		tester.getSession().setLocale(Locale.GERMAN);
-		TabbedPanel tabs = tabs();
-		tabs.add(new TabsOverflowMenuBehavior());
-		tester.startPage(new TabbedPanelTest.TestPage(tabs));
-		tester.assertContains("\\{\"label\":\"Alle Tabs\"\\}");
 	}
 
 	@Test

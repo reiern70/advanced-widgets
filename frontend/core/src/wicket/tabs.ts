@@ -12,63 +12,31 @@
  * limitations under the License.
  */
 
-/*
- * antilia-tabs.js: registers Wicket.Tabs for the Tabs of ui-components, which calls
- * Wicket.Tabs.attach(id, options, onSelect, onClose, onLoad, onCloseRequest); onSelect and onClose,
- * when the server is told, send it via Ajax the tab the user selected or closed, onLoad a tab
- * selected whose panel the server creates now, which tells the server the tab selected too, and
- * onCloseRequest a tab the server closes or keeps, with whether its panel has changes.
- */
+/* antilia-tabs.js: @antilia/rendered's tabs with the Wicket adapter; Wicket.Tabs is deprecated. */
 
-import { Tabs, type TabsOptions } from '../tabs.js';
-import { useWicketHost, wicket } from './host.js';
+import { wicketAdapter } from '@antilia/rendered/adapters/wicket';
+import { startTabs } from '@antilia/rendered/tabs';
 
-const WicketTabs = {
-
-	/**
-	 * Makes tabs of an element.
-	 *
-	 * @param id the markup id of the tabs
-	 * @param options the orientation, the design, the tab selected and the texts
-	 * @param onSelect the Ajax callback of the server given the name of the tab the user selected
-	 * @param onClose the Ajax callback of the server given the name of the tab the user closed
-	 * @param onLoad the Ajax callback of the server given the name of a tab selected whose panel it
-	 *        renders now
-	 * @param onCloseRequest the Ajax callback of the server given the name of a tab marked
-	 *        data-close-on-request the user closes, and whether its panel has changes not saved
-	 * @returns the tabs, null when there is no such element
-	 */
-	attach(id: string, options: TabsOptions = {}, onSelect?: ((tab: string) => void) | null,
-		onClose?: ((tab: string) => void) | null,
-		onLoad?: ((tab: string) => void) | null,
-		onCloseRequest?: ((tab: string, modified: boolean) => void) | null): Tabs | null {
-		const select = onSelect ?? options.onSelect;
-		const tabs: Tabs | null = Tabs.attach(id, {
-			...options,
-			// a tab loading tells the server it is selected, in the same request
-			onSelect: select && ((tab: string) => {
-				if (!tabs?.isLoading(tab)) {
-					select(tab);
-				}
-			}),
-			onClose: onClose ?? options.onClose,
-			onLoad: onLoad ?? options.onLoad,
-			onCloseRequest: onCloseRequest ?? options.onCloseRequest
-		});
-		return tabs;
-	},
-
-	/**
-	 * @param id the markup id of the tabs
-	 * @returns the tabs, if there are
-	 */
-	of(id: string): Tabs | null {
-		return Tabs.of(id);
-	}
-};
+import { wicket } from './host.js';
 
 const Wicket = wicket();
 if (Wicket.Tabs === undefined) {
-	useWicketHost();
-	Wicket.Tabs = WicketTabs;
+	Wicket.Tabs = {
+		/** @deprecated TabbedPanel writes the tabs. */
+		attach(): null {
+			return null;
+		},
+		/** @deprecated TabbedPanel writes the tabs. */
+		of(): null {
+			return null;
+		}
+	};
+	const start = (): void => {
+		startTabs(wicketAdapter());
+	};
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', start, { once: true });
+	} else {
+		start();
+	}
 }

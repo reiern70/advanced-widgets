@@ -618,45 +618,6 @@ describe('Tabs', () => {
 		expect(tabs.isLoading('two')).toBe(false);
 	});
 
-	it('tells Wicket a tab loading as selected in the request loading it', async () => {
-		window.Wicket = {};
-		await import('../src/wicket/tabs.js');
-		const wicketTabs = (window.Wicket as unknown as { Tabs: { attach(id: string, options: object,
-			onSelect: ((tab: string) => void) | null, onClose: ((tab: string) => void) | null,
-			onLoad?: ((tab: string) => void) | null): Tabs | null } }).Tabs;
-		markup({ panelTwo: 'data-load' });
-		const onSelect = vi.fn();
-		const onLoad = vi.fn();
-		wicketTabs.attach('t', {}, onSelect, null, onLoad);
-
-		button('two').click();
-		expect(onLoad).toHaveBeenCalledWith('two');
-		expect(onSelect).not.toHaveBeenCalled();
-		button('three').click();
-		expect(onSelect).toHaveBeenCalledWith('three');
-	});
-
-	it('tells Wicket a tab closed on request, with whether it has changes', async () => {
-		// registered once, by the first test importing it
-		window.Wicket = window.Wicket ?? {};
-		await import('../src/wicket/tabs.js');
-		const wicketTabs = (window.Wicket as unknown as { Tabs: { attach(id: string, options: object,
-			onSelect: ((tab: string) => void) | null, onClose: ((tab: string) => void) | null,
-			onLoad: ((tab: string) => void) | null,
-			onCloseRequest: ((tab: string, modified: boolean) => void) | null): Tabs | null } }).Tabs;
-		markup({ one: 'data-closable="true" data-close-on-request="true"',
-			two: 'data-closable="true"' });
-		const onClose = vi.fn();
-		const onCloseRequest = vi.fn();
-		const tabs = wicketTabs.attach('t', {}, null, onClose, null, onCloseRequest)!;
-
-		close('one').click();
-		expect(onCloseRequest).toHaveBeenCalledWith('one', false);
-		expect(tabs.isClosed('one')).toBe(false);
-		close('two').click();
-		expect(onClose).toHaveBeenCalledWith('two');
-	});
-
 	it('leaves tabs in a panel to themselves', () => {
 		markup();
 		panel('one').innerHTML = '<div id="inner"><div class="antilia-tabs-list">' +

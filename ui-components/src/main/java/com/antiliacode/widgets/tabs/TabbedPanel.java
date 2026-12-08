@@ -13,6 +13,7 @@
  */
 package com.antiliacode.widgets.tabs;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
@@ -21,16 +22,15 @@ import java.util.List;
 import org.apache.wicket.Application;
 import org.apache.wicket.AttributeModifier;
 import org.apache.wicket.Component;
+import org.apache.wicket.IRequestListener;
 import org.apache.wicket.MarkupContainer;
 import org.apache.wicket.ajax.AbstractDefaultAjaxBehavior;
 import org.apache.wicket.ajax.AjaxEventBehavior;
 import org.apache.wicket.ajax.AjaxRequestTarget;
-import org.apache.wicket.ajax.attributes.CallbackParameter;
 import org.apache.wicket.markup.ComponentTag;
 import org.apache.wicket.markup.head.CssHeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.head.JavaScriptHeaderItem;
-import org.apache.wicket.markup.head.OnDomReadyHeaderItem;
 import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.panel.Fragment;
@@ -40,74 +40,39 @@ import org.apache.wicket.model.IComponentAssignedModel;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.Model;
 import org.apache.wicket.request.IRequestParameters;
+import org.apache.wicket.request.mapper.parameter.PageParameters;
 import org.apache.wicket.request.resource.JavaScriptResourceReference;
 import org.apache.wicket.request.resource.ResourceReference;
 import org.apache.wicket.resource.CoreLibrariesContributor;
+import org.apache.wicket.util.encoding.UrlEncoder;
 import org.apache.wicket.util.lang.Args;
 import org.apache.wicket.util.string.Strings;
 
 import com.antiliacode.widgets.ScriptJson;
 import com.antiliacode.widgets.button.ButtonBehavior;
+import com.antiliacode.widgets.menu.Menu;
+import com.antiliacode.widgets.modal.IModalButtonFactory;
 import com.antiliacode.widgets.modal.Modal;
+import com.antiliacode.widgets.modal.ModalButton;
+import com.antiliacode.widgets.modal.ModalCloseButton;
 import com.antiliacode.widgets.theme.LookBehavior;
 import com.antiliacode.widgets.theme.LookPart;
 import com.antiliacode.widgets.theme.Looks;
-import com.github.openjson.JSONObject;
 
 /**
- * TabbedPanel: a list of {@link Tab}s, {@link #setOrientation(TabsOrientation) along the top of
- * their panels or down their left side}, and the panel of the tab selected. A WAI-ARIA tab list: a
- * click selects a tab, and while the focus is on one the arrow keys select the next or the
- * previous, Home and End the first and the last. The design is one of {@link TabsDesign}, in the
- * colors of the {@link com.antiliacode.widgets.theme.Theme theme} the tabs are in and with the
- * classes of its {@link com.antiliacode.widgets.theme.ILook look}: in Bootstrap's, tabs, pills and
- * underline are its navs.
- * <p>
- * A {@link Tab#setClosable(boolean) closable} tab has a button closing it; Delete closes the tab
- * that has the focus, and so does a click with the middle button. Closing a tab whose panel has
- * changes not saved asks first, in a dialog drawn as {@link Modal} draws its own, in the look of
- * the tabs: the panel has changes
- * when a field in it holds another value than the one it was rendered with, or as
- * {@link Tab#setModified(Boolean)} says, and its tab shows a mark meanwhile. A page hearing of the
- * changes by the Ajax behaviors of its fields tells the browser with
- * {@link #setModified(Tab, Boolean, AjaxRequestTarget)}. Closing the tab anyway puts its fields
- * back as they were rendered. The browser then tells the server via Ajax: the tabs take the tab
- * away and call {@link #onClosed(AjaxRequestTarget, Tab)}. A tab may
- * {@link Tab#setConfirmClose(IModel) ask a question of its own} before it closes, changes or not,
- * in the same dialog. One {@link Tab#setCloseOnServer(boolean) closed on the server} leaves the
- * decision to the server instead: closing it calls
- * {@link #onClosing(AjaxRequestTarget, Tab, boolean)} via Ajax, which closes it, or keeps it for the
- * page to ask in a dialog of its own, or to refuse while the panel is busy, and to close it later
- * with {@link #closeTab(Tab, AjaxRequestTarget)}.
- * <p>
- * A tab may have {@link TabAction actions}, buttons after its title before the one closing it, each
- * calling back via Ajax: one telling about what the panel holds, for example.
- * <p>
- * {@code Wicket.Tabs} from {@link #JS} does all that in the browser. The panels of all tabs are
- * rendered, those not selected hidden, so that switching tabs needs no request and keeps what the
- * user typed in each; but those of {@link LazyTab}s, created when their tab is first selected,
- * which the browser asks the server for via Ajax, and kept or, not caching, dropped when another
- * tab is selected. Which tab is selected is the model of the tabs, its name; by default the
- * model is kept in the page, and starts empty for the first tab. With
- * {@link #setSendToServer(boolean)} the browser tells the server each tab the user selects, the
- * model takes its name and the tabs call {@link #onSelected(AjaxRequestTarget, Tab)}. Tabs added or
- * taken away via Ajax, with {@link #addTab(Tab, AjaxRequestTarget)},
- * {@link #addTab(Tab, int, AjaxRequestTarget)} at a place among the others, and
- * {@link #removeTab(Tab, AjaxRequestTarget)}, leave the other panels as they are in the browser;
- * {@link #updateTab(Tab, AjaxRequestTarget)} renders the icon, the title and the actions of a tab
- * again, a title counting something for example, and nothing else.
+ * Tabs in the markup of {@code @antilia/rendered}'s tabs, run by its module through the Wicket adapter.
  *
  * @since 11.0.0
  */
-public class TabbedPanel extends Panel
+public class TabbedPanel extends Panel implements IRequestListener
 {
 	private static final long serialVersionUID = 1L;
 
-	/** The script of the tabs, {@code Wicket.Tabs}. */
+	/** The script of the tabs. */
 	public static final ResourceReference JS = new JavaScriptResourceReference(TabbedPanel.class,
 		"antilia-tabs.js");
 
-	/** The style sheet of the tabs, with the designs of {@link TabsDesign}. */
+	/** The style sheet of the tabs. */
 	public static final ResourceReference CSS = TabsStyleBehavior.CSS;
 
 	private static final String EVENT_PARAMETER = "event";
@@ -116,20 +81,21 @@ public class TabbedPanel extends Panel
 
 	private static final String MODIFIED_PARAMETER = "modified";
 
-	/** The id of the panel of a tab in its item. */
-	private static final String PANEL_ID = "panel";
+	private static final String[] EVENTS = { "select", "close", "closing" };
 
-	/** The texts of the tabs, by their names in the script; their keys are TabbedPanel.name. */
-	private static final String[] TEXTS = { "close", "modified", "closeModifiedTitle",
-		"closeModified", "discard", "keep" };
+	private static final String PANEL_ID = "panel";
 
 	private final WebMarkupContainer element;
 
 	private final WebMarkupContainer list;
 
+	private final WebMarkupContainer menu;
+
 	private final WebMarkupContainer panels;
 
 	private final RepeatingView headers;
+
+	private final RepeatingView entries;
 
 	private final RepeatingView items;
 
@@ -146,8 +112,6 @@ public class TabbedPanel extends Panel
 	private boolean sendToServer;
 
 	/**
-	 * A tabbed panel keeping the tab selected in the page.
-	 *
 	 * @param id
 	 *            component id
 	 */
@@ -160,14 +124,27 @@ public class TabbedPanel extends Panel
 	 * @param id
 	 *            component id
 	 * @param model
-	 *            where the tabs keep the name of the tab selected, empty for the first one; in the
-	 *            page when {@code null}
+	 *            the name of the tab selected, empty for the first one; in the page when {@code null}
 	 */
 	public TabbedPanel(String id, IModel<String> model)
 	{
 		super(id, model == null ? Model.of((String)null) : model);
 
-		element = new WebMarkupContainer("element");
+		element = new WebMarkupContainer("element")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onComponentTag(ComponentTag tag)
+			{
+				super.onComponentTag(tag);
+				for (String event : EVENTS)
+				{
+					tag.put("data-antilia-on-" + event, callback.getCallbackUrl() + "&" +
+						EVENT_PARAMETER + "=" + event);
+				}
+			}
+		};
 		element.setOutputMarkupId(true);
 		element.add(new LookBehavior()
 		{
@@ -199,6 +176,9 @@ public class TabbedPanel extends Panel
 		element.add(list);
 		headers = new TabsView("headers");
 		list.add(headers);
+		menu = newMenu();
+		entries = new TabsView("entries");
+		menu.add(entries);
 
 		panels = new WebMarkupContainer("panels");
 		panels.setOutputMarkupId(true);
@@ -212,12 +192,6 @@ public class TabbedPanel extends Panel
 			private static final long serialVersionUID = 1L;
 
 			@Override
-			public boolean isEnabled(Component component)
-			{
-				return isCalledBack() && super.isEnabled(component);
-			}
-
-			@Override
 			protected void respond(AjaxRequestTarget target)
 			{
 				IRequestParameters parameters = getRequest().getRequestParameters();
@@ -226,12 +200,61 @@ public class TabbedPanel extends Panel
 					parameters.getParameterValue(MODIFIED_PARAMETER).toBoolean(false));
 			}
 		};
-		// on the element of the tabs, which has an id even when the panel's tag is not rendered
 		element.add(callback);
+
+		add(new WebMarkupContainer("confirm").setOutputMarkupPlaceholderTag(true).setVisible(false));
+	}
+
+	/** @return the menu of all tabs, in the list after the tabs */
+	private WebMarkupContainer newMenu()
+	{
+		WebMarkupContainer overflow = new WebMarkupContainer("overflow");
+		overflow.setOutputMarkupId(true);
+		overflow.add(new LookBehavior()
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected LookPart[] getParts(Component component)
+			{
+				return new LookPart[] { LookPart.MENU, menuOrientation(), LookPart.MENU_BAR };
+			}
+		});
+		overflow.add(AttributeModifier.replace("data-current-classes",
+			() -> Looks.of(overflow).getPartClasses(LookPart.MENU_CURRENT)));
+		list.add(overflow);
+
+		WebMarkupContainer bar = new WebMarkupContainer("bar");
+		bar.add(new LookBehavior(LookPart.MENU_LIST, LookPart.MENU_LIST_BAR));
+		bar.add(AttributeModifier.replace("aria-orientation", () -> orientation.cssName()));
+		overflow.add(bar);
+		WebMarkupContainer item = new WebMarkupContainer("item");
+		bar.add(item);
+
+		WebMarkupContainer button = new WebMarkupContainer("button");
+		button.setOutputMarkupId(true);
+		button.add(new LookBehavior(LookPart.MENU_CURRENT_PARENT));
+		IModel<String> text = () -> getString("TabsOverflowMenuBehavior.label");
+		button.add(AttributeModifier.replace("title", text));
+		button.add(AttributeModifier.replace("aria-label", text));
+		item.add(button);
+
+		WebMarkupContainer submenu = new WebMarkupContainer("menu");
+		submenu.setOutputMarkupId(true);
+		submenu.add(new LookBehavior(LookPart.MENU_SUBMENU));
+		submenu.add(AttributeModifier.replace("aria-labelledby", button::getMarkupId));
+		button.add(AttributeModifier.replace("aria-controls", submenu::getMarkupId));
+		item.add(submenu);
+		return submenu;
+	}
+
+	private LookPart menuOrientation()
+	{
+		return LookPart.valueOf("MENU_" + orientation.name());
 	}
 
 	/**
-	 * Adds a tab, after the others; its panel is created now.
+	 * Adds a tab after the others.
 	 *
 	 * @param tab
 	 *            the tab; given a name when it has none
@@ -243,16 +266,13 @@ public class TabbedPanel extends Panel
 	}
 
 	/**
-	 * Adds a tab at a place among the others; its panel is created now.
+	 * Adds a tab at a place among the others.
 	 *
 	 * @param tab
 	 *            the tab; given a name when it has none
 	 * @param index
-	 *            the place of the tab, from 0 for the first to {@code getTabs().size()} for after
-	 *            the others
+	 *            from 0 to {@code getTabs().size()}
 	 * @return {@code this}
-	 * @throws IndexOutOfBoundsException
-	 *             when the index is not one of those places
 	 */
 	public TabbedPanel addTab(Tab tab, int index)
 	{
@@ -273,16 +293,15 @@ public class TabbedPanel extends Panel
 		}
 		tabs.add(index, tab);
 		headers.add(newHeader(tab));
+		entries.add(newEntry(tab));
 		WebMarkupContainer item = newItem(tab);
-		// a lazy tab has its panel when it is selected
 		item.add(tab instanceof LazyTab ? new Unloaded() : tab.newPanel(PANEL_ID));
 		items.add(item);
 		return this;
 	}
 
 	/**
-	 * Adds a tab via Ajax, after the others, rendering only it: the panels of the others stay as
-	 * they are in the browser.
+	 * Adds a tab via Ajax after the others, rendering only it.
 	 *
 	 * @param tab
 	 *            the tab; given a name when it has none
@@ -296,41 +315,36 @@ public class TabbedPanel extends Panel
 	}
 
 	/**
-	 * Adds a tab via Ajax at a place among the others, rendering only it: the panels of the others
-	 * stay as they are in the browser.
+	 * Adds a tab via Ajax at a place among the others, rendering only it.
 	 *
 	 * @param tab
 	 *            the tab; given a name when it has none
 	 * @param index
-	 *            the place of the tab, from 0 for the first to {@code getTabs().size()} for after
-	 *            the others
+	 *            from 0 to {@code getTabs().size()}
 	 * @param target
 	 *            the Ajax request target
 	 * @return {@code this}
-	 * @throws IndexOutOfBoundsException
-	 *             when the index is not one of those places
 	 */
 	public TabbedPanel addTab(Tab tab, int index, AjaxRequestTarget target)
 	{
 		addTab(tab, index);
-		Component header = headers.get(tab.getName());
-		Component item = items.get(tab.getName());
-		Tab next = index + 1 < tabs.size() ? tabs.get(index + 1) : null;
-		// elements for Wicket to replace by those of the tab and its panel, before those of the
-		// tab now after it
+		String name = tab.getName();
+		String next = index + 1 < tabs.size() ? tabs.get(index + 1).getName() : null;
+		Component header = headers.get(name);
+		Component entry = entries.get(name);
+		Component item = items.get(name);
 		target.prependJavaScript("(function(){" +
 			placeholder(list.getMarkupId(), header.getMarkupId(),
-				next != null ? headers.get(next.getName()).getMarkupId() : null) +
+				next != null ? headers.get(next).getMarkupId() : list.get("overflow").getMarkupId()) +
+			placeholder(menu.getMarkupId(), entry.getMarkupId(),
+				next != null ? entries.get(next).getMarkupId() : null) +
 			placeholder(panels.getMarkupId(), item.getMarkupId(),
-				next != null ? items.get(next.getName()).getMarkupId() : null) + "})();");
-		target.add(header, item);
+				next != null ? items.get(next).getMarkupId() : null) + "})();");
+		target.add(header, entry, item);
 		return this;
 	}
 
-	/**
-	 * @return a script putting an empty element of the id in the parent: before the element of
-	 *         the id before, or at the end when there is none
-	 */
+	/** @return a script putting an empty element of the id in the parent, before another or last */
 	private static String placeholder(String parent, String id, String before)
 	{
 		String element = "var e=document.createElement('div');e.id=" + ScriptJson.quote(id) + ";";
@@ -345,10 +359,7 @@ public class TabbedPanel extends Panel
 	}
 
 	/**
-	 * Renders the header of a tab again via Ajax: its icon, its title and its actions, as the tab
-	 * has them now. A title whose model tells a count, for example, shows the count of now. The tab
-	 * keeps its place, its selection, the focus and what the panel holds; the close button and the
-	 * mark of changes stay.
+	 * Renders the tab of a tab and its entry in the menu again via Ajax, its panel left as it is.
 	 *
 	 * @param tab
 	 *            the tab
@@ -358,14 +369,13 @@ public class TabbedPanel extends Panel
 	 */
 	public TabbedPanel updateTab(Tab tab, AjaxRequestTarget target)
 	{
-		MarkupContainer header = (MarkupContainer)headers.get(tab.getName());
+		Component header = headers.get(tab.getName());
 		if (header == null || !tabs.contains(tab))
 		{
 			return this;
 		}
-		MarkupContainer actions = (MarkupContainer)header.get("actions");
-		actions.replace(newActions(tab));
-		target.add(header.get("button:icon"), header.get("button:title"), actions);
+		((MarkupContainer)header).get("actions").replaceWith(newActions(tab));
+		target.add(header, entries.get(tab.getName()));
 		return this;
 	}
 
@@ -391,12 +401,13 @@ public class TabbedPanel extends Panel
 		}
 		tabs.remove(index);
 		headers.remove(tab.getName());
+		entries.remove(tab.getName());
 		items.remove(tab.getName());
 		return this;
 	}
 
 	/**
-	 * Takes a tab away via Ajax, without rendering the others again.
+	 * Takes a tab away via Ajax; the browser selects the next one when it was selected.
 	 *
 	 * @param tab
 	 *            the tab
@@ -406,26 +417,15 @@ public class TabbedPanel extends Panel
 	 */
 	public TabbedPanel removeTab(Tab tab, AjaxRequestTarget target)
 	{
-		if (!tabs.contains(tab))
+		if (tabs.contains(tab))
 		{
-			return this;
-		}
-		removeTabAndElements(tab, target);
-		Tab selected = getSelectedTab();
-		if (selected != null)
-		{
-			target.appendJavaScript(script("select(" + ScriptJson.quote(selected.getName()) + ")"));
+			removeTabAndElements(tab, target);
 		}
 		return this;
 	}
 
 	/**
-	 * Closes a tab via Ajax as the user closing it in the browser does, asking nothing: the browser
-	 * selects the next tab when it was selected, or the previous one, the tabs take it away, out of
-	 * the page in the browser, and call {@link #onClosed(AjaxRequestTarget, Tab)}. What a page that
-	 * kept a tab {@link Tab#setCloseOnServer(boolean) closed on the server} in
-	 * {@link #onClosing(AjaxRequestTarget, Tab, boolean)} calls once it decides to close it, from
-	 * a dialog of its own for example.
+	 * Closes a tab via Ajax, asking nothing, and calls {@link #onClosed(AjaxRequestTarget, Tab)}.
 	 *
 	 * @param tab
 	 *            the tab
@@ -439,29 +439,21 @@ public class TabbedPanel extends Panel
 		{
 			return this;
 		}
-		// the browser selects the tab after it, as when the user closes it
-		target.appendJavaScript(script("close(" + ScriptJson.quote(tab.getName()) + ")"));
 		removeTabAndElements(tab, target);
 		onClosed(target, tab);
 		return this;
 	}
 
-	/**
-	 * Takes a tab away, and its tab and panel out of the page in the browser, as Wicket's Ajax
-	 * removes elements: the components in the panel hear of it, an editor stops sending its events
-	 * to a component gone from the server.
-	 */
 	private void removeTabAndElements(Tab tab, AjaxRequestTarget target)
 	{
 		String header = headers.get(tab.getName()).getMarkupId();
+		String entry = entries.get(tab.getName()).getMarkupId();
 		String item = items.get(tab.getName()).getMarkupId();
 		removeTab(tab);
-		target.appendJavaScript(removeElements(header, item));
+		target.appendJavaScript(removeElements(header, entry, item));
 	}
 
-	/**
-	 * @return the script removing the elements of the ids, if any, by {@code Wicket.DOM.remove}
-	 */
+	/** @return the script removing the elements of the ids, if any, by {@code Wicket.DOM.remove} */
 	static String removeElements(String... ids)
 	{
 		StringBuilder script = new StringBuilder(
@@ -521,8 +513,7 @@ public class TabbedPanel extends Panel
 	}
 
 	/**
-	 * @return the tab selected: the one the model names, or the first one; {@code null} when there
-	 *         are no tabs
+	 * @return the tab the model names, or the first one; {@code null} without tabs
 	 */
 	public Tab getSelectedTab()
 	{
@@ -543,7 +534,7 @@ public class TabbedPanel extends Panel
 	}
 
 	/**
-	 * Selects a tab via Ajax, without rendering the tabs again.
+	 * Selects a tab via Ajax, rendering the list of tabs again.
 	 *
 	 * @param tab
 	 *            the tab
@@ -557,7 +548,7 @@ public class TabbedPanel extends Panel
 		if (tab != null)
 		{
 			loadSelected(tab, target);
-			target.appendJavaScript(script("select(" + ScriptJson.quote(tab.getName()) + ")"));
+			target.add(list);
 		}
 		return this;
 	}
@@ -565,8 +556,7 @@ public class TabbedPanel extends Panel
 	/**
 	 * @param tab
 	 *            a tab of the tabs
-	 * @return whether the panel of the tab is created: always, but for a {@link LazyTab} not
-	 *         selected yet, or one not caching and not selected
+	 * @return whether its panel is there: not for a {@link LazyTab} not selected yet, or dropped
 	 */
 	public boolean isLoaded(Tab tab)
 	{
@@ -574,11 +564,6 @@ public class TabbedPanel extends Panel
 		return item != null && !(item.get(PANEL_ID) instanceof Unloaded);
 	}
 
-	/**
-	 * Creates the panel of a lazy tab, unless it is there.
-	 *
-	 * @return whether it was not
-	 */
 	private boolean load(Tab tab)
 	{
 		if (isLoaded(tab) || !tabs.contains(tab))
@@ -589,11 +574,6 @@ public class TabbedPanel extends Panel
 		return true;
 	}
 
-	/**
-	 * Drops the panel of a lazy tab, unless it is not there.
-	 *
-	 * @return whether it was
-	 */
 	private boolean unload(Tab tab)
 	{
 		if (!isLoaded(tab))
@@ -604,18 +584,12 @@ public class TabbedPanel extends Panel
 		return true;
 	}
 
-	/**
-	 * @return whether a lazy tab drops its panel when another tab is selected
-	 */
 	private static boolean isDropping(Tab tab)
 	{
 		return tab instanceof LazyTab lazy && !lazy.isCaching();
 	}
 
-	/**
-	 * Has the panel of the tab selected, creating it for a lazy tab, and drops those of the lazy
-	 * tabs not caching that are not selected, rendering the panels created or dropped via Ajax.
-	 */
+	/** Loads the panel of the tab selected and drops those of the others not caching. */
 	private void loadSelected(Tab selected, AjaxRequestTarget target)
 	{
 		if (load(selected) && target != null)
@@ -632,14 +606,13 @@ public class TabbedPanel extends Panel
 	}
 
 	/**
-	 * Says whether the panel of a tab has changes not saved, telling the browser via Ajax: its tab
-	 * shows the mark of changes, and the user is asked before it closes.
+	 * Says whether the panel of a tab has changes not saved, rendering its tab again via Ajax.
 	 *
 	 * @param tab
 	 *            the tab
 	 * @param modified
-	 *            whether the panel has changes not saved; {@code null} for the browser to tell by
-	 *            its fields
+	 *            whether the panel has changes not saved; {@code null} for the browser to tell by its
+	 *            fields
 	 * @param target
 	 *            the Ajax request target
 	 * @return {@code this}
@@ -647,24 +620,13 @@ public class TabbedPanel extends Panel
 	public TabbedPanel setModified(Tab tab, Boolean modified, AjaxRequestTarget target)
 	{
 		tab.setModified(modified);
-		target.appendJavaScript(script("setModified(" + ScriptJson.quote(tab.getName()) + "," +
-			modified + ")"));
+		if (tabs.contains(tab))
+		{
+			target.add(headers.get(tab.getName()), entries.get(tab.getName()));
+		}
 		return this;
 	}
 
-	/**
-	 * @return a script calling the tabs in the browser, when they are there
-	 */
-	private String script(String call)
-	{
-		return "(function(){var t=Wicket.Tabs&&Wicket.Tabs.of(" +
-			ScriptJson.quote(element.getMarkupId()) + ");if(t){t." + call + ";}})();";
-	}
-
-	/**
-	 * Takes what the browser sent: the tab the user selected or closed, or one closing whose panel
-	 * has changes or not.
-	 */
 	private void onBrowserEvent(AjaxRequestTarget target, String event, String name,
 		boolean modified)
 	{
@@ -673,54 +635,118 @@ public class TabbedPanel extends Panel
 		{
 			return;
 		}
-		if ("load".equals(event))
+		switch (event == null ? "" : event)
 		{
-			load(tab);
-			// rendered even when it was there, for the browser waiting for it
-			target.add(items.get(name));
-			if (isToldSelection())
-			{
+			case "load" -> {
+				load(tab);
+				target.add(items.get(name));
 				onSelectedInBrowser(target, tab);
 			}
-		}
-		else if ("select".equals(event) && isToldSelection())
-		{
-			onSelectedInBrowser(target, tab);
-		}
-		else if ("close".equals(event) && tab.isClosable())
-		{
-			// out of the page too: what is in its panel sends nothing more to components gone
-			removeTabAndElements(tab, target);
-			onClosed(target, tab);
-		}
-		else if ("closing".equals(event) && tab.isClosable() && tab.isCloseOnServer() &&
-			onClosing(target, tab, modified))
-		{
-			closeTab(tab, target);
+			case "select" -> onSelectedInBrowser(target, tab);
+			case "close" -> {
+				if (tab.isClosable())
+				{
+					removeTabAndElements(tab, target);
+					onClosed(target, tab);
+				}
+			}
+			case "closing" -> {
+				if (tab.isClosable())
+				{
+					onClosingInBrowser(target, tab, modified);
+				}
+			}
+			default -> {
+			}
 		}
 	}
 
-	/**
-	 * Takes the tab the user selected: the model takes its name, the lazy tabs not caching drop
-	 * their panels, and with {@link #isSendToServer()} the tabs call
-	 * {@link #onSelected(AjaxRequestTarget, Tab)}.
-	 */
 	private void onSelectedInBrowser(AjaxRequestTarget target, Tab tab)
 	{
 		loadSelected(tab, target);
 		if (!tab.getName().equals(getModelObject()))
 		{
 			setModelObject(tab.getName());
-			if (sendToServer)
-			{
-				onSelected(target, tab);
-			}
+			onSelected(target, tab);
 		}
 	}
 
+	private void onClosingInBrowser(AjaxRequestTarget target, Tab tab, boolean modified)
+	{
+		if (tab.isCloseOnServer())
+		{
+			if (onClosing(target, tab, modified))
+			{
+				closeTab(tab, target);
+			}
+			return;
+		}
+		String question = questionOf(tab, this);
+		if (!modified && Strings.isEmpty(question))
+		{
+			closeTab(tab, target);
+			return;
+		}
+		String title = titleOf(tab);
+		String name = tab.getName();
+		Modal confirm = new Modal("confirm");
+		confirm.setMarkupId(get("confirm").getMarkupId());
+		confirm.setSize(Modal.Size.SMALL).setFoldable(false);
+		confirm.add(new LookBehavior()
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected LookPart[] getParts(Component component)
+			{
+				return new LookPart[] { confirm.isOpen() ? LookPart.TABS_CONFIRM : null };
+			}
+		});
+		addOrReplace(confirm);
+		IModalButtonFactory discard = id -> new ModalButton(id, Model.of(getString(
+			modified || Strings.isEmpty(question) ? "TabbedPanel.discard" : "TabbedPanel.close")))
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void onClick(AjaxRequestTarget answer)
+			{
+				confirm.close(answer);
+				Tab closed = getTab(name);
+				if (closed != null)
+				{
+					closeTab(closed, answer);
+				}
+			}
+		}.setVariant(ButtonBehavior.Variant.DANGER)
+			.add(AttributeModifier.replace("data-confirm", "discard"));
+		IModalButtonFactory keep = id -> new ModalCloseButton(id,
+			Model.of(getString("TabbedPanel.keep"))).add(AttributeModifier.replace("data-confirm", "keep"));
+		confirm.open(Model.of(format("TabbedPanel.closeModifiedTitle", title)),
+			new Label(Modal.BODY_ID, Strings.isEmpty(question) ?
+				format("TabbedPanel.closeModified", title) : question.replace("{0}", title)),
+			target, keep, discard);
+	}
+
+	private String format(String key, String title)
+	{
+		return getString(key).replace("{0}", title);
+	}
+
+	private static String questionOf(Tab tab, Component component)
+	{
+		return tab.getConfirmClose() != null ?
+			assigned(tab.getConfirmClose(), component).getObject() : null;
+	}
+
+	private String titleOf(Tab tab)
+	{
+		Component header = headers.get(tab.getName());
+		return header != null ? header.get("button:title").getDefaultModelObjectAsString() : "";
+	}
+
 	/**
-	 * Called when the user has selected a tab and {@link #isSendToServer()} is on, with
-	 * {@link #getSelectedTab()} the tab. Does nothing by default.
+	 * Called when the user selected another tab.
 	 *
 	 * @param target
 	 *            the Ajax request target
@@ -732,25 +758,15 @@ public class TabbedPanel extends Panel
 	}
 
 	/**
-	 * Called when the user closes a tab {@link Tab#setCloseOnServer(boolean) closed on the server},
-	 * with its close button, Delete or a click with the middle button, once they confirmed
-	 * {@link Tab#setConfirmClose(IModel) its question} if it has one, before it closes: the browser
-	 * has not closed it, nor asked about changes. Returning {@code true}, as by default, closes it as
-	 * {@link #closeTab(Tab, AjaxRequestTarget)} does, calling
-	 * {@link #onClosed(AjaxRequestTarget, Tab)}; {@code false} keeps it. The page may then ask in a
-	 * dialog of its own, a {@link Modal} offering to save, to lose the changes or to keep the tab
-	 * for example, whose buttons close it with {@link #closeTab(Tab, AjaxRequestTarget)}; or refuse
-	 * while the panel is busy.
+	 * Called when the user closes a {@link Tab#setCloseOnServer(boolean) tab closed on the server}.
 	 *
 	 * @param target
 	 *            the Ajax request target
 	 * @param tab
-	 *            the tab the user closes
+	 *            the tab
 	 * @param modified
-	 *            whether its panel has changes not saved, as the browser sees them: a field in it
-	 *            holds another value than the one it was rendered with, or as
-	 *            {@link Tab#setModified(Boolean)} says
-	 * @return whether the tab closes
+	 *            whether its panel has changes not saved, as the browser sees them
+	 * @return whether it closes; {@code false} leaves it to {@link #closeTab(Tab, AjaxRequestTarget)}
 	 */
 	protected boolean onClosing(AjaxRequestTarget target, Tab tab, boolean modified)
 	{
@@ -758,17 +774,27 @@ public class TabbedPanel extends Panel
 	}
 
 	/**
-	 * Called when the user has closed a tab, which the tabs have taken away already: its tab and
-	 * its panel are taken out of the page in the browser, as Wicket's Ajax removes elements, and
-	 * it is not rendered again. Does nothing by default.
+	 * Called when a tab was closed, and taken away.
 	 *
 	 * @param target
 	 *            the Ajax request target
 	 * @param tab
-	 *            the tab closed
+	 *            the tab
 	 */
 	protected void onClosed(AjaxRequestTarget target, Tab tab)
 	{
+	}
+
+	/** Selects the tab of a link followed without the script. */
+	@Override
+	public void onRequest()
+	{
+		Tab tab = getTab(getRequest().getRequestParameters().getParameterValue(TAB_PARAMETER)
+			.toOptionalString());
+		if (tab != null)
+		{
+			select(tab);
+		}
 	}
 
 	/**
@@ -781,7 +807,7 @@ public class TabbedPanel extends Panel
 
 	/**
 	 * @param orientation
-	 *            where the tabs are: along the top of the panels or down their left side
+	 *            along the top of the panels or down their left side
 	 * @return {@code this}
 	 */
 	public TabbedPanel setOrientation(TabsOrientation orientation)
@@ -820,10 +846,6 @@ public class TabbedPanel extends Panel
 		return this;
 	}
 
-	/**
-	 * @return the model as a component uses it: one taking the component, such as a
-	 *         ResourceModel, given it
-	 */
 	private static IModel<String> assigned(IModel<String> model, Component component)
 	{
 		return model instanceof IComponentAssignedModel<String> assigned ?
@@ -831,24 +853,22 @@ public class TabbedPanel extends Panel
 	}
 
 	/**
-	 * @return whether the browser tells the server each tab the user selects, {@code false} by
-	 *         default
+	 * @return what {@link #setSendToServer(boolean)} was given
+	 * @deprecated the browser tells the server each tab selected.
 	 */
+	@Deprecated(since = "11.0.0")
 	public boolean isSendToServer()
 	{
 		return sendToServer;
 	}
 
 	/**
-	 * Whether the browser tells the server via Ajax each tab the user selects, which the model
-	 * takes, calling {@link #onSelected(AjaxRequestTarget, Tab)}. The tabs the user closes it tells
-	 * always, and the tabs selected too while a {@link LazyTab} drops its panel when another tab
-	 * is selected: the model then takes them, without onSelected.
-	 *
 	 * @param sendToServer
-	 *            whether the browser tells the server each tab the user selects
+	 *            ignored
 	 * @return {@code this}
+	 * @deprecated the browser tells the server each tab selected.
 	 */
+	@Deprecated(since = "11.0.0")
 	public TabbedPanel setSendToServer(boolean sendToServer)
 	{
 		this.sendToServer = sendToServer;
@@ -856,41 +876,16 @@ public class TabbedPanel extends Panel
 	}
 
 	/**
-	 * @return the markup id of the element of the tabs, which the script works on
+	 * @return the markup id of the element of the tabs
 	 */
 	public String getTabsMarkupId()
 	{
 		return element.getMarkupId();
 	}
 
-	/**
-	 * @return whether the browser calls the server back: to tell the tab the user selects, one
-	 *         they close, or one whose panel it needs
-	 */
-	private boolean isCalledBack()
-	{
-		return isToldSelection() || hasLazyTabs() || tabs.stream().anyMatch(Tab::isClosable);
-	}
-
-	/**
-	 * @return whether the browser tells the server each tab the user selects: with
-	 *         {@link #isSendToServer()}, or for lazy tabs not caching to drop their panels
-	 */
-	private boolean isToldSelection()
-	{
-		return sendToServer || tabs.stream().anyMatch(TabbedPanel::isDropping);
-	}
-
-	private boolean hasLazyTabs()
-	{
-		return tabs.stream().anyMatch(LazyTab.class::isInstance);
-	}
-
 	@Override
 	protected void onBeforeRender()
 	{
-		// rendered whole: the panel of the tab selected is there, those of the lazy tabs not
-		// caching that are not selected are not
 		Tab selected = getSelectedTab();
 		if (selected != null)
 		{
@@ -904,70 +899,8 @@ public class TabbedPanel extends Panel
 	{
 		super.renderHead(response);
 		renderHeadItems(response);
-		StringBuilder script = new StringBuilder("Wicket.Tabs.attach(")
-			.append(ScriptJson.quote(element.getMarkupId())).append(", ").append(getOptions());
-		if (isCalledBack())
-		{
-			script.append(", ").append(isToldSelection() ? callbackFor("select") : "null")
-				.append(", ").append(callbackFor("close"));
-			// for the tabs closed on the server, those added via Ajax too
-			boolean closing = tabs.stream().anyMatch(Tab::isClosable);
-			if (hasLazyTabs() || closing)
-			{
-				script.append(", ").append(hasLazyTabs() ? callbackFor("load") : "null");
-			}
-			if (closing)
-			{
-				script.append(", ").append(callback.getCallbackFunction(
-					CallbackParameter.resolved(EVENT_PARAMETER, ScriptJson.quote("closing")),
-					CallbackParameter.explicit(TAB_PARAMETER),
-					CallbackParameter.explicit(MODIFIED_PARAMETER)));
-			}
-		}
-		response.render(OnDomReadyHeaderItem.forScript(script.append(");").toString()));
 	}
 
-	private CharSequence callbackFor(String event)
-	{
-		return callback.getCallbackFunction(
-			CallbackParameter.resolved(EVENT_PARAMETER, ScriptJson.quote(event)),
-			CallbackParameter.explicit(TAB_PARAMETER));
-	}
-
-	/**
-	 * @return the options of {@code Wicket.Tabs.attach}, as a JavaScript object
-	 */
-	private String getOptions()
-	{
-		JSONObject texts = new JSONObject();
-		for (String name : TEXTS)
-		{
-			String text = getString("TabbedPanel." + name, null, "");
-			if (!Strings.isEmpty(text))
-			{
-				texts.put(name, text);
-			}
-		}
-		JSONObject options = new JSONObject()
-			.put("orientation", orientation.cssName())
-			.put("design", design.cssName())
-			.put("texts", texts);
-		Tab selected = getSelectedTab();
-		if (selected != null)
-		{
-			options.put("selected", selected.getName());
-		}
-		String text = label != null ? label.getObject() : null;
-		if (!Strings.isEmpty(text))
-		{
-			options.put("label", text);
-		}
-		return ScriptJson.of(options);
-	}
-
-	/**
-	 * @return the tab of a tab: its button, with the icon and the title, and its actions
-	 */
 	private Component newHeader(Tab tab)
 	{
 		Fragment header = new Fragment(tab.getName(), "header", this)
@@ -978,26 +911,22 @@ public class TabbedPanel extends Panel
 			protected void onComponentTag(ComponentTag tag)
 			{
 				super.onComponentTag(tag);
-				Looks.addClasses(tag, Looks.of(this), LookPart.TAB);
+				Looks.addClasses(tag, Looks.of(this), LookPart.TAB,
+					Boolean.TRUE.equals(tab.getModified()) ? LookPart.TAB_MODIFIED : null);
 				tag.put("role", "presentation");
 				tag.put("data-tab", tab.getName());
-				if (tab.isClosable())
-				{
-					tag.put("data-closable", "true");
-					if (tab.isCloseOnServer())
-					{
-						tag.put("data-close-on-request", "true");
-					}
-					String question = tab.getConfirmClose() != null ?
-						assigned(tab.getConfirmClose(), this).getObject() : null;
-					if (!Strings.isEmpty(question))
-					{
-						tag.put("data-confirm-close", question);
-					}
-				}
 				if (tab == getSelectedTab())
 				{
 					tag.put("data-selected", "");
+				}
+				if (tab.isClosable() && (tab.isCloseOnServer() ||
+					!Strings.isEmpty(questionOf(tab, this))))
+				{
+					tag.put("data-close-on-request", "");
+				}
+				if (tab.getModified() != null)
+				{
+					tag.put("data-modified", tab.getModified().toString());
 				}
 			}
 		};
@@ -1012,16 +941,56 @@ public class TabbedPanel extends Panel
 			{
 				super.onComponentTag(tag);
 				boolean selected = tab == getSelectedTab();
+				tag.put("href", hrefOf(tab));
 				tag.put("aria-selected", String.valueOf(selected));
-				tag.put("tabindex", selected ? "0" : "-1");
 				tag.put("aria-controls", items.get(tab.getName()).getMarkupId());
+				tag.put("tabindex", selected ? "0" : "-1");
 			}
 		};
 		button.setOutputMarkupId(true);
 		button.add(new LookBehavior(LookPart.TAB_BUTTON));
 		header.add(button);
-		// the icon, the title and the actions have ids for updateTab to render them again
-		button.add(new Label("icon", () -> tab.getIcon() != null ? tab.getIcon().getMarkup() : null)
+		button.add(newIcon(tab).add(new LookBehavior(LookPart.TAB_ICON)));
+		button.add(new Label("title", tab.getTitle()).add(new LookBehavior(LookPart.TAB_TITLE)));
+		button.add(newMark(tab, LookPart.TAB_MARK));
+
+		header.add(newActions(tab));
+		WebMarkupContainer close = new WebMarkupContainer("close")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onConfigure()
+			{
+				super.onConfigure();
+				setVisible(tab.isClosable());
+			}
+
+			@Override
+			protected void onComponentTag(ComponentTag tag)
+			{
+				super.onComponentTag(tag);
+				String text = getString("TabbedPanel.close");
+				String title = titleOf(tab);
+				tag.put("title", text);
+				tag.put("aria-label", Strings.isEmpty(title) ? text : text + " " + title);
+				tag.put("tabindex", tab == getSelectedTab() ? "0" : "-1");
+			}
+		};
+		close.add(new LookBehavior(LookPart.TAB_CLOSE));
+		header.add(close);
+		return header;
+	}
+
+	private CharSequence hrefOf(Tab tab)
+	{
+		return urlForListener(new PageParameters()) + "&" + TAB_PARAMETER + "=" +
+			UrlEncoder.QUERY_INSTANCE.encode(tab.getName(), StandardCharsets.UTF_8);
+	}
+
+	private static Component newIcon(Tab tab)
+	{
+		return new Label("icon", () -> tab.getIcon() != null ? tab.getIcon().getMarkup() : null)
 		{
 			private static final long serialVersionUID = 1L;
 
@@ -1031,11 +1000,45 @@ public class TabbedPanel extends Panel
 				super.onConfigure();
 				setVisible(tab.getIcon() != null);
 			}
-		}.setEscapeModelStrings(false).setOutputMarkupPlaceholderTag(true)
-			.add(new LookBehavior(LookPart.TAB_ICON)));
-		button.add(new Label("title", tab.getTitle()).setOutputMarkupId(true)
-			.add(new LookBehavior(LookPart.TAB_TITLE)));
+		}.setEscapeModelStrings(false);
+	}
 
+	/** @return the mark of changes not saved: on closable tabs, and on those said modified or not */
+	private Component newMark(Tab tab, LookPart part)
+	{
+		WebMarkupContainer mark = new WebMarkupContainer("mark")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onConfigure()
+			{
+				super.onConfigure();
+				setVisible(tab.isClosable() || tab.getModified() != null);
+			}
+
+			@Override
+			protected void onComponentTag(ComponentTag tag)
+			{
+				super.onComponentTag(tag);
+				String text = getString("TabbedPanel.modified");
+				tag.put("title", text);
+				tag.put("aria-label", text);
+				if (!Boolean.TRUE.equals(tab.getModified()))
+				{
+					tag.put("hidden", "");
+				}
+			}
+		};
+		if (part != null)
+		{
+			mark.add(new LookBehavior(part));
+		}
+		return mark;
+	}
+
+	private WebMarkupContainer newActions(Tab tab)
+	{
 		WebMarkupContainer actions = new WebMarkupContainer("actions")
 		{
 			private static final long serialVersionUID = 1L;
@@ -1047,29 +1050,16 @@ public class TabbedPanel extends Panel
 				setVisible(!tab.getActions().isEmpty());
 			}
 		};
-		actions.setOutputMarkupPlaceholderTag(true);
 		actions.add(new LookBehavior(LookPart.TAB_ACTIONS));
-		header.add(actions);
-		actions.add(newActions(tab));
-		return header;
-	}
-
-	/**
-	 * @return the buttons of the actions of a tab
-	 */
-	private RepeatingView newActions(Tab tab)
-	{
 		RepeatingView buttons = new RepeatingView("action");
 		for (TabAction action : tab.getActions())
 		{
 			buttons.add(newAction(buttons.newChildId(), tab, action));
 		}
-		return buttons;
+		actions.add(buttons);
+		return actions;
 	}
 
-	/**
-	 * @return the button of an action of a tab, calling it back via Ajax
-	 */
 	private Component newAction(String id, Tab tab, TabAction action)
 	{
 		Label button = new Label(id, () -> action.getIcon().getMarkup())
@@ -1101,9 +1091,38 @@ public class TabbedPanel extends Panel
 		return button;
 	}
 
-	/**
-	 * @return the element of the panel of a tab, hidden unless the tab is selected
-	 */
+	private Component newEntry(Tab tab)
+	{
+		Fragment entry = new Fragment(tab.getName(), "entry", this);
+		entry.setOutputMarkupId(true);
+		entry.add(new LookBehavior(LookPart.MENU_SUBMENU_ITEM));
+		entry.add(AttributeModifier.replace("role", "none"));
+		WebMarkupContainer link = new WebMarkupContainer("link")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onComponentTag(ComponentTag tag)
+			{
+				super.onComponentTag(tag);
+				boolean selected = tab == getSelectedTab();
+				Looks.addClasses(tag, Looks.of(this), LookPart.MENU_SUBMENU_LINK,
+					selected ? LookPart.MENU_CURRENT : null);
+				tag.put("href", hrefOf(tab));
+				tag.put("data-tab", tab.getName());
+				if (selected)
+				{
+					tag.put("aria-current", "true");
+				}
+			}
+		};
+		entry.add(link);
+		link.add(newIcon(tab).add(new LookBehavior(LookPart.MENU_ICON)));
+		link.add(new Label("label", tab.getTitle()).add(new LookBehavior(LookPart.MENU_LABEL)));
+		link.add(newMark(tab, null));
+		return entry;
+	}
+
 	private WebMarkupContainer newItem(Tab tab)
 	{
 		WebMarkupContainer item = new WebMarkupContainer(tab.getName())
@@ -1120,15 +1139,10 @@ public class TabbedPanel extends Panel
 				tag.put("aria-labelledby", headers.get(tab.getName() + ":button").getMarkupId());
 				if (tab != getSelectedTab())
 				{
-					tag.put("hidden", "hidden");
-				}
-				if (tab.getModified() != null)
-				{
-					tag.put("data-modified", tab.getModified().toString());
+					tag.put("hidden", "");
 				}
 				if (!isLoaded(tab))
 				{
-					// for the browser to ask for the panel when the tab is selected
 					tag.put("data-load", "");
 				}
 			}
@@ -1137,9 +1151,6 @@ public class TabbedPanel extends Panel
 		return item;
 	}
 
-	/**
-	 * The empty panel of a lazy tab, until it is selected.
-	 */
 	private static class Unloaded extends Label
 	{
 		private static final long serialVersionUID = 1L;
@@ -1150,10 +1161,7 @@ public class TabbedPanel extends Panel
 		}
 	}
 
-	/**
-	 * The headers or the items of the tabs, rendered in the order of the tabs, which a tab added
-	 * at a place changes.
-	 */
+	/** Children in the order of the tabs. */
 	private class TabsView extends RepeatingView
 	{
 		private static final long serialVersionUID = 1L;
@@ -1191,19 +1199,18 @@ public class TabbedPanel extends Panel
 	}
 
 	/**
-	 * Renders what the tabs need in the browser: {@link #JS} and {@link #CSS}, with the style
-	 * sheets of the dialog asking before a tab with changes closes, {@link Modal#CSS} and
-	 * {@link ButtonBehavior#CSS}.
+	 * Renders {@link #JS}, {@link #CSS} and the style sheets of the menu of all tabs and of the dialog.
 	 *
 	 * @param response
 	 *            the header response
 	 */
 	public static void renderHeadItems(IHeaderResponse response)
 	{
-		CoreLibrariesContributor.contribute(Application.get(), response);
+		CoreLibrariesContributor.contributeAjax(Application.get(), response);
 		response.render(JavaScriptHeaderItem.forReference(JS));
 		response.render(CssHeaderItem.forReference(ButtonBehavior.CSS));
 		response.render(CssHeaderItem.forReference(Modal.CSS));
+		response.render(CssHeaderItem.forReference(Menu.CSS));
 		response.render(CssHeaderItem.forReference(CSS));
 	}
 }

@@ -76,7 +76,7 @@ class InlineScriptsTest extends WicketTestCase
 		assertCleanScripts(scripts, page);
 		// each component wrote the value, escaped
 		for (String component : List.of("Wicket.CodeEditor.attach(", "Wicket.MarkdownPreview.attach(",
-			"Wicket.RichTextEditor.attach(", "Wicket.Tabs.attach(", "Wicket.Breadcrumb.attach(",
+			"Wicket.RichTextEditor.attach(", "Wicket.Breadcrumb.attach(",
 			"Wicket.Desktop.attach("))
 		{
 			String script = scripts.stream().filter(each -> each.contains(component)).findFirst()

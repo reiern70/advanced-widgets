@@ -64,7 +64,6 @@ import com.antiliacode.widgets.tabs.LazyTab;
 import com.antiliacode.widgets.tabs.Tab;
 import com.antiliacode.widgets.tabs.TabAction;
 import com.antiliacode.widgets.tabs.TabbedPanel;
-import com.antiliacode.widgets.tabs.TabsOverflowMenuBehavior;
 import com.antiliacode.widgets.tabs.TabsOrientation;
 import com.antiliacode.widgets.tabs.TabsDesign;
 import com.github.openjson.JSONArray;
@@ -281,8 +280,7 @@ public class TabbedPanelPage extends DemoPage
 				}
 			}
 		};
-		settings.setLabel(new ResourceModel("settings")).setSendToServer(true)
-			.setOutputMarkupId(true);
+		settings.setLabel(new ResourceModel("settings")).setOutputMarkupId(true);
 		SECTIONS.forEach(section -> settings.addTab(newSection(section)));
 		settingsCase.add(settings);
 
@@ -476,8 +474,6 @@ public class TabbedPanelPage extends DemoPage
 				}
 			}.setIcon(MONTH_ICON));
 		}
-		// the menu of all tabs, while they do not fit
-		months.add(new TabsOverflowMenuBehavior());
 		monthsCase.add(months);
 
 		galleryCase.add(gallery("topDesigns", TOP_DESIGNS, TabsOrientation.HORIZONTAL, TOP_TABS,
