@@ -14,6 +14,7 @@
 package com.antiliacode.widgets.demo.modal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -26,6 +27,7 @@ import java.util.regex.Pattern;
 import org.apache.wicket.ajax.AbstractDefaultAjaxBehavior;
 import org.apache.wicket.extensions.ajax.markup.html.modal.ModalDialog;
 import org.apache.wicket.util.tester.FormTester;
+import org.apache.wicket.util.tester.TagTester;
 import org.apache.wicket.util.tester.WicketTester;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -76,13 +78,13 @@ class ModalDialogPageTest
 		String response = tester.getLastResponseAsString();
 		assertTrue(response.contains("dialog-theme-default"), response);
 		assertTrue(response.contains(">New member<"), response);
-		assertTrue(response.contains("Wicket.Modal.attach("), response);
-		assertTrue(response.contains("\"closeOnClick\":true"), response);
-		assertTrue(response.contains("Discard the changes?"), response);
+		assertTrue(response.contains("data-antilia-dialog=\"1\""), response);
+		assertTrue(response.contains("data-close-on-click=\"\""), response);
+		assertTrue(response.contains("data-close-on-request=\"\""), response);
 		assertTrue(response.contains("data-modal-close=\"\""), response);
 		assertTrue(response.contains("<span class=\"ant-button__label\">Cancel</span>"), response);
 		assertTrue(response.contains("<span class=\"ant-button__label\">Save</span>"), response);
-		assertTrue(response.contains("\"size\":\"medium\""), response);
+		assertTrue(response.contains("modal-dialog-medium"), response);
 	}
 
 	@Test
@@ -164,9 +166,10 @@ class ModalDialogPageTest
 		Modal first = (Modal)tester.getComponentFromLastRenderedPage("optionsDialog");
 		assertTrue(first.isOpen());
 		String response = tester.getLastResponseAsString();
-		assertTrue(response.contains("\"closeOnEscape\":false"), response);
-		assertTrue(response.contains("\"size\":\"large\""), response);
-		assertTrue(response.contains("\"width\":\"45em\""), response);
+		TagTester element = TagTester.createTagByAttribute(response, "id", first.getMarkupId());
+		assertNull(element.getAttribute("data-close-on-escape"), response);
+		assertTrue(response.contains("modal-dialog-large"), response);
+		assertEquals("45em", element.getAttribute("data-width"), response);
 		assertTrue(response.contains(">Dialog 1<"), response);
 		assertFalse(first.isCloseButton());
 

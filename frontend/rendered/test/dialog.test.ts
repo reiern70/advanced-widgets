@@ -254,12 +254,16 @@ describe('the contract', () => {
 		expect(document.activeElement).toBe(document.body);
 	});
 
-	it('is kept by a dialog without a title, one without a cross, and one in a form, as the module leaves them', async () => {
-		for (const [state, name] of [['untitled', 'untitled.html'], ['uncrossed', 'uncrossed.html'], ['wizard', 'wizard.html']]) {
+	it('is kept by a dialog without a title, one without a cross, one in a form and one asking, as the module leaves them', async () => {
+		for (const [state, name, shown = state] of [
+			['untitled', 'untitled.html'], ['uncrossed', 'uncrossed.html'], ['wizard', 'wizard.html'],
+			['confirming', 'confirming.html'], ['open', 'open-content.html', 'shown']
+		]) {
 			expect(checkFixture(CONTRACT, state, fixture(name))).toEqual([]);
 			await page(fixture(name));
-			expect(checkFixture(CONTRACT, state, markup())).toEqual([]);
+			expect(checkFixture(CONTRACT, shown, markup())).toEqual([]);
 		}
+		await page(fixture('wizard.html'));
 		expect(parts('wizard').dialog.getAttribute('aria-label')).toBeNull();
 		await page(fixture('untitled.html'));
 		expect(parts('confirm').dialog.getAttribute('aria-label')).toBe('Delete the contact?');

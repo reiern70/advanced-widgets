@@ -68,8 +68,10 @@ describe('the build for Bails', () => {
 		const scripts = [...files.keys()].filter((file) => file.endsWith('.js'));
 		const chunks = scripts.filter((file) => file.startsWith('chunk-'));
 		const reached = new Set(scripts.flatMap(imported));
+		// a single module shares nothing: the data table's, since the dialog's is @antilia/rendered's (#243)
+		const shared = WIDGETS.filter(({ script }) => script !== false).length > 1;
 
-		expect(chunks.length).toBeGreaterThan(0);
+		expect(chunks.length > 0).toBe(shared);
 		expect(chunks.filter((chunk) => !reached.has(chunk))).toEqual([]);
 		for (const script of scripts) {
 			expect(files.get(script), script).not.toMatch(/codemirror|tiptap|prosemirror/i);
@@ -77,7 +79,7 @@ describe('the build for Bails', () => {
 		// one mounter for all: the module that defines the attribute data-antilia-options is a chunk
 		const mounters = scripts.filter((file) => files.get(file)!.includes('data-antilia-options'));
 		expect(mounters).toHaveLength(1);
-		expect(mounters[0]).toMatch(/^chunk-/);
+		expect(mounters[0]).toMatch(shared ? /^chunk-/ : /^data-table\.js$/);
 	});
 
 	test('lists in the manifest each widget with its module, the chunks it needs and its style sheet', () => {

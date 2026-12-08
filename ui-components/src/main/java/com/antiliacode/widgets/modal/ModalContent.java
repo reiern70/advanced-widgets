@@ -26,14 +26,12 @@ import org.apache.wicket.model.IModel;
 import org.apache.wicket.util.lang.Args;
 
 import com.antiliacode.widgets.theme.LookBehavior;
-import com.antiliacode.widgets.theme.LookContainer;
 import com.antiliacode.widgets.theme.LookPart;
 
 /**
  * The content of a {@link Modal} opened with a title, a body and buttons: a header
  * ({@code modal-dialog-header}) holding the title ({@code modal-dialog-title}) and the close
- * button ({@code modal-dialog-close}), the body ({@code modal-dialog-body}), in the wrapper of
- * its slim scroll bars ({@code antilia-scrollbar}), and a footer ({@code modal-dialog-footer}) with
+ * button ({@code modal-dialog-close}), the body ({@code modal-dialog-body}), and a footer ({@code modal-dialog-footer}) with
  * the buttons, on the right. Contents of their own follow the same markup, so the dialog drags,
  * folds, scrolls and closes the same.
  *
@@ -94,7 +92,6 @@ public class ModalContent extends Panel
 		}.setOutputMarkupId(true).add(new LookBehavior(LookPart.DIALOG_TITLE)));
 		header.add(newCloseButton("close"));
 
-		add(new LookContainer("scroller", LookPart.SCROLLBAR));
 		add(body.add(new LookBehavior(LookPart.DIALOG_BODY)));
 
 		List<IModalButtonFactory> factories = new ArrayList<>(Args.notNull(buttons, "buttons"));

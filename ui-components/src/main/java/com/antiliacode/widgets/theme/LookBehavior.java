@@ -50,6 +50,25 @@ public class LookBehavior extends Behavior
 		return parts;
 	}
 
+	/**
+	 * @param component
+	 *            the component
+	 * @param part
+	 *            a part
+	 * @return whether the component is the part
+	 */
+	public final boolean isPart(Component component, LookPart part)
+	{
+		for (LookPart each : getParts(component))
+		{
+			if (each == part)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	@Override
 	public void onComponentTag(Component component, ComponentTag tag)
 	{

@@ -192,9 +192,8 @@ class ModalWizardTest extends WicketTestCase
 		assertTrue(classOf(close.getAttribute("class")).contains("modal-dialog-close"));
 		assertEquals("Close", close.getAttribute("aria-label"));
 
-		TagTester scroller = tester.getTagByWicketId("scroller");
-		assertTrue(classOf(scroller.getAttribute("class")).contains("antilia-scrollbar"));
-		TagTester body = scroller.getChild("wicket:id", "body");
+		assertNull(tester.getTagByWicketId("scroller"));
+		TagTester body = tester.getTagByWicketId("body");
 		assertTrue(classOf(body.getAttribute("class")).contains("modal-dialog-body"));
 		assertEquals(title.getAttribute("id"), body.getAttribute("aria-labelledby"));
 
@@ -207,7 +206,8 @@ class ModalWizardTest extends WicketTestCase
 		assertNotNull(cancel.getAttribute(ModalCloseButton.CLOSE_ATTRIBUTE),
 			"Cancel closes the dialog as its close button does");
 		tester.assertContains("antilia-wizard.*\\.css");
-		tester.assertContains("Wicket\\.Modal\\.attach\\(\"" + page.modal.getOverlayMarkupId());
+		assertFalse(tester.getLastResponseAsString().contains("Wicket.Modal"));
+		assertEquals(title.getAttribute("id"), tester.getTagByWicketId("dialog").getAttribute("aria-labelledby"));
 	}
 
 	@Test
@@ -220,9 +220,8 @@ class ModalWizardTest extends WicketTestCase
 		assertEquals("Kind", wizard.getCurrentStep().toString());
 		assertTrue(page.modal.isOpen());
 		tester.assertComponentOnAjaxResponse(wizard);
-		String response = tester.getLastResponseAsString();
-		assertTrue(response.contains("Wicket.Modal.refresh(\"" +
-			page.modal.getOverlayMarkupId() + "\")"), "the new body gets its scroll bars");
+		assertFalse(tester.getLastResponseAsString().contains("Wicket.Modal"),
+			"the module keeps the dialog through the update");
 		render();
 		assertEquals("true", tester.getTagByWicketId("form")
 			.getAttribute(ModalWizard.MODIFIED_ATTRIBUTE), "what the name step had is held");

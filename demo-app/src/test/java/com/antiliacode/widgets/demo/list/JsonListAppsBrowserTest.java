@@ -183,13 +183,13 @@ class JsonListAppsBrowserTest extends FrameworkAppsTestCase
 	}
 
 	/**
-	 * @return the open dialogs: Wicket's in the layer at the end of the body, the framework's in
-	 *         its app
+	 * @return the open dialogs: Wicket's in the top layer, the framework's in its app
 	 */
 	private List<WebElement> dialogs()
 	{
 		return "wicket".equals(framework) ? driver.findElements(By.cssSelector(
-			".antilia-layer .modal-dialog")) : app().findElements(By.cssSelector(".modal-dialog"));
+			".modal-dialog-overlay > .modal-dialog")).stream().filter(WebElement::isDisplayed).toList()
+			: app().findElements(By.cssSelector(".modal-dialog"));
 	}
 
 	private String feedback()

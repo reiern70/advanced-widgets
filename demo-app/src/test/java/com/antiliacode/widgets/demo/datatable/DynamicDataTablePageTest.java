@@ -204,10 +204,10 @@ class DynamicDataTablePageTest
 		tester.assertModelValue(FORM + ":city", city);
 		tester.assertModelValue(FORM + ":firstName", user.getFirstName());
 		String response = tester.getLastResponseAsString();
-		assertTrue(response.contains("Wicket.Modal.attach("), response);
+		assertTrue(response.contains("data-antilia-dialog=\"1\""), response);
 		assertTrue(response.contains("Edit " + user.getFirstName() + " " + user.getLastName()),
 			response);
-		assertTrue(response.contains("Discard the changes?"), response);
+		assertTrue(response.contains("data-close-on-request=\"\""), response);
 	}
 
 	@Test

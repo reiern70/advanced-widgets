@@ -11,137 +11,92 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { DatePicker, Layer, LAYER_CARRIER_CLASS, type ModalDialog } from '../src/index.js';
+type Subscriber = (event: unknown, ...payload: unknown[]) => void;
 
-type Subscriber = (event: unknown, payload: unknown) => void;
-
-interface WicketModal {
-	attach(id: string, options: object): void;
-	detach(id: string): void;
-	of(id: string): ModalDialog | undefined;
+/** Wicket.Event as Wicket's Ajax has it: each subscriber gets an event of the topic, then what was published. */
+function wicketEvent() {
+	const topics = new Map<string, Subscriber[]>();
+	return {
+		subscribe(topic: string, subscriber: Subscriber): void {
+			topics.set(topic, [...(topics.get(topic) ?? []), subscriber]);
+		},
+		unsubscribe(topic: string, subscriber: Subscriber): void {
+			topics.set(topic, (topics.get(topic) ?? []).filter((each) => each !== subscriber));
+		},
+		publish(topic: string, ...payload: unknown[]): void {
+			(topics.get(topic) ?? []).forEach((subscriber) => subscriber({ type: topic }, ...payload));
+		},
+		topics
+	};
 }
 
-const subscribers = new Map<string, Set<Subscriber>>();
+const calls: Array<Record<string, unknown>> = [];
 
-/** Tells the subscribers of Wicket's DOM_NODE_REMOVING that an update removes an element. */
-function removing(element: Element): void {
-	[...(subscribers.get('/dom/node/removing') ?? [])].forEach((each) => each(null, element));
-}
+const MODAL = '<button id="opener">Open</button><div class="dialog-theme-default" data-antilia-dialog="1" ' +
+	'data-close-on-escape="" data-trap-focus="" id="modal" ' +
+	'data-antilia-on-close="./page?1-1.0-modal&amp;event=close">' +
+	'<div class="modal-dialog-overlay" popover="manual"><div class="modal-dialog modal-dialog-small" role="dialog" ' +
+	'aria-modal="true" aria-labelledby="modal-title" tabindex="0"><div class="modal-dialog-content">' +
+	'<div class="modal-dialog-header"><h2 id="modal-title" class="modal-dialog-title">Title</h2>' +
+	'<button type="button" class="modal-dialog-close" title="Close" aria-label="Close">×</button></div>' +
+	'<div class="modal-dialog-body"><input id="field"></div></div></div></div></div>';
 
-function modal(): WicketModal {
-	return window.Wicket!.Modal as WicketModal;
-}
+const events = wicketEvent();
+type WicketModal = Record<'attach' | 'refresh' | 'detach' | 'of' | 'requestClose', (...args: unknown[]) => unknown>;
 
-/**
- * Renders the markup of an open Modal of ui-components, its element and its overlay, in a page.
- */
-function page(html: string): void {
-	document.body.innerHTML = html.replace('MODAL', '<div id="m" class="dialog-theme-default ' +
-		'antilia-look-antilia"><div id="o" class="modal-dialog-overlay"><div class="modal-dialog" ' +
-		'role="dialog"><div class="modal-dialog-content"><input name="text"></div></div></div>' +
-		'</div>');
-}
-
-beforeAll(async () => {
+beforeAll(() => {
 	window.Wicket = {
-		Event: {
-			subscribe(topic: string, subscriber: Subscriber) {
-				if (!subscribers.has(topic)) {
-					subscribers.set(topic, new Set());
+		Event: events,
+		Ajax: {
+			Call: class {
+				ajax(attributes: Record<string, unknown>): void {
+					calls.push(attributes);
 				}
-				subscribers.get(topic)!.add(subscriber);
-			},
-			unsubscribe(topic: string, subscriber: Subscriber) {
-				subscribers.get(topic)?.delete(subscriber);
-			},
-			Topic: { DOM_NODE_REMOVING: '/dom/node/removing', DOM_NODE_ADDED: '/dom/node/added' }
+			}
 		}
 	};
-	await import('../src/wicket/modal.js');
-	await import('../src/wicket/date-picker.js');
+	document.body.innerHTML = MODAL;
 });
 
-afterEach(() => {
-	Layer.container = undefined;
+afterAll(() => {
+	Reflect.deleteProperty(document, 'readyState');
+	delete window.Wicket;
 	document.body.innerHTML = '';
 });
 
-describe('Wicket.Modal in the layer', () => {
-	it('shows the element of the Modal at the end of the body while open', () => {
-		page('<div class="antilia-tabs-panels"><div id="panel">MODAL</div></div>');
-		modal().attach('o', {});
-		const element = document.getElementById('m')!;
-		expect(element.parentElement!.classList.contains(LAYER_CARRIER_CLASS)).toBe(true);
-		expect(document.querySelector('#m .modal-dialog')).not.toBeNull();
-		expect(element.className).toBe('dialog-theme-default antilia-look-antilia');
-		expect(modal().of('o')).toBeDefined();
-		// the dialog took the focus once in the layer, where it keeps it
-		expect(element.contains(document.activeElement)).toBe(true);
-		expect((window.Wicket!.Layer as typeof Layer).raise).toBe(Layer.raise);
+describe('antilia-modal.js', () => {
+	it('starts the dialogs of @antilia/rendered with the Wicket adapter once the document is ready', async () => {
+		Object.defineProperty(document, 'readyState', { value: 'loading', configurable: true });
+		await import('../src/wicket/modal.js');
+		const field = document.getElementById('field')!;
+		field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+		expect(calls).toHaveLength(0);
+
+		document.dispatchEvent(new Event('DOMContentLoaded'));
+		field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+		expect(document.querySelector<HTMLElement>('.modal-dialog-overlay')!.hidden).toBe(true);
+		expect(calls).toHaveLength(1);
+		expect(calls[0].u).toContain('event=close');
 	});
 
-	it('comes back to its place before an update replaces it, closing the dialog', () => {
-		page('<div id="panel">MODAL</div>');
-		modal().attach('o', {});
-		const element = document.getElementById('m')!;
-		removing(element);
-		expect(element.parentElement!.id).toBe('panel');
-		expect(modal().of('o')).toBeUndefined();
+	it('keeps Wicket.Modal, deprecated: it does nothing', () => {
+		const modal = window.Wicket!.Modal as WicketModal;
+		expect(modal.attach('modal', {})).toBeUndefined();
+		expect(modal.refresh('modal')).toBeUndefined();
+		expect(modal.detach('modal')).toBeUndefined();
+		expect(modal.of('modal')).toBeUndefined();
+		expect(modal.requestClose('modal')).toBe(false);
 	});
 
-	it('comes back to its place when a dialog closed in the browser alone is detached', () => {
-		page('<div class="antilia-tabs-panels"><div id="panel">MODAL</div></div>');
-		modal().attach('o', {});
-		modal().detach('o');
-		expect(document.getElementById('m')!.parentElement!.id).toBe('panel');
-		expect(document.querySelectorAll('.' + LAYER_CARRIER_CLASS)).toHaveLength(0);
-		expect(modal().of('o')).toBeUndefined();
-
-		// opened again, it goes to the layer again
-		modal().attach('o', {});
-		expect(document.getElementById('m')!.parentElement!.classList
-			.contains(LAYER_CARRIER_CLASS)).toBe(true);
-	});
-
-	it('goes away with its place when an update replaces an element around it', () => {
-		page('<div id="panel">MODAL</div>');
-		modal().attach('o', {});
-		removing(document.getElementById('panel')!);
-		expect(document.getElementById('m')).toBeNull();
-		expect(modal().of('o')).toBeUndefined();
-	});
-
-	it('has the calendar of a date picker in its dialog shown above it', () => {
-		page('<div id="panel">MODAL</div>');
-		document.querySelector('.modal-dialog-content')!.insertAdjacentHTML('beforeend',
-			'<input id="d">');
-		modal().attach('o', {});
-		const picker = new DatePicker(document.getElementById('d') as HTMLInputElement);
-		picker.open();
-		const carriers = document.querySelectorAll('.antilia-layer > .' + LAYER_CARRIER_CLASS);
-		expect(carriers).toHaveLength(2);
-		expect(carriers[0].contains(document.getElementById('m'))).toBe(true);
-		expect(carriers[1].contains(picker.popup)).toBe(true);
-		expect(Layer.contains(document.getElementById('m')!, picker.popup)).toBe(true);
-
-		// the dialog closing, the calendar goes away with it
-		removing(document.getElementById('m')!);
-		expect(document.querySelectorAll('.' + LAYER_CARRIER_CLASS)).toHaveLength(0);
-	});
-
-	it('stays where it is inside a form, whose fields it has', () => {
-		page('<form id="f"><div id="panel">MODAL</div></form>');
-		modal().attach('o', {});
-		expect(document.getElementById('m')!.parentElement!.id).toBe('panel');
-		expect(modal().of('o')).toBeDefined();
-	});
-
-	it('stays where it is without a layer', () => {
-		Layer.container = null;
-		page('<div id="panel">MODAL</div>');
-		modal().attach('o', {});
-		expect(document.getElementById('m')!.parentElement!.id).toBe('panel');
+	it('starts once, however often the script runs', async () => {
+		const modal = window.Wicket!.Modal;
+		const subscribers = events.topics.get('/dom/node/added')!.length;
+		vi.resetModules();
+		Object.defineProperty(document, 'readyState', { value: 'complete', configurable: true });
+		await import('../src/wicket/modal.js');
+		expect(window.Wicket!.Modal).toBe(modal);
+		expect(events.topics.get('/dom/node/added')).toHaveLength(subscribers);
 	});
 });

@@ -14,43 +14,51 @@
 
 /*
  * The dialogs opened in the browser alone (BrowserModal): a click on an element with
- * data-browser-modal shows the dialog of that markup id and gives it the behaviors of the Modal of
- * ui-components, Wicket.Modal; closing it, with Escape, the × or a click around it, hides it
- * again. The dialog has the class of the theme of the Modal only while it is open, so the closed
- * ones do not shift the open one as dialogs opened after another.
+ * data-browser-modal shows the native <dialog> of that markup id as a modal; Escape, the × or a
+ * click around it close it. The dialog has the class of the theme of the Modal only while it is
+ * open, and the width the page gives it, if it is a length.
  */
 (function () {
 	'use strict';
 
 	var THEME_CLASS = 'dialog-theme-default';
+	var LENGTH = /^\d{1,5}(?:\.\d{1,4})?(?:px|%|rem|em|vw|ch)$/;
 
 	function open(id) {
 		var modal = document.getElementById(id);
-		if (!modal || !window.Wicket || !Wicket.Modal) {
+		var dialog = modal && modal.querySelector('dialog.modal-dialog-overlay');
+		if (!dialog || typeof dialog.showModal !== 'function') {
 			return false;
 		}
-		var overlay = modal.querySelector('.modal-dialog-overlay');
-		if (Wicket.Modal.of(overlay.id)) {
+		if (dialog.open) {
 			return true;
 		}
+		var width = modal.getAttribute('data-modal-width') || '';
+		var box = dialog.querySelector('.modal-dialog');
+		if (box && LENGTH.test(width)) {
+			box.style.setProperty('width', width);
+		}
 		modal.classList.add(THEME_CLASS);
-		modal.hidden = false;
-		Wicket.Modal.attach(overlay.id, {
-			width: modal.getAttribute('data-modal-width') || undefined,
-			closeOnClick: true,
-			onClose: function () {
-				Wicket.Modal.detach(overlay.id);
-				modal.hidden = true;
-				modal.classList.remove(THEME_CLASS);
-			}
-		});
+		dialog.addEventListener('close', function () {
+			modal.classList.remove(THEME_CLASS);
+		}, { once: true });
+		dialog.showModal();
 		return true;
 	}
 
 	document.addEventListener('click', function (event) {
-		var opener = event.target.closest && event.target.closest('[data-browser-modal]');
+		var target = event.target;
+		if (!(target instanceof Element)) {
+			return;
+		}
+		var opener = target.closest('[data-browser-modal]');
 		if (opener && open(opener.getAttribute('data-browser-modal'))) {
 			event.preventDefault();
+			return;
+		}
+		var dialog = target.closest('dialog.modal-dialog-overlay');
+		if (dialog && (target === dialog || target.closest('.modal-dialog-close, [data-modal-close]'))) {
+			dialog.close();
 		}
 	});
 
