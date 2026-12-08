@@ -59,7 +59,15 @@ public abstract class AbstractDynamicToolbar extends Panel
 	{
 		super(id);
 		this.table = Args.notNull(table, "table");
-		setOutputMarkupPlaceholderTag(true);
+		setOutputMarkupId(true);
+	}
+
+	@Override
+	protected void onInitialize()
+	{
+		super.onInitialize();
+		// the markup of a table rendered on the server has no placeholders
+		setOutputMarkupPlaceholderTag(table.isRenderedOnServer() == false);
 	}
 
 	/**
@@ -89,7 +97,14 @@ public abstract class AbstractDynamicToolbar extends Panel
 	 */
 	public void refresh(IPartialPageRequestHandler target)
 	{
-		target.add(this);
+		if (table.isRenderedOnServer())
+		{
+			table.refreshLater(this, target);
+		}
+		else
+		{
+			target.add(this);
+		}
 	}
 
 	@Override

@@ -13,10 +13,14 @@
  */
 package com.antiliacode.widgets.dynamicdatatable;
 
+import java.io.Serializable;
+import java.util.List;
+
 import org.apache.wicket.Component;
 import org.apache.wicket.markup.ComponentTag;
 import org.apache.wicket.markup.MarkupStream;
 import org.apache.wicket.markup.html.basic.Label;
+import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.ResourceModel;
 import org.apache.wicket.util.string.Strings;
 
@@ -95,28 +99,52 @@ public class SelectionColumn<T> extends AbstractDynamicColumn<T>
 	@Override
 	public Component newHeader(String id)
 	{
-		return new Label(id, getHeader())
-		{
-			private static final long serialVersionUID = 1L;
+		return new SelectPage(id, getHeader());
+	}
 
-			@Override
-			public void onComponentTagBody(MarkupStream markupStream, ComponentTag openTag)
+	/** The checkbox selecting the page. */
+	static class SelectPage extends Label
+	{
+		private static final long serialVersionUID = 1L;
+
+		SelectPage(String id, IModel<String> label)
+		{
+			super(id, label);
+		}
+
+		@Override
+		public void onComponentTagBody(MarkupStream markupStream, ComponentTag openTag)
+		{
+			BaseDynamicDataTable<?, ?, ?> table = findParent(BaseDynamicDataTable.class);
+			if (table != null && table.getSelectionMode() != SelectionMode.MANY)
 			{
-				BaseDynamicDataTable<?, ?, ?> table = findParent(BaseDynamicDataTable.class);
-				if (table != null && table.getSelectionMode() != SelectionMode.MANY)
-				{
-					// only one row can be selected: there is no page to select
-					replaceComponentTagBody(markupStream, openTag, "");
-					return;
-				}
-				replaceComponentTagBody(markupStream, openTag, "<input type=\"checkbox\" class=\"" +
-					Looks.of(this).getPartClasses(LookPart.TABLE_SELECT_PAGE) +
-					"\" data-dt-action=\"" +
-					BaseDynamicDataTable.SELECT_PAGE_ACTION + "\" data-dt-action-unchecked=\"" +
-					BaseDynamicDataTable.DESELECT_PAGE_ACTION + "\" aria-label=\"" +
-					getDefaultModelObjectAsString() + "\">");
+				// only one row can be selected: there is no page to select
+				replaceComponentTagBody(markupStream, openTag, "");
+				return;
 			}
-		};
+			replaceComponentTagBody(markupStream, openTag, "<input type=\"checkbox\" class=\"" +
+				Looks.of(this).getPartClasses(LookPart.TABLE_SELECT_PAGE) +
+				"\" data-dt-action=\"" +
+				BaseDynamicDataTable.SELECT_PAGE_ACTION + "\" data-dt-action-unchecked=\"" +
+				BaseDynamicDataTable.DESELECT_PAGE_ACTION + "\" aria-label=\"" +
+				getDefaultModelObjectAsString() + "\"" + state(table) + ">");
+		}
+
+		/** @return the attribute of the page's selection a table rendered on the server writes */
+		private static <K extends Serializable> String state(BaseDynamicDataTable<?, K, ?> table)
+		{
+			if (table == null || table.isRenderedOnServer() == false)
+			{
+				return "";
+			}
+			List<K> keys = table.getCurrentPageKeys();
+			long selected = keys.stream().filter(table::isSelected).count();
+			if (selected == 0)
+			{
+				return "";
+			}
+			return selected == keys.size() ? " checked" : " data-dt-indeterminate";
+		}
 	}
 
 	/**

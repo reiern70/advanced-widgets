@@ -267,6 +267,11 @@ function select(box: HTMLInputElement): void {
 		const checked = boxes[index]?.checked ?? false;
 		classes.forEach((name) => row.classList.toggle(name, checked));
 	});
+	markPage(table, boxes);
+}
+
+/** Checks the page's checkbox when all rows' boxes are, mixed when some are. */
+function markPage(table: Element, boxes: (HTMLInputElement | null)[]): void {
 	const page = Array.from(table.querySelectorAll<HTMLInputElement>(PAGE_BOX)).find((each) => tableOf(each) === table);
 	if (page) {
 		const shown = boxes.filter((each): each is HTMLInputElement => each !== null);
@@ -491,13 +496,14 @@ function heightOf(table: HTMLElement, value: string | null): string {
  * cells put above the rows a while, in the table of the rows laid out as wide as its content, or as its parent for a
  * table as wide as its parent.
  */
-function measure(table: HTMLElement, body: HTMLElement, rows: HTMLTableElement): number[] {
+function measure(table: HTMLElement, body: HTMLElement, rows: HTMLTableElement,
+	fill = table.hasAttribute(FILL)): number[] {
 	const cols = colsOf(rows, 'colgroup');
 	const saved = cols.map((col) => col.style.width);
 	const width = rows.style.width;
 	cols.forEach((col) => col.style.removeProperty('width'));
 	body.style.width = `${table.parentElement?.clientWidth ?? 0}px`;
-	rows.style.width = table.hasAttribute(FILL) ? '' : 'max-content';
+	rows.style.width = fill ? '' : 'max-content';
 	rows.style.tableLayout = 'auto';
 	const copies = rows.createTHead().insertRow();
 	for (const header of headersOf(table)) {
@@ -513,6 +519,20 @@ function measure(table: HTMLElement, body: HTMLElement, rows: HTMLTableElement):
 	body.style.removeProperty('width');
 	cols.forEach((col, index) => (col.style.width = saved[index]));
 	return widths;
+}
+
+/** The pixel widths of the header cells' columns by their content and the rows', [] without a body of a height. */
+export function measureColumns(cells: Element[], fill?: boolean): number[] {
+	const table = cells.length > 0 ? tableOf(cells[0]) : null;
+	const found = table ? bodyOf(table) : null;
+	if (!table || !found) {
+		return [];
+	}
+	const headers = headersOf(table);
+	const widths = measure(table, found.body, found.rows, fill ?? table.hasAttribute(FILL));
+	return cells.map(
+		(cell) => widths[headers.indexOf(cell as HTMLTableCellElement)] ?? cell.getBoundingClientRect().width
+	);
 }
 
 /**
@@ -610,6 +630,12 @@ function arrange(page: Page): void {
 /** After each call: the checkboxes' states, the tables' focus, their last rows watched anew, layout and overlays. */
 function updated(page: Page): void {
 	mark(page.document);
+	for (const table of page.document.querySelectorAll(`table[${TABLE}]`)) {
+		const boxes = rowsOf(table).map(boxOf);
+		if (boxes.some((box) => box !== null)) {
+			markPage(table, boxes);
+		}
+	}
 	refocus(page);
 	watch(page, page.document);
 	arrange(page);

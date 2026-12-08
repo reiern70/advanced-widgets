@@ -25,8 +25,8 @@ import org.apache.wicket.extensions.markup.html.repeater.data.table.IStyledColum
 import org.apache.wicket.extensions.markup.html.repeater.data.table.export.IExportableColumn;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.Model;
+import org.apache.wicket.util.lang.Args;
 
-import com.github.openjson.JSONObject;
 
 /**
  * A dynamic data table whose rows are rendered on the server, by Wicket components, the way a
@@ -52,6 +52,9 @@ import com.github.openjson.JSONObject;
  * <p>
  * Changing the page, sorting or {@link #refresh(IPartialPageRequestHandler) refreshing} renders
  * the rows again via Ajax, and the footer, not the whole table.
+ * <p>
+ * The server writes the whole table in the markup of the data table of {@code @antilia/rendered},
+ * whose module sends the actions of its links, buttons and checkboxes to the table.
  *
  * @param <T>
  *            the type of the rows
@@ -66,6 +69,10 @@ public class BeanBasedDynamicDataTable<T, K extends Serializable, S>
 		BaseDynamicDataTable<T, K, IColumn<T, S>>
 {
 	private static final long serialVersionUID = 1L;
+
+	private int pageLinkCount = 10;
+
+	private boolean navigatorShownAlways;
 
 	/**
 	 * @param id
@@ -107,15 +114,39 @@ public class BeanBasedDynamicDataTable<T, K extends Serializable, S>
 	protected void refreshRows(IPartialPageRequestHandler target)
 	{
 		target.add(getRowsBody());
-		target.appendJavaScript("if (" + getVarName() + ") { " + getVarName() +
-			".rowsReplaced(); }");
 	}
 
 	@Override
-	protected void configure(JSONObject config)
+	public final boolean isRenderedOnServer()
 	{
-		super.configure(config);
-		config.put("serverRows", true);
+		return true;
+	}
+
+	/** @return how many pages around the current one the navigation links to, 10 by default */
+	public int getPageLinkCount()
+	{
+		return pageLinkCount;
+	}
+
+	/** Sets how many pages around the current one the navigation links to, 0 for none. */
+	public BeanBasedDynamicDataTable<T, K, S> setPageLinkCount(int pageLinkCount)
+	{
+		this.pageLinkCount = Args.withinRange(0, Integer.MAX_VALUE, pageLinkCount,
+			"pageLinkCount");
+		return this;
+	}
+
+	/** @return whether the navigation shows for one page or none too, false by default */
+	public boolean isNavigatorShownAlways()
+	{
+		return navigatorShownAlways;
+	}
+
+	/** Sets whether the navigation shows for one page or none too. */
+	public BeanBasedDynamicDataTable<T, K, S> setNavigatorShownAlways(boolean navigatorShownAlways)
+	{
+		this.navigatorShownAlways = navigatorShownAlways;
+		return this;
 	}
 
 	/**

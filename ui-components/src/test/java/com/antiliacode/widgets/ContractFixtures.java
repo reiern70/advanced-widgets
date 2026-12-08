@@ -31,6 +31,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -223,8 +224,9 @@ public final class ContractFixtures
 		List<String> problems = new ArrayList<>();
 		Element expected = parse(fixture);
 		Map<String, String> ids = new HashMap<>();
-		ids(expected, element, ids);
-		compare(expected, element, where, problems, ids, optional(contract), served(contract),
+		List<Optional> optional = optional(contract);
+		ids(expected, element, ids, optional);
+		compare(expected, element, where, problems, ids, optional, served(contract),
 			tagged(contract));
 		problems.addAll(checkInline(element));
 		problems.addAll(checkAttributes(contract, element));
@@ -450,7 +452,7 @@ public final class ContractFixtures
 		List<String> problems)
 	{
 		Map<String, String> ids = new HashMap<>();
-		ids(expected, written, ids);
+		ids(expected, written, ids, List.of());
 		compare(expected, written, where, problems, ids, List.of(), List.of(), List.of());
 	}
 
@@ -684,18 +686,21 @@ public final class ContractFixtures
 	 *            the element written
 	 * @param ids
 	 *            the fixture's id of each id written
+	 * @param optional
+	 *            the attributes the contract allows but does not need
 	 */
-	private static void ids(Element expected, Element written, Map<String, String> ids)
+	private static void ids(Element expected, Element written, Map<String, String> ids,
+		List<Optional> optional)
 	{
 		if (expected.hasAttribute("id") && written.hasAttribute("id"))
 		{
 			ids.put(written.getAttribute("id"), expected.getAttribute("id"));
 		}
 		List<Element> wantedChildren = elements(expected);
-		List<Element> gotChildren = elements(written);
+		List<Element> gotChildren = shown(wantedChildren, elements(written), optional);
 		for (int i = 0; i < Math.min(wantedChildren.size(), gotChildren.size()); i++)
 		{
-			ids(wantedChildren.get(i), gotChildren.get(i), ids);
+			ids(wantedChildren.get(i), gotChildren.get(i), ids, optional);
 		}
 	}
 
@@ -766,7 +771,7 @@ public final class ContractFixtures
 				"\"");
 		}
 		List<Element> wantedChildren = elements(expected);
-		List<Element> gotChildren = elements(written);
+		List<Element> gotChildren = shown(wantedChildren, elements(written), optional);
 		if (wantedChildren.size() != gotChildren.size())
 		{
 			problems.add(where + ": " + name + " has " + gotChildren.size() + " children, not " +
@@ -778,6 +783,31 @@ public final class ContractFixtures
 			compare(wantedChildren.get(i), gotChildren.get(i), where, problems, ids, optional,
 				served, tagged);
 		}
+	}
+
+	/** @return the children written, less the hidden optional parts the fixture lacks */
+	private static List<Element> shown(List<Element> wanted, List<Element> written,
+		List<Optional> optional)
+	{
+		List<Element> shown = new ArrayList<>();
+		for (Element each : written)
+		{
+			boolean alike = shown.size() < wanted.size() && alike(wanted.get(shown.size()), each);
+			if (alike || each.hasAttribute("hidden") == false || optional.stream()
+				.noneMatch(allowed -> allowed.attribute().equals("hidden") &&
+					allowed.tag() != null && allowed.of(each)))
+			{
+				shown.add(each);
+			}
+		}
+		return shown;
+	}
+
+	/** @return whether the elements have the same tag and classes */
+	private static boolean alike(Element one, Element other)
+	{
+		return one.getTagName().equals(other.getTagName()) &&
+			Objects.equals(attributes(one).get("class"), attributes(other).get("class"));
 	}
 
 	/**
@@ -886,10 +916,15 @@ public final class ContractFixtures
 			free.add(EVENT + events.getJSONObject(i).getString("name"));
 		}
 		List<String> problems = new ArrayList<>();
+		Set<String> others = otherRoots(contract);
 		List<Element> all = new ArrayList<>(List.of(root));
 		for (int i = 0; i < all.size(); i++)
 		{
 			Element element = all.get(i);
+			if (element != root && others.stream().anyMatch(element::hasAttribute))
+			{
+				continue;
+			}
 			all.addAll(elements(element));
 			NamedNodeMap attributes = element.getAttributes();
 			for (int a = 0; a < attributes.getLength(); a++)
@@ -918,6 +953,32 @@ public final class ContractFixtures
 			}
 		}
 		return problems;
+	}
+
+	/** @return the attributes of the roots of the other widgets, whose contracts check them */
+	private static Set<String> otherRoots(JSONObject contract)
+	{
+		JSONArray parts = contract.getJSONArray("parts");
+		String own = parts.length() > 0 ? parts.getJSONObject(0).optString("selector") : "";
+		Pattern attribute = Pattern.compile("\\[(data-antilia-[a-z-]+)\\]");
+		Set<String> roots = new HashSet<>();
+		try (var files = Files.list(CONTRACTS))
+		{
+			files.filter(file -> file.toString().endsWith(".json")).forEach(file -> {
+				String selector = new JSONObject(read(file)).getJSONArray("parts").getJSONObject(0)
+					.getString("selector");
+				Matcher root = attribute.matcher(selector);
+				if (selector.equals(own) == false && root.find())
+				{
+					roots.add(root.group(1));
+				}
+			});
+		}
+		catch (IOException e)
+		{
+			throw new UncheckedIOException(e);
+		}
+		return roots;
 	}
 
 	/**

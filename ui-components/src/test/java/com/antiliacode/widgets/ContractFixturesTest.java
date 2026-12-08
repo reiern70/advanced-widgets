@@ -34,8 +34,9 @@ import com.github.openjson.JSONObject;
  * ContractFixtures compares markup as a browser takes it: a boolean attribute's {@code ""} and its
  * name alike, white space folded, void elements without end tags, the ids Wicket generates followed
  * where the markup refers to them, and the attributes the contract allows but does not need left
- * aside where the fixture has none; and takes the URLs of a server's events, and the values of an
- * attribute's pattern.
+ * aside where the fixture has none, as are the parts it allows hidden, written hidden, where the
+ * fixture has none; and takes the URLs of a server's events, and the values of an attribute's
+ * pattern.
  */
 class ContractFixturesTest
 {
@@ -172,6 +173,39 @@ class ContractFixturesTest
 			"<div data-antilia-x=\"a\" data-antilia-y=\"z\"><i data-antilia-x=\"b\"></i></div>")));
 		assertEquals(List.of("i has data-antilia-x=\"c\", not one of [a, b]"),
 			checkAttributes(contract, parse("<i data-antilia-x=\"c\"></i>")));
+	}
+
+	@Test
+	void leavesAsideAHiddenPartTheContractAllowsHiddenWhereTheFixtureHasNone()
+	{
+		JSONObject contract = new JSONObject("{\"parts\": [{\"selector\": \":scope > p.o\", " +
+			"\"attributes\": {\"hidden\": {\"required\": false}}}]}");
+		String fixture = "<div><i id=\"a\"></i><b aria-controls=\"a\"></b></div>";
+
+		assertEquals(List.of(), check(contract, fixture,
+			"<div><p class=\"o\" hidden=\"\"></p><i id=\"w\"></i><b aria-controls=\"w\"></b>" +
+				"<p class=\"o\" hidden></p></div>", "x"));
+		assertEquals(List.of(), check(contract,
+			"<div><p class=\"o\" hidden=\"\"></p><i></i></div>",
+			"<div><p class=\"o\" hidden=\"\"></p><i></i></div>", "x"));
+		assertEquals(List.of("x: div has 3 children, not 2"), check(contract, fixture,
+			"<div><p class=\"o\"></p><i id=\"w\"></i><b aria-controls=\"w\"></b></div>", "x"));
+		assertEquals(List.of("x: div has 3 children, not 2"), check(contract, fixture,
+			"<div><p class=\"q\" hidden=\"\"></p><i id=\"w\"></i><b aria-controls=\"w\"></b>" +
+				"</div>", "x"));
+	}
+
+	@Test
+	void leavesTheElementsOfAnotherWidgetToItsContract()
+	{
+		JSONObject contract = new JSONObject("{\"parts\": [{\"selector\": \"[data-antilia-x]\", " +
+			"\"attributes\": {\"data-antilia-x\": {\"required\": true}}}]}");
+
+		assertEquals(List.of(), checkAttributes(contract, parse("<div data-antilia-x=\"\">" +
+			"<div data-antilia-dropdown=\"\"><i data-antilia-y=\"\"></i></div></div>")));
+		assertEquals(List.of("i has data-antilia-y, which the contract does not name"),
+			checkAttributes(contract, parse("<div data-antilia-x=\"\"><i data-antilia-y=\"\"></i>" +
+				"</div>")));
 	}
 
 	@Test

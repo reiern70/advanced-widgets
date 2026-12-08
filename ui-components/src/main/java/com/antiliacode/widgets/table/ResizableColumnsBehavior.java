@@ -230,6 +230,17 @@ public class ResizableColumnsBehavior extends AbstractDefaultAjaxBehavior
 				script.append("options.widths = ").append(ScriptJson.of(new JSONArray(widths)))
 					.append(";");
 			}
+			double[] proportions = table.getShownColumnProportions();
+			if (proportions != null)
+			{
+				script.append("options.proportions = ")
+					.append(ScriptJson.of(new JSONArray(proportions)))
+					.append(";");
+			}
+			if (table.isAdjustedToParentWidth())
+			{
+				script.append("options.adjustToParent = true;");
+			}
 			script.append("options.onResize = function (widths) { (")
 				.append(getCallbackFunction(CallbackParameter.explicit(WIDTHS_PARAMETER)))
 				.append(")(widths.map(function (width) { return Math.round(width * 10) / 10; })")

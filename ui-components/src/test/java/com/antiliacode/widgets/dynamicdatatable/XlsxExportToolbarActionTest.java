@@ -514,7 +514,7 @@ class XlsxExportToolbarActionTest extends WicketTestCase
 	{
 		Component button = tester.getLastRenderedPage()
 			.visitChildren(XlsxExportButton.class, (component, visit) -> visit.stop(component));
-		tester.clickLink(((MarkupContainer)button).get("link"));
+		TableClicks.click(tester, ((MarkupContainer)button).get("link"));
 		assertTrue(tester.getLastResponseAsString().contains("Wicket.AjaxDownload.initiate("));
 		Behavior download = button.getBehaviors()
 			.stream()

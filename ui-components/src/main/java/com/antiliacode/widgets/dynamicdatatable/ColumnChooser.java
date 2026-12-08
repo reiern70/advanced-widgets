@@ -65,7 +65,14 @@ class ColumnChooser<T, K extends Serializable, C extends IDetachable> extends Pa
 		WebMarkupContainer menu = new WebMarkupContainer("menu");
 		menu.add(AttributeModifier.replace("aria-label", assigned));
 		menu.add(new LookBehavior(LookPart.TABLE_COLUMN_CHOOSER_MENU));
-		menu.add(new LookContainer("apply", LookPart.TABLE_BUTTON, LookPart.TABLE_BUTTON_PRIMARY));
+		WebMarkupContainer apply = new LookContainer("apply", LookPart.TABLE_BUTTON,
+			LookPart.TABLE_BUTTON_PRIMARY);
+		if (table.isRenderedOnServer())
+		{
+			apply.add(AttributeModifier.replace("data-dt-apply", ""), AttributeModifier
+				.replace("data-dt-action", BaseDynamicDataTable.SHOW_COLUMNS_ACTION));
+		}
+		menu.add(apply);
 		add(menu);
 		menu.add(new ListView<>("columns", this::hideableColumns)
 		{

@@ -271,7 +271,7 @@ class ListDynamicDataProviderTest extends WicketTestCase
 		tester.startPage(new TablePage(table));
 		assertTrue(tester.getLastResponseAsString().contains("data-key=\"1\""));
 
-		tester.clickLink("table:headersRow:headers:1:sort");
+		TableClicks.click(tester, "table:headersRow:headers:1:sort");
 
 		assertEquals("amount", provider.getSort().getProperty());
 		String rows = tester.getLastResponseAsString();

@@ -401,7 +401,10 @@
 			"in": "actions",
 			"selector": ".ant-data-table-selection-count",
 			"look": "table-selection-count",
-			"classes": ["ant-data-table-selection-count"]
+			"classes": ["ant-data-table-selection-count"],
+			"attributes": {
+				"hidden": { "required": false, "values": [""] }
+			}
 		},
 		{
 			"name": "selection-count-label",

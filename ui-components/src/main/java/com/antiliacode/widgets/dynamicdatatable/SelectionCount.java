@@ -19,6 +19,7 @@ import org.apache.wicket.AttributeModifier;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.ajax.markup.html.AjaxLink;
 import org.apache.wicket.markup.ComponentTag;
+import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.panel.Panel;
 import org.apache.wicket.model.IModel;
@@ -47,22 +48,27 @@ class SelectionCount extends Panel implements ISelectionView
 		super(id);
 		this.table = table;
 		this.action = action;
-		setOutputMarkupPlaceholderTag(true);
+		// a table rendered on the server writes the count always, hidden while none is selected
+		setOutputMarkupPlaceholderTag(table.isRenderedOnServer() == false);
+		setOutputMarkupId(true);
 
 		add(new Label("count", () -> getString("DynamicDataTable.selectedCount",
 			Model.ofMap(Map.of("count", table.getSelection().size())), "${count} selected")));
 		IModel<String> tooltip = new ResourceModel("DynamicDataTable.clearSelection",
 			"Clear selection");
-		AjaxLink<Void> clear = new AjaxLink<>("clear")
-		{
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public void onClick(AjaxRequestTarget target)
+		WebMarkupContainer clear = table.isRenderedOnServer()
+			? new ActionLink("clear", table, Model.of(BaseDynamicDataTable.CLEAR_SELECTION_ACTION),
+				false)
+			: new AjaxLink<Void>("clear")
 			{
-				table.clearSelection(target);
-			}
-		};
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void onClick(AjaxRequestTarget target)
+				{
+					table.clearSelection(target);
+				}
+			};
 		clear.add(AttributeModifier.replace("title", tooltip),
 			AttributeModifier.replace("aria-label", tooltip));
 		clear.add(new Label("icon", () -> action.getClearIcon().getMarkup())
@@ -75,7 +81,7 @@ class SelectionCount extends Panel implements ISelectionView
 	{
 		super.onConfigure();
 		setVisible(action.isShown() && table.getSelectionMode() != SelectionMode.NONE &&
-			table.getSelection().isEmpty() == false);
+			(table.isRenderedOnServer() || table.getSelection().isEmpty() == false));
 	}
 
 	@Override
@@ -83,5 +89,9 @@ class SelectionCount extends Panel implements ISelectionView
 	{
 		super.onComponentTag(tag);
 		Looks.addClasses(tag, Looks.of(this), LookPart.TABLE_SELECTION_COUNT);
+		if (table.getSelection().isEmpty())
+		{
+			tag.put("hidden", "");
+		}
 	}
 }

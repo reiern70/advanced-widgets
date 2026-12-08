@@ -40,7 +40,6 @@ import org.apache.wicket.extensions.markup.html.repeater.data.table.PropertyColu
 import org.apache.wicket.extensions.markup.html.repeater.util.SortParam;
 import org.apache.wicket.markup.IMarkupResourceStreamProvider;
 import org.apache.wicket.markup.html.WebPage;
-import org.apache.wicket.markup.html.form.DropDownChoice;
 import org.apache.wicket.markup.html.form.TextField;
 import org.apache.wicket.markup.html.panel.Panel;
 import org.apache.wicket.model.IModel;
@@ -53,6 +52,7 @@ import org.junit.jupiter.api.Test;
 
 import com.antiliacode.widgets.dynamicdatatable.BaseDynamicDataTable.ToolbarPosition;
 import com.antiliacode.widgets.filter.FilterBehavior;
+import com.antiliacode.widgets.table.ResizableColumnsBehavior;
 
 class BeanBasedDynamicDataTableTest extends WicketTestCase
 {
@@ -82,8 +82,11 @@ class BeanBasedDynamicDataTableTest extends WicketTestCase
 			.getAttribute("class"));
 		assertNull(TagTester.createTagByAttribute(page, "data-key", "3"), "one page of 2 rows");
 		assertTrue(page.contains("Person &lt;1&gt;"), "cells are escaped: " + page);
-		assertTrue(page.contains("\"serverRows\":true"), page);
-		assertFalse(page.contains("dataUrl"), page);
+		TagTester written = TagTester.createTagByAttribute(page, "id", table.getMarkupId());
+		assertEquals("", written.getAttribute("data-antilia-table"));
+		assertTrue(written.getAttribute("data-antilia-on-action").startsWith("./page?"), page);
+		assertTrue(page.contains("antilia-data-table.js"), page);
+		assertFalse(page.contains("Wicket.DynamicDataTable"), "no script writes it: " + page);
 	}
 
 	@Test
@@ -175,12 +178,12 @@ class BeanBasedDynamicDataTableTest extends WicketTestCase
 	{
 		start(5);
 
-		tester.clickLink("table:topNavigation:span:paging:navigator:next");
+		executeAction(BaseDynamicDataTable.NEXT_PAGE_ACTION, null);
 
 		tester.assertComponentOnAjaxResponse(table.getRowsBody());
 		String response = tester.getLastResponseAsString();
-		assertTrue(response.contains(".rowsReplaced();"), response);
 		assertTrue(response.contains("data-key=\"3\""), response);
+		assertTrue(response.contains("Showing 3 to 4 of 5"), "the navigation too: " + response);
 		assertFalse(response.contains("<component id=\"" + table.getMarkupId() + "\""),
 			response);
 	}
@@ -190,10 +193,10 @@ class BeanBasedDynamicDataTableTest extends WicketTestCase
 	{
 		start(5);
 
-		tester.clickLink("table:headersRow:headers:2:sort");
+		executeAction(BaseDynamicDataTable.SORT_ACTION + ":2", null);
 
 		assertEquals(new SortParam<>("name", true), provider.getSort());
-		tester.clickLink("table:headersRow:headers:2:sort");
+		executeAction(BaseDynamicDataTable.SORT_ACTION + ":2", null);
 		assertEquals(SortOrder.DESCENDING,
 			provider.getSortState().getPropertySortOrder("name"));
 		assertTrue(tester.getLastResponseAsString().contains("data-key=\"5\""));
@@ -214,7 +217,10 @@ class BeanBasedDynamicDataTableTest extends WicketTestCase
 	@Test
 	void fixedWidthColumnsAreNotResizable()
 	{
-		start(5);
+		provider = new PeopleProvider(5);
+		table = new TestTable(provider);
+		table.add(new ResizableColumnsBehavior());
+		tester.startPage(new TablePage(table));
 
 		String page = tester.getLastResponseAsString();
 		assertEquals("false", TagTester.createTagsByAttribute(page, "wicket:id", "headers", false)
@@ -227,11 +233,8 @@ class BeanBasedDynamicDataTableTest extends WicketTestCase
 	void theRowsPerPageAndTheSortAreKeptInTheStore()
 	{
 		startWithSessionStore();
-		tester.clickLink("table:headersRow:headers:2:sort");
-		DropDownChoice<?> choice = (DropDownChoice<?>)tester.getComponentFromLastRenderedPage(
-			"table:topNavigation:span:pageSize:itemsPerPage");
-		tester.getRequest().getPostParameters().setParameterValue(choice.getInputName(), "1");
-		tester.executeAjaxEvent(choice, "change");
+		executeAction(BaseDynamicDataTable.SORT_ACTION + ":2", null);
+		executeAction(BaseDynamicDataTable.ROWS_PER_PAGE_ACTION, null, "1");
 
 		ColumnState state = SessionColumnStateStore.INSTANCE.load(table.getColumnStateKey());
 		assertEquals(5L, state.getItemsPerPage());
@@ -363,21 +366,18 @@ class BeanBasedDynamicDataTableTest extends WicketTestCase
 	}
 
 	@Test
-	void aRowNamesTheActionsDisabledOnItForTheScript()
+	void aRowWritesTheActionsDisabledOnItDisabled()
 	{
 		PayAction pay = new PayAction();
 		start(5, List.of(new GreetAction(), pay));
 
-		TagTester first = TagTester.createTagByAttribute(tester.getLastResponseAsString(),
-			"data-key", "1");
-		assertEquals("{\"pay\":\"Nothing to pay <yet>\"}",
-			first.getAttribute("data-dt-disabled-actions"));
-		assertTrue(rowMarkup("1").contains("data-dt-action=\"pay\""), "still rendered");
-		assertNull(TagTester.createTagByAttribute(tester.getLastResponseAsString(), "data-key",
-			"2").getAttribute("data-dt-disabled-actions"));
-		assertTrue(tester.getLastResponseAsString().contains(
-			"data-dt-disabled-actions=\"{&quot;pay&quot;:&quot;Nothing to pay &lt;yet&gt;&quot;}\""),
-			"escaped: " + tester.getLastResponseAsString());
+		assertTrue(rowMarkup("1").contains("<button data-dt-action=\"pay\" class=\"" +
+			BaseDynamicDataTable.DISABLED_ACTION_CSS_CLASS + "\" aria-disabled=\"true\" " +
+			"title=\"Nothing to pay &lt;yet&gt;\" " +
+			"aria-description=\"Nothing to pay &lt;yet&gt;\">"),
+			"still rendered, disabled, the reason escaped: " + rowMarkup("1"));
+		assertTrue(rowMarkup("1").contains("<button data-dt-action=\"greet\">"), rowMarkup("1"));
+		assertTrue(rowMarkup("2").contains("<button data-dt-action=\"pay\">"), rowMarkup("2"));
 
 		executeAction("pay", "1");
 		executeAction("pay", "2");
@@ -421,8 +421,14 @@ class BeanBasedDynamicDataTableTest extends WicketTestCase
 
 	private void executeAction(String action, String key)
 	{
+		executeAction(action, key, null);
+	}
+
+	private void executeAction(String action, String key, String value)
+	{
 		tester.getRequest().getPostParameters().setParameterValue("action", action);
 		tester.getRequest().getPostParameters().setParameterValue("key", key);
+		tester.getRequest().getPostParameters().setParameterValue("value", value);
 		tester.executeBehavior(table.getBehaviors(AbstractDefaultAjaxBehavior.class).get(0));
 	}
 

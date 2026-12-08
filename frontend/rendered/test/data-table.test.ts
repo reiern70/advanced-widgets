@@ -16,7 +16,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type Adapter, type Call, type CallPhase, type Fields, noServer, type Unsubscribe } from '../src/adapter.js';
 import { checkFixture, type Contract } from '../src/contract.js';
-import { EVENT, HEIGHT_PATTERN, startDataTable, TOP, VALUE_MOST, WIDTH_PATTERN } from '../src/data-table.js';
+import { EVENT, HEIGHT_PATTERN, measureColumns, startDataTable, TOP, VALUE_MOST, WIDTH_PATTERN } from
+	'../src/data-table.js';
 import { startDataTable as exported } from '../src/index.js';
 import table from '../contract/data-table.json';
 
@@ -667,6 +668,37 @@ describe('the selection', () => {
 	});
 });
 
+describe('the checkbox of the page', () => {
+	it('follows the rows\' boxes after an update that replaced the rows alone', () => {
+		page(fixture('paged.html'));
+		const all = $<HTMLInputElement>('input.ant-data-table-select-page');
+		const boxes = () => Array.from(document.querySelectorAll<HTMLInputElement>('tr[data-key] input'));
+
+		boxes().forEach((box) => box.setAttribute('checked', ''));
+		server.done($('table'));
+		expect([all.checked, all.indeterminate]).toEqual([true, false]);
+
+		boxes()[1].removeAttribute('checked');
+		boxes()[1].checked = false;
+		server.done($('table'));
+		expect([all.checked, all.indeterminate]).toEqual([false, true]);
+
+		boxes().forEach((box) => (box.checked = false));
+		server.done($('table'));
+		expect([all.checked, all.indeterminate]).toEqual([false, false]);
+	});
+
+	it('is left as the server wrote it in a table whose rows have no boxes', () => {
+		page(fixture('paged.html'));
+		const all = $<HTMLInputElement>('input.ant-data-table-select-page');
+		document.querySelectorAll('tr[data-key] input').forEach((box) => box.remove());
+		all.checked = true;
+
+		server.done($('table'));
+		expect(all.checked).toBe(true);
+	});
+});
+
 describe('the column chooser', () => {
 	it('ticks the columns, and sends those chosen as it applies them, then closes', () => {
 		page(fixture('chooser-open.html'));
@@ -677,11 +709,11 @@ describe('the column chooser', () => {
 		click($('[data-dt-column="2"]'));
 		expect(apply.disabled).toBe(false);
 		expect(Array.from(document.querySelectorAll('[data-dt-column]')).map((each) => each.getAttribute('aria-pressed')))
-			.toEqual(['false', 'true', 'true']);
+			.toEqual(['false', 'true']);
 		expect(server.fired).toEqual([]);
 
 		expect(click(apply)).toBe(true);
-		expect(sent()).toEqual([{ action: '_antilia-show-columns', value: '2,3' }]);
+		expect(sent()).toEqual([{ action: '_antilia-show-columns', value: '2' }]);
 		expect(chooser.open).toBe(false);
 	});
 
@@ -689,7 +721,6 @@ describe('the column chooser', () => {
 		page(fixture('chooser-open.html'));
 
 		click($('[data-dt-column="1"]'));
-		click($('[data-dt-column="3"]'));
 
 		expect($<HTMLButtonElement>('button[data-dt-apply]').disabled).toBe(true);
 	});
@@ -726,7 +757,7 @@ describe('the column chooser', () => {
 
 describe('the overlay', () => {
 	it('sends its closing action on Escape, unless a field in it changed', () => {
-		page(fixture('overlaid.html').replace('<p>', '<p><input type="text" value="kept">'));
+		page(fixture('overlaid.html').replace('<div>Greet', '<div><input type="text" value="kept">'));
 		const field = $<HTMLInputElement>('caption input');
 		const escape = () => {
 			const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
@@ -747,7 +778,7 @@ describe('the overlay', () => {
 	});
 
 	it('counts as changed a box ticked and an option chosen, not a list as the server wrote it', () => {
-		page(fixture('overlaid.html').replace('<p>', '<p><input type="checkbox"><select><option>a</option>' +
+		page(fixture('overlaid.html').replace('<div>Greet', '<div><input type="checkbox"><select><option>a</option>' +
 			'<option>b</option></select><select><option>c</option><option selected="">d</option></select>' +
 			'<select multiple=""><option>e</option></select>'));
 		const shown = $('.ant-data-table-overlay-window');
@@ -936,6 +967,44 @@ describe('a body of a height', () => {
 		measured[0] = 400;
 		server.done(table);
 		expect(table.style.width).toBe('280px');
+	});
+});
+
+describe('the measure of resizable columns', () => {
+	/** Puts the table of a body of a height in a page, its header cells' copies as wide as `measured`. */
+	function measuring(measured: number[]): HTMLTableCellElement[] {
+		document.body.innerHTML = fixture('scrolled.html');
+		const original = HTMLElement.prototype.getBoundingClientRect;
+		vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+			const copies = this.closest('table.ant-data-table-rows > thead > tr');
+			const index = copies ? Array.from(copies.children).indexOf(this) : -1;
+			return index >= 0 ? ({ width: measured[index] } as DOMRect) : original.call(this);
+		});
+		return Array.from(document.querySelectorAll<HTMLTableCellElement>('tr.ant-data-table-headers > th'));
+	}
+
+	it('takes the widths of the header cells\' copies above the rows, then takes the copies away', () => {
+		const cells = measuring([40, 120, 60, 50, 10]);
+		const rows = $('table.ant-data-table-rows');
+
+		expect(measureColumns(cells.slice(1, 3))).toEqual([120, 60]);
+		expect(measureColumns(cells, true)).toEqual([40, 120, 60, 50, 10]);
+		expect(rows.querySelector('thead')).toBeNull();
+		expect([rows.style.width, rows.style.tableLayout]).toEqual(['', '']);
+	});
+
+	it('gives a cell of another row its own width, and none for cells out of a table with a body of a height', () => {
+		const cells = measuring([40, 120, 60, 50, 10]);
+		const other = document.createElement('th');
+		$('tr.ant-data-table-headers').after(document.createElement('tr'));
+		$('tr.ant-data-table-headers + tr').appendChild(other);
+		other.getBoundingClientRect = () => ({ width: 7 }) as DOMRect;
+
+		expect(measureColumns([cells[0], other])).toEqual([40, 7]);
+		expect(measureColumns([])).toEqual([]);
+		document.body.innerHTML = fixture('paged.html');
+		expect(measureColumns(Array.from(document.querySelectorAll('th')))).toEqual([]);
+		expect(measureColumns([document.createElement('th')])).toEqual([]);
 	});
 });
 

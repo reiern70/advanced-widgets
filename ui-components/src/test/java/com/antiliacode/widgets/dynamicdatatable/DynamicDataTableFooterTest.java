@@ -164,7 +164,7 @@ class DynamicDataTableFooterTest extends WicketTestCase
 		tester.assertContainsNot(Pattern.quote("ant-data-table-footer"));
 		tester.assertContainsNot(Pattern.quote("Total"));
 
-		tester.clickLink("table:topNavigation:span:paging:navigator:next");
+		TableClicks.click(tester, "table:topNavigation:span:paging:navigator:next");
 		assertFalse(tester.getLastResponseAsString()
 			.contains("<component id=\"" + beanTable.getFooterRow().getMarkupId() + "\""),
 			"refreshing leaves the footer alone");
@@ -176,7 +176,7 @@ class DynamicDataTableFooterTest extends WicketTestCase
 		startBeanTable(true);
 		provider.lines.add(new Line(4, "Pen", 40));
 
-		tester.clickLink("table:topNavigation:span:paging:navigator:next");
+		TableClicks.click(tester, "table:topNavigation:span:paging:navigator:next");
 
 		tester.assertComponentOnAjaxResponse(beanTable.getRowsBody());
 		tester.assertComponentOnAjaxResponse(beanTable.getFooterRow());
@@ -227,7 +227,7 @@ class DynamicDataTableFooterTest extends WicketTestCase
 		startJsonTable(true);
 		provider.lines.add(new Line(4, "Pen", 40));
 
-		tester.clickLink("table:topNavigation:span:paging:navigator:next");
+		TableClicks.click(tester, "table:topNavigation:span:paging:navigator:next");
 
 		String response = tester.getLastResponseAsString();
 		assertTrue(response.contains("\"footer\":{\"total\":100}"), response);
@@ -322,7 +322,7 @@ class DynamicDataTableFooterTest extends WicketTestCase
 	{
 		Component button = tester.getLastRenderedPage()
 			.visitChildren(CsvExportButton.class, (component, visit) -> visit.stop(component));
-		tester.clickLink(((MarkupContainer)button).get("link"));
+		TableClicks.click(tester, ((MarkupContainer)button).get("link"));
 		Behavior download = button.getBehaviors()
 			.stream()
 			.filter(behavior -> behavior.getClass().getName().endsWith("$ResourceBehavior"))
