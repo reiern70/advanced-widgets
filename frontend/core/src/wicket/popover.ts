@@ -12,11 +12,10 @@
  * limitations under the License.
  */
 
-/*
- * antilia-popover.js: registers Wicket.Popover for the Popover of ui-components, whose
- * show(target, trigger, ...) has the browser call Wicket.Popover.show(triggerId, options) or
- * toggle(triggerId, options) in the response to an Ajax request.
- */
+/* antilia-popover.js: @antilia/rendered's popovers with the Wicket adapter; Wicket.Popover is deprecated. */
+
+import { wicketAdapter } from '@antilia/rendered/adapters/wicket';
+import { startPopovers } from '@antilia/rendered/popover';
 
 import { Popover } from '../popover.js';
 import { useWicketHost, wicket } from './host.js';
@@ -25,4 +24,12 @@ const Wicket = wicket();
 if (Wicket.Popover === undefined) {
 	useWicketHost();
 	Wicket.Popover = Popover;
+	const start = (): void => {
+		startPopovers(wicketAdapter());
+	};
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', start, { once: true });
+	} else {
+		start();
+	}
 }

@@ -122,6 +122,7 @@ const STYLES = [
 		'com/antiliacode/widgets/veil/antilia-page-loading-veil-noscript.css'],
 	['styles/palette.css', 'com/antiliacode/widgets/palette/antilia-palette.css'],
 	['styles/popover.css', 'com/antiliacode/widgets/popover/antilia-popover.css'],
+	['styles/server/popover.css', 'com/antiliacode/widgets/popover/antilia-popover-server.css'],
 	['styles/progress-bar.css', 'com/antiliacode/widgets/progress/antilia-progress-bar.css'],
 	['styles/resizable.css', 'com/antiliacode/widgets/resizable/antilia-resizable.css'],
 	['styles/resizable-columns.css', 'com/antiliacode/widgets/table/antilia-resizable-columns.css'],

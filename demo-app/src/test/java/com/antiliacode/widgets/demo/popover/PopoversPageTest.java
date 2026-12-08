@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Locale;
 
-import org.apache.wicket.Component;
+import org.apache.wicket.ajax.AbstractDefaultAjaxBehavior;
 import org.apache.wicket.util.tester.FormTester;
 import org.apache.wicket.util.tester.TagTester;
 import org.apache.wicket.util.tester.WicketTester;
@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import com.antiliacode.widgets.demo.DemoCases;
 import com.antiliacode.widgets.demo.WicketApplication;
 import com.antiliacode.widgets.popover.PopoverDesign;
+import com.antiliacode.widgets.popover.PopoverPanel;
 import com.antiliacode.widgets.popover.PopoverPlacement;
 import com.antiliacode.widgets.popover.PopoverVariant;
 import com.antiliacode.widgets.theme.Look;
@@ -68,35 +69,55 @@ class PopoversPageTest
 		tester.destroy();
 	}
 
-	/**
-	 * @return the options the last response shows a popover with, pointing at a component
-	 */
-	private JSONObject shown(String trigger)
+	/** What the last response opens a popover panel with, pointing at a component. */
+	private record Shown(TagTester host, TagTester bubble, String title, String text)
 	{
+		String placement()
+		{
+			String placement = host.getAttribute("data-placement");
+			return placement == null ? "bottom-center" : placement;
+		}
+
+		boolean is(String part)
+		{
+			return bubble.getAttributeContains("class", "antilia-popover-" + part);
+		}
+	}
+
+	/** @return the popover panel of the path the last response opens at a component */
+	private Shown shown(String panel, String trigger)
+	{
+		tester.assertComponentOnAjaxResponse(panel);
 		String response = tester.getLastResponseAsString();
-		String call = "Wicket.Popover.show(\"" + tester.getComponentFromLastRenderedPage(trigger)
-			.getMarkupId() + "\", ";
-		int start = response.indexOf(call);
-		assertTrue(start >= 0, response);
-		start += call.length();
-		return new JSONObject(response.substring(start, response.indexOf("});", start) + 1));
+		String id = tester.getComponentFromLastRenderedPage(panel).getMarkupId();
+		int start = response.indexOf("<![CDATA[", response.indexOf("<component id=\"" + id + "\"")) + 9;
+		String markup = response.substring(start, response.indexOf("]]>", start));
+		TagTester bubble = TagTester.createTagByAttribute(markup, "data-trigger",
+			tester.getComponentFromLastRenderedPage(trigger).getMarkupId());
+		assertTrue(bubble != null, markup);
+		TagTester host = TagTester.createTagByAttribute(markup, "id", id);
+		TagTester title = bubble.getChild("class", "antilia-popover-title");
+		TagTester body = bubble.getChild("class", "antilia-popover-body");
+		return new Shown(host, bubble, title == null ? null : title.getValue(), body.getValue());
 	}
 
 	@Test
 	void opensAPopoverOnEachSideInTheDesignAndTheVariantChosen()
 	{
 		tester.assertContains("antilia-popover.*\\.js");
+		tester.assertContains("antilia-popover-server.*\\.css");
 		tester.assertContains("popovers-demo__place popovers-demo__place--top-left");
 		tester.assertContains("popovers-demo__place popovers-demo__place--auto");
 
 		String topLeft = inCase("placementsTitle", "placements:0:button");
 		tester.executeAjaxEvent(topLeft, "click");
-		JSONObject options = shown(topLeft);
-		assertEquals("top-left", options.getString("placement"));
-		assertEquals("Top left", options.getString("title"));
-		assertEquals("card", options.getString("design"));
-		assertEquals("default", options.getString("variant"));
-		assertTrue(options.getString("body").startsWith("Opened Top left,"));
+		Shown shown = shown("popover", topLeft);
+		assertEquals("top-left", shown.placement());
+		assertEquals("16rem", shown.host().getAttribute("data-max-width"));
+		assertEquals("Top left", shown.title());
+		assertTrue(shown.is("card"));
+		assertTrue(shown.is("default"));
+		assertTrue(shown.text().startsWith("Opened Top left,"), shown.text());
 
 		FormTester form = tester.newFormTester(inCase("placementsTitle", "controls"));
 		form.select("design", PopoverDesign.NEON.ordinal());
@@ -112,10 +133,16 @@ class PopoversPageTest
 		String auto = inCase("placementsTitle", "placements:" + PopoverPlacement.AUTO.ordinal() +
 			":button");
 		tester.executeAjaxEvent(auto, "click");
-		options = shown(auto);
-		assertEquals("auto", options.getString("placement"));
-		assertEquals("neon", options.getString("design"));
-		assertEquals("success", options.getString("variant"));
+		shown = shown("popover", auto);
+		assertEquals("auto", shown.placement());
+		assertTrue(shown.is("neon"));
+		assertTrue(shown.is("success"));
+
+		// closed as the browser says
+		tester.executeBehavior(page.get("popover").getBehaviors(AbstractDefaultAjaxBehavior.class)
+			.get(0));
+		tester.assertComponentOnAjaxResponse("popover");
+		assertTrue(!tester.getLastResponseAsString().contains("data-trigger"));
 	}
 
 	/** The classes of the glass popover of the gallery, in the default variant and look. */
@@ -148,11 +175,11 @@ class PopoversPageTest
 		String glass = inCase("galleryTitle", "gallery:designs:" + PopoverDesign.GLASS.ordinal() +
 			":try");
 		tester.executeAjaxEvent(glass, "click");
-		JSONObject options = shown(glass);
-		assertEquals("glass", options.getString("design"));
-		assertEquals("Glass", options.getString("title"));
-		assertEquals("bottom-center", options.getString("placement"));
-		assertEquals("14rem", options.getString("maxWidth"));
+		Shown shown = shown("popover", glass);
+		assertTrue(shown.is("glass"));
+		assertEquals("Glass", shown.title());
+		assertEquals("bottom-center", shown.placement());
+		assertEquals("14rem", shown.host().getAttribute("data-max-width"));
 
 		// the gallery and what it opens where the drop-down says
 		FormTester form = tester.newFormTester(inCase("galleryTitle", "galleryControls"));
@@ -164,7 +191,7 @@ class PopoversPageTest
 		assertEquals("left", preview.getAttribute("data-side"));
 		assertEquals("start", preview.getAttribute("data-align"));
 		tester.executeAjaxEvent(glass, "click");
-		assertEquals("left-top", shown(glass).getString("placement"));
+		assertEquals("left-top", shown("popover", glass).placement());
 		assertEquals(12, PopoversPage.POSITIONS.size());
 		assertEquals("end", PopoversPage.alignmentOf(PopoverPlacement.BOTTOM_RIGHT));
 		assertEquals("right", PopoversPage.sideOf(PopoverPlacement.RIGHT_CENTER));
@@ -173,53 +200,52 @@ class PopoversPageTest
 	@Test
 	void rendersTheFactsAsTheirPopoverOpens()
 	{
-		Component content = tester.getComponentFromLastRenderedPage(inCase("richTitle",
-			"statusContent"));
-		TagTester hidden = TagTester.createTagByAttribute(tester.getLastResponseAsString(), "id",
-			content.getMarkupId());
-		assertEquals("antilia-popover-content", hidden.getAttribute("class"));
+		assertTrue(!tester.getLastResponseAsString().contains("popovers-demo__facts"));
 
 		tester.executeAjaxEvent(inCase("richTitle", "status"), "click");
 
-		tester.assertComponentOnAjaxResponse(content);
-		JSONObject options = shown(inCase("richTitle", "status"));
-		assertEquals(content.getMarkupId(), options.getString("content"));
-		assertEquals("How it is now", options.getString("title"));
-		assertEquals("bottom-left", options.getString("placement"));
+		Shown shown = shown("statusPopover", inCase("richTitle", "status"));
+		assertEquals("How it is now", shown.title());
+		assertEquals("bottom-left", shown.placement());
+		assertEquals("24rem", shown.host().getAttribute("data-max-width"));
+		assertTrue(shown.text().contains("popovers-demo__facts"), shown.text());
 		tester.assertContains("<dt>Java</dt><dd>" + System.getProperty("java.version") + "</dd>");
 	}
 
 	@Test
 	void renamesTheProjectInAFormInAPopover()
 	{
-		Component content = tester.getComponentFromLastRenderedPage(inCase("richTitle",
-			"renameContent"));
 		tester.executeAjaxEvent(inCase("richTitle", "rename"), "click");
-		tester.assertComponentOnAjaxResponse(content);
-		JSONObject options = shown(inCase("richTitle", "rename"));
-		assertEquals(content.getMarkupId(), options.getString("content"));
-		assertEquals("aurora", options.getString("design"));
-		assertEquals("right-top", options.getString("placement"));
+		Shown shown = shown("renamePopover", inCase("richTitle", "rename"));
+		assertTrue(shown.is("aurora"));
+		assertEquals("right-top", shown.placement());
+		assertEquals("Rename the project", shown.title());
 		assertEquals("Apollo", page.getDraft());
+		PopoverPanel popover = (PopoverPanel)page.get("renamePopover");
+		String renameForm = "renamePopover:bubble:body:content:renameForm";
 
 		// no name: the form says so, in the popover
-		FormTester form = tester.newFormTester(inCase("richTitle", "renameContent:renameForm"));
+		FormTester form = tester.newFormTester(renameForm);
 		form.setValue("name", "  ");
-		tester.executeAjaxEvent(inCase("richTitle", "renameContent:renameForm:save"), "click");
+		tester.executeAjaxEvent(renameForm + ":save", "click");
 		assertEquals("Apollo", page.getProject());
-		tester.assertComponentOnAjaxResponse(content);
+		tester.assertComponentOnAjaxResponse("renamePopover:bubble:body:content");
 		tester.assertContains("Give the project a name.");
-		assertTrue(!tester.getLastResponseAsString().contains("Wicket.Popover.closeAll()"));
+		assertTrue(popover.isOpen());
 
-		form = tester.newFormTester(inCase("richTitle", "renameContent:renameForm"));
+		form = tester.newFormTester(renameForm);
 		form.setValue("name", " Artemis ");
-		tester.executeAjaxEvent(inCase("richTitle", "renameContent:renameForm:save"), "click");
+		tester.executeAjaxEvent(renameForm + ":save", "click");
 		assertEquals("Artemis", page.getProject());
 		tester.assertComponentOnAjaxResponse(inCase("richTitle", "project"));
-		tester.assertContains("Wicket.Popover.closeAll\\(\\);");
+		tester.assertComponentOnAjaxResponse(popover);
+		assertTrue(!popover.isOpen());
 
-		tester.executeAjaxEvent(inCase("richTitle", "renameContent:renameForm:cancel"), "click");
-		tester.assertContains("Wicket.Popover.closeAll\\(\\);");
+		tester.executeAjaxEvent(inCase("richTitle", "rename"), "click");
+		assertTrue(popover.isOpen());
+		tester.executeAjaxEvent(renameForm + ":cancel", "click");
+		tester.assertComponentOnAjaxResponse(popover);
+		assertTrue(!popover.isOpen());
 	}
 
 	@Test
@@ -231,20 +257,21 @@ class PopoversPageTest
 				.getMarkupId());
 		assertEquals("Help on User name", help.getAttribute("aria-label"));
 		tester.executeAjaxEvent(password, "click");
-		JSONObject options = shown(password);
-		assertEquals("Password", options.getString("title"));
-		assertEquals("inverse", options.getString("design"));
-		assertEquals("default", options.getString("variant"));
-		assertEquals("right-center", options.getString("placement"));
+		Shown shown = shown("popover", password);
+		assertEquals("Password", shown.title());
+		assertTrue(shown.is("inverse"));
+		assertTrue(shown.is("default"));
+		assertEquals("right-center", shown.placement());
+		assertEquals(null, shown.host().getAttribute("data-max-width"));
 
 		String japan = inCase("tableTitle", "countries:2:about");
 		tester.executeAjaxEvent(japan, "click");
-		options = shown(japan);
-		assertEquals("Japan", options.getString("title"));
+		shown = shown("popover", japan);
+		assertEquals("Japan", shown.title());
 		assertEquals("In its own language: 日本. ISO codes JP / JPN; it pays in ￥ JPY.",
-			options.getString("body"));
-		assertEquals("callout", options.getString("design"));
-		assertEquals("left-center", options.getString("placement"));
+			shown.text());
+		assertTrue(shown.is("callout"));
+		assertEquals("left-center", shown.placement());
 	}
 
 	@Test

@@ -18,6 +18,9 @@
 <div wicket:id="themed" class="popovers-demo">
 	<div wicket:id="cases">[the cases, as pills]</div>
 </div>
+<div wicket:id="popover"></div>
+<div wicket:id="statusPopover"></div>
+<div wicket:id="renamePopover"></div>
 <wicket:fragment wicket:id="placementsCase">
 	<section>
 		<p class="popovers-demo__text"><wicket:message key="placementsText"/></p>
@@ -59,18 +62,14 @@
 			<button wicket:id="status">[status]</button>
 			<p class="popovers-demo__project"><wicket:message key="project"/> <strong wicket:id="project">[project]</strong> <button wicket:id="rename">[rename]</button></p>
 		</div>
-		<div wicket:id="statusContent">
-			<dl class="popovers-demo__facts"><wicket:container wicket:id="facts"><dt wicket:id="name">[name]</dt><dd wicket:id="value">[value]</dd></wicket:container></dl>
-		</div>
-		<div wicket:id="renameContent">
-			<form wicket:id="renameForm" class="popovers-demo__rename">
-				<label class="popovers-demo__rename-field"><wicket:message key="name"/> <input type="text" wicket:id="name" autofocus="autofocus"/></label>
-				<p wicket:id="error" class="popovers-demo__error" role="alert">[error]</p>
-				<div class="popovers-demo__actions"><button type="submit" wicket:id="save"><wicket:message key="save"/></button><button wicket:id="cancel">[cancel]</button></div>
-			</form>
-		</div>
 	</section>
 </wicket:fragment>
+<wicket:fragment wicket:id="statusContent"><dl class="popovers-demo__facts"><wicket:container wicket:id="facts"><dt wicket:id="name">[name]</dt><dd wicket:id="value">[value]</dd></wicket:container></dl></wicket:fragment>
+<wicket:fragment wicket:id="renameContent"><form wicket:id="renameForm" class="popovers-demo__rename">
+	<label class="popovers-demo__rename-field"><wicket:message key="name"/> <input type="text" wicket:id="name" autofocus="autofocus"/></label>
+	<p wicket:id="error" class="popovers-demo__error" role="alert">[error]</p>
+	<div class="popovers-demo__actions"><button type="submit" wicket:id="save"><wicket:message key="save"/></button><button wicket:id="cancel">[cancel]</button></div>
+</form></wicket:fragment>
 <wicket:fragment wicket:id="fieldsCase">
 	<section>
 		<form wicket:id="fields" class="popovers-demo__fields">

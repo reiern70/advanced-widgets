@@ -88,6 +88,7 @@ import com.github.openjson.JSONObject;
  * gallery shows the designs made for tabs along the top and those made for tabs down the side. The
  * React and Svelte tabs show the same in those frameworks.
  */
+@SuppressWarnings("deprecation")
 public class TabbedPanelPage extends DemoPage
 {
 	private static final long serialVersionUID = 1L;

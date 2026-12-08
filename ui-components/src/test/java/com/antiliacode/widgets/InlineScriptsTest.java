@@ -55,6 +55,7 @@ import com.antiliacode.widgets.tabs.TabbedPanel;
  * Values with markup in them, written into the inline scripts of the components, leave every
  * script of the page ending where it should.
  */
+@SuppressWarnings("deprecation")
 class InlineScriptsTest extends WicketTestCase
 {
 	/** A value that, written as it is, would turn the rest of the page into script. */

@@ -642,9 +642,9 @@
 
 /*
  * The popovers: the card, the default design, with the corners and the shadow of daisyUI's boxes.
- * A popover carries its look, antilia-look-daisyui, being in the body of the page.
+ * A popover carries its look, antilia-look-daisyui, being in the body of the page, or is inside it.
  */
-.antilia-popover-card.antilia-look-daisyui {
+:is(.antilia-popover-card.antilia-look-daisyui, .antilia-look-daisyui .antilia-popover-card) {
 	--antilia-popover-radius: var(--radius-box, 0.5rem);
 	--antilia-popover-shadow: var(--antilia-look-shadow);
 	font-size: 0.875rem;

@@ -58,6 +58,7 @@ import com.antiliacode.widgets.icon.IIcon;
 import com.antiliacode.widgets.icon.SvgIcon;
 import com.antiliacode.widgets.popover.Popover;
 import com.antiliacode.widgets.popover.PopoverDesign;
+import com.antiliacode.widgets.popover.PopoverPanel;
 import com.antiliacode.widgets.popover.PopoverPlacement;
 import com.antiliacode.widgets.popover.PopoverVariant;
 import com.antiliacode.widgets.theme.LookBehavior;
@@ -68,7 +69,7 @@ import com.github.openjson.JSONArray;
 import com.github.openjson.JSONObject;
 
 /**
- * {@link Popover}s: bubbles with an arrow pointing at the button that opened them. Twelve buttons
+ * {@link PopoverPanel}s: bubbles with an arrow pointing at the button that opened them. Twelve buttons
  * around a target open one on each side of it, from either edge or centered, the one in the
  * middle where there is most room, in the design and the variant the drop-downs choose; a gallery
  * shows every design drawn open where its drop-down says, each opening there for real. The server fills a popover with components: facts it
@@ -130,6 +131,13 @@ public class PopoversPage extends DemoPage
 	/** Why the name in the field is not taken, {@code null} while it is fine. */
 	private String error;
 
+	/** The popover saying a text, at the button that opened it. */
+	private final PopoverPanel popover = new PopoverPanel("popover");
+
+	private final PopoverPanel statusPopover = new PopoverPanel("statusPopover");
+
+	private final PopoverPanel renamePopover = new PopoverPanel("renamePopover");
+
 	/**
 	 * Constructor.
 	 */
@@ -137,6 +145,7 @@ public class PopoversPage extends DemoPage
 	{
 		WebMarkupContainer themed = newThemedContainer("themed");
 		add(themed);
+		add(popover, statusPopover, renamePopover);
 
 		DemoCases cases = new DemoCases("cases", this);
 		themed.add(cases);
@@ -170,9 +179,8 @@ public class PopoversPage extends DemoPage
 					@Override
 					public void onClick(AjaxRequestTarget target)
 					{
-						chosen(new Popover(getString("placementText").replace("{0}", name)))
-							.setTitle(name).setPlacement(placement).setMaxWidth(PLACEMENT_WIDTH)
-							.show(target, this);
+						show(target, this, name, getString("placementText").replace("{0}", name),
+							placement, design, variant, PLACEMENT_WIDTH);
 					}
 				}.setIcon(placement == PopoverPlacement.AUTO ? AUTO_ICON : null)
 					.setSize(ButtonBehavior.Size.SMALL)
@@ -219,8 +227,7 @@ public class PopoversPage extends DemoPage
 					@Override
 					public void onClick(AjaxRequestTarget target)
 					{
-						new Popover(text).setTitle(name).setDesign(shown).setVariant(variant)
-							.setPlacement(position).setMaxWidth(GALLERY_WIDTH).show(target, this);
+						show(target, this, name, text, position, shown, variant, GALLERY_WIDTH);
 					}
 				}.setSize(ButtonBehavior.Size.SMALL));
 			}
@@ -292,12 +299,17 @@ public class PopoversPage extends DemoPage
 		return choice;
 	}
 
-	/**
-	 * @return a popover in the design and the variant chosen
-	 */
-	private Popover chosen(Popover popover)
+	/** Opens the popover saying a text at a button. */
+	private void show(AjaxRequestTarget target, Component trigger, String title, String text,
+		PopoverPlacement placement, PopoverDesign shown, PopoverVariant color, String width)
 	{
-		return popover.setDesign(design).setVariant(variant);
+		popover.setTitle(Model.of(title))
+			.setText(Model.of(text))
+			.setPlacement(placement)
+			.setDesign(shown)
+			.setVariant(color)
+			.setMaxWidth(width)
+			.open(target, trigger);
 	}
 
 	/**
@@ -305,8 +317,12 @@ public class PopoversPage extends DemoPage
 	 */
 	private void addStatus(WebMarkupContainer parent)
 	{
-		WebMarkupContainer status = Popover.asContent(new WebMarkupContainer("statusContent"));
-		parent.add(status);
+		Fragment status = new Fragment(PopoverPanel.CONTENT_ID, "statusContent", this);
+		statusPopover.setTitle(() -> getString("statusTitle"))
+			.setText(() -> getString("statusText"))
+			.setPlacement(PopoverPlacement.BOTTOM_LEFT)
+			.setMaxWidth("24rem")
+			.setContent(status);
 		status.add(new ListView<>("facts", this::facts)
 		{
 			private static final long serialVersionUID = 1L;
@@ -325,11 +341,7 @@ public class PopoversPage extends DemoPage
 			@Override
 			public void onClick(AjaxRequestTarget target)
 			{
-				// the facts as they are now, then the popover showing them
-				target.add(status);
-				new Popover(getString("statusText"), status).setTitle(getString("statusTitle"))
-					.setPlacement(PopoverPlacement.BOTTOM_LEFT)
-					.setMaxWidth("24rem").show(target, this);
+				statusPopover.open(target, this);
 			}
 		}.setIcon(STATUS_ICON));
 	}
@@ -365,8 +377,12 @@ public class PopoversPage extends DemoPage
 		name.setOutputMarkupId(true);
 		parent.add(name);
 
-		WebMarkupContainer content = Popover.asContent(new WebMarkupContainer("renameContent"));
-		parent.add(content);
+		Fragment content = new Fragment(PopoverPanel.CONTENT_ID, "renameContent", this);
+		content.setOutputMarkupId(true);
+		renamePopover.setTitle(() -> getString("renameTitle"))
+			.setPlacement(PopoverPlacement.RIGHT_TOP)
+			.setDesign(PopoverDesign.AURORA)
+			.setContent(content);
 		Form<Void> form = new Form<>("renameForm");
 		content.add(form);
 		form.add(new TextField<>("name", new PropertyModel<String>(this, "draft"))
@@ -389,7 +405,7 @@ public class PopoversPage extends DemoPage
 				project = draft.strip();
 				error = null;
 				target.add(name);
-				Popover.close(target);
+				renamePopover.close(target);
 			}
 		}.add(new ButtonBehavior(ButtonBehavior.Variant.PRIMARY, ButtonBehavior.Size.SMALL)));
 		form.add(new AjaxActionButton("cancel", new ResourceModel("cancel"))
@@ -399,7 +415,7 @@ public class PopoversPage extends DemoPage
 			@Override
 			public void onClick(AjaxRequestTarget target)
 			{
-				Popover.close(target);
+				renamePopover.close(target);
 			}
 		}.setSize(ButtonBehavior.Size.SMALL).setVariant(ButtonBehavior.Variant.GHOST));
 
@@ -410,13 +426,9 @@ public class PopoversPage extends DemoPage
 			@Override
 			public void onClick(AjaxRequestTarget target)
 			{
-				// the form as it starts, with the name of the project
 				draft = project;
 				error = null;
-				target.add(content);
-				new Popover(content).setTitle(getString("renameTitle"))
-					.setPlacement(PopoverPlacement.RIGHT_TOP).setDesign(PopoverDesign.AURORA)
-					.show(target, this);
+				renamePopover.open(target, this);
 			}
 		}.setIcon(RENAME_ICON).setIconOnly(true).setSize(ButtonBehavior.Size.SMALL)
 			.setVariant(ButtonBehavior.Variant.GHOST));
@@ -453,9 +465,8 @@ public class PopoversPage extends DemoPage
 					@Override
 					public void onClick(AjaxRequestTarget target)
 					{
-						new Popover(getString("field." + key + ".help")).setTitle(label)
-							.setPlacement(PopoverPlacement.RIGHT_CENTER).setDesign(PopoverDesign.INVERSE)
-							.show(target, this);
+						show(target, this, label, getString("field." + key + ".help"),
+							PopoverPlacement.RIGHT_CENTER, PopoverDesign.INVERSE, PopoverVariant.DEFAULT, null);
 					}
 				}.setIcon(HELP_ICON).setIconOnly(true).setSize(ButtonBehavior.Size.SMALL)
 					.setVariant(ButtonBehavior.Variant.GHOST));
@@ -489,9 +500,8 @@ public class PopoversPage extends DemoPage
 					@Override
 					public void onClick(AjaxRequestTarget target)
 					{
-						new Popover(country.describe(PopoversPage.this, locale)).setTitle(name)
-							.setPlacement(PopoverPlacement.LEFT_CENTER).setDesign(PopoverDesign.CALLOUT)
-							.show(target, this);
+						show(target, this, name, country.describe(PopoversPage.this, locale),
+							PopoverPlacement.LEFT_CENTER, PopoverDesign.CALLOUT, PopoverVariant.DEFAULT, null);
 					}
 				}.setIcon(INFO_ICON).setIconOnly(true).setSize(ButtonBehavior.Size.SMALL)
 					.setVariant(ButtonBehavior.Variant.GHOST));
@@ -569,7 +579,6 @@ public class PopoversPage extends DemoPage
 	public void renderHead(IHeaderResponse response)
 	{
 		super.renderHead(response);
-		Popover.renderHeadItems(response);
 		response.render(CssHeaderItem.forReference(
 			new CssResourceReference(PopoversPage.class, "PopoversPage.css")));
 	}

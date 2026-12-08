@@ -56,6 +56,7 @@ import com.antiliacode.widgets.tabs.TabbedPanel;
  * buttons showing only their icon, a drop-down, a date picker, a progress bar, a collapsible panel,
  * tabs, a modal dialog and a popover. The look is that of the column the sample is in.
  */
+@SuppressWarnings("deprecation")
 class LookSample extends Panel
 {
 	private static final long serialVersionUID = 1L;
