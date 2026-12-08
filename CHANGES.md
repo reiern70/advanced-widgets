@@ -69,6 +69,7 @@ What 11.0.0-RC12 has, and:
 - The data tables' contract and module take the parts of AW's grids, each optional with its fixtures: page links, rows per page, a prefix, actions, the selection's count and bar, a column chooser, an overlay closed by Escape, a body of a height under the headers, sized columns, filler cells and column movers; the selection shows at once, action names and URLs are the server's, and an action may send a `value` (#213, reiern70/bails#445).
 - `Menu` writes the menu contract's markup, with no element of Wicket's between an item and its link, and starts `@antilia/rendered`'s module, with no inline script: a submenu's item is an `<a>`, a disabled submenu disables its items, and `Wicket.Menu` is deprecated; a contract's part may list its tags (#213, #242).
 - `@antilia/rendered` has the progress bar's contract, which `ProgressBar` and its `markup()` write; the bar needs no module (#213, reiern70/bails#401).
+- The tabs' contract and module take icons, the list's label, actions, marks of changes not saved and closing tabs, each optional: the close button, Delete and the middle button close a tab at once with `close`, and a tab with changes, or one the server closes itself, sends `closing`; `a.antilia-tab-button` loses its underline in `styles/tabs.css` (#213, #241).
 
 **Upgrading:**
 

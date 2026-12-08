@@ -27,6 +27,11 @@ const HOST = 'data-antilia-tabs';
 /** The tabs' event. */
 export const SELECT = 'select';
 
+export const CLOSE = 'close';
+
+/** Sent instead of `close` for a tab the server closes itself. */
+export const CLOSING = 'closing';
+
 /** The classes of the parts this module reads, Advanced Widgets' own. */
 const LIST = 'antilia-tabs-list';
 const TAB = 'antilia-tab';
@@ -37,6 +42,15 @@ const OVERFLOW = 'antilia-tabs-overflow';
 const OVERFLOW_BUTTON = 'antilia-tabs-overflow-button';
 const SUBMENU = 'antilia-menu-submenu';
 const ENTRY = 'antilia-menu-submenu-link';
+const ACTIONS = 'antilia-tab-actions';
+const CLOSER = 'antilia-tab-close';
+const MARK = 'antilia-tab-mark';
+const ENTRY_MARK = 'antilia-tabs-overflow-mark';
+const MODIFIED = 'antilia-tab-modified';
+const MODIFIED_ATTRIBUTE = 'data-modified';
+const ON_REQUEST = 'data-close-on-request';
+const FIELDS = 'input, textarea, select';
+const CONTROLS = `:scope > .${ACTIONS} :is(button, a, input, select, textarea, [tabindex]), :scope > .${CLOSER}`;
 
 /** The attribute of the menu whose value is the classes of its current entry, in the tabs' look. */
 const CURRENT_CLASSES = 'data-current-classes';
@@ -78,7 +92,7 @@ interface Page {
 /** The tabs whose selects are on their way, by their elements. */
 const choosing = new WeakMap<Element, Choosing>();
 
-/** The selects the server took. */
+/** The calls the server took. */
 const taken = new WeakSet<Call>();
 
 /** The documents started, with what stops each. */
@@ -97,6 +111,10 @@ function listOf(root: HTMLElement): HTMLElement | null {
 /** The links of the tabs of `root`, in their order. */
 function linksOf(root: HTMLElement): HTMLAnchorElement[] {
 	return Array.from(root.querySelectorAll<HTMLAnchorElement>(`:scope > .${LIST} > .${TAB} > a.${BUTTON}`));
+}
+
+function openLinksOf(root: HTMLElement): HTMLAnchorElement[] {
+	return linksOf(root).filter((link) => !link.parentElement?.hidden);
 }
 
 /** The key of the tab whose link is `link`. */
@@ -133,9 +151,10 @@ function menuOf(root: HTMLElement): { container: HTMLElement; button: HTMLButton
 	return container && button && menu ? { container, button, menu } : null;
 }
 
-/** The entries of `menu`. */
+/** The entries of `menu`, but those of tabs closed. */
 function entriesOf(menu: HTMLElement): HTMLAnchorElement[] {
-	return Array.from(menu.querySelectorAll<HTMLAnchorElement>(`a.${ENTRY}`));
+	const entries = Array.from(menu.querySelectorAll<HTMLAnchorElement>(`a.${ENTRY}`));
+	return entries.filter((entry) => !entry.parentElement?.hidden);
 }
 
 /** Whether `root` lays its tabs down the side. */
@@ -150,6 +169,9 @@ function show(root: HTMLElement, key: string): void {
 		link.setAttribute('aria-selected', String(chosen));
 		link.tabIndex = chosen ? 0 : -1;
 		link.parentElement?.toggleAttribute('data-selected', chosen);
+		for (const control of link.parentElement?.querySelectorAll<HTMLElement>(CONTROLS) ?? []) {
+			control.tabIndex = chosen ? 0 : -1;
+		}
 		const panel = panelOf(link);
 		if (panel) {
 			panel.hidden = !chosen;
@@ -211,12 +233,11 @@ function reveal(page: Page, root: HTMLElement, link: HTMLElement): void {
  * Chooses tab `key` of `root`: shows it at once and sends the select, which the server may refuse. The focus goes to
  * its link when `focus`.
  */
-function choose(page: Page, root: HTMLElement, key: string, focus: boolean): void {
+function choose(page: Page, root: HTMLElement, key: string, focus: boolean, from = shownOf(root)): void {
 	const link = linkOf(root, key);
 	if (!link) {
 		return;
 	}
-	const from = shownOf(root);
 	if (focus) {
 		link.focus({ preventScroll: true });
 	}
@@ -253,11 +274,14 @@ function settle(page: Page, root: HTMLElement, state: Choosing): void {
 	const refused = linksOf(root).find((link) => link === active);
 	const menu = menuOf(root);
 	const inMenu = menu !== null && menu.container.contains(active);
-	show(root, state.back);
 	for (const panel of panelsOf(root)) {
 		panel.removeAttribute('aria-busy');
 	}
 	const back = linkOf(root, state.back);
+	if (back ? back.parentElement?.hidden : state.back !== '') {
+		return;
+	}
+	show(root, state.back);
 	if (back) {
 		if (refused || inMenu) {
 			back.focus({ preventScroll: true });
@@ -266,16 +290,24 @@ function settle(page: Page, root: HTMLElement, state: Choosing): void {
 	}
 }
 
-/** The tabs of a select: its element, when it is tabs. */
-function selecting(call: Call): HTMLElement | null {
-	return call.event === SELECT && call.element instanceof HTMLElement && call.element.hasAttribute(HOST)
+function callingOf(call: Call, event: string): HTMLElement | null {
+	return call.event === event && call.element instanceof HTMLElement && call.element.hasAttribute(HOST)
 		? call.element
 		: null;
 }
 
-/** A moment of a call: notes the selects the server took, and what tab it took; a select done may choose back. */
+/** A moment of a call: a refused select chooses back, a refused close opens the tab again. */
 function onCall(page: Page, call: Call, phase: string): void {
-	const root = selecting(call);
+	const closed = callingOf(call, CLOSE);
+	if (closed) {
+		if (phase === 'success') {
+			taken.add(call);
+		} else if (phase === 'done' && !taken.has(call)) {
+			reopen(page, closed, String(call.fields.tab ?? ''));
+		}
+		return;
+	}
+	const root = callingOf(call, SELECT);
 	const state = root ? choosing.get(root) : undefined;
 	if (!root || !state) {
 		return;
@@ -292,6 +324,175 @@ function onCall(page: Page, call: Call, phase: string): void {
 		}
 		settle(page, root, state);
 	}
+}
+
+/** What data-modified says around `node`, up to `part`. */
+function regionOf(node: Element | null, part: Element): string | null {
+	for (let at = node; at; at = at.parentElement) {
+		const said = at.getAttribute(MODIFIED_ATTRIBUTE);
+		if (said === 'false' || said === 'auto') {
+			return said;
+		}
+		if (at === part) {
+			return null;
+		}
+	}
+	return null;
+}
+
+function changed(field: Element): boolean {
+	const name = field.tagName;
+	if (name === 'INPUT') {
+		const input = field as HTMLInputElement;
+		if (input.type === 'checkbox' || input.type === 'radio') {
+			return input.checked !== input.defaultChecked;
+		}
+		const valued = !['button', 'submit', 'reset', 'image', 'hidden', 'file'].includes(input.type);
+		return valued && input.value !== input.defaultValue;
+	}
+	if (name === 'TEXTAREA') {
+		const area = field as HTMLTextAreaElement;
+		return area.value !== area.defaultValue;
+	}
+	if (name === 'SELECT') {
+		const options = Array.from((field as HTMLSelectElement).options);
+		if (!(field as HTMLSelectElement).multiple && !options.some((option) => option.defaultSelected)) {
+			return (field as HTMLSelectElement).selectedIndex > 0;
+		}
+		return options.some((option) => option.selected !== option.defaultSelected);
+	}
+	return false;
+}
+
+/** Whether the panel of the tab of `link` has changes not saved. */
+function modifiedOf(link: HTMLElement): boolean {
+	const said = link.parentElement?.getAttribute(MODIFIED_ATTRIBUTE);
+	if (said === 'true' || said === 'false') {
+		return said === 'true';
+	}
+	const panel = panelOf(link);
+	if (!panel) {
+		return false;
+	}
+	const marks = [panel, ...Array.from(panel.querySelectorAll(`[${MODIFIED_ATTRIBUTE}]`))];
+	if (marks.some((mark) => ['', 'true'].includes(mark.getAttribute(MODIFIED_ATTRIBUTE) ?? 'false')
+		&& regionOf(mark === panel ? null : mark.parentElement, panel) !== 'false')) {
+		return true;
+	}
+	const fields = Array.from(panel.querySelectorAll(FIELDS));
+	return fields.some((field) => regionOf(field, panel) !== 'false' && changed(field));
+}
+
+/** Shows the mark of the tab of `link` while its panel has changes. */
+function mark(link: HTMLElement): void {
+	const tab = link.parentElement;
+	const shown = link.querySelector<HTMLElement>(`:scope > .${MARK}`);
+	if (!tab || !shown) {
+		return;
+	}
+	const modified = modifiedOf(link);
+	if (shown.hidden === modified) {
+		shown.hidden = !modified;
+	}
+	if (tab.classList.contains(MODIFIED) !== modified) {
+		tab.classList.toggle(MODIFIED, modified);
+	}
+	const root = rootOf(tab);
+	const entryMark = root ? entryItemOf(root, keyOf(link))?.querySelector<HTMLElement>(`.${ENTRY_MARK}`) : null;
+	if (entryMark && entryMark.hidden === modified) {
+		entryMark.hidden = !modified;
+	}
+}
+
+function onEdit(event: Event): void {
+	let panel = event.target instanceof Element ? event.target.closest<HTMLElement>(`.${PANEL}`) : null;
+	while (panel) {
+		const root = panel.parentElement?.classList.contains(PANELS) ? panel.parentElement.parentElement : null;
+		const link = root?.hasAttribute(HOST) ? linkOf(root, panel.getAttribute('data-tab') ?? '') : undefined;
+		if (link) {
+			mark(link);
+		}
+		panel = panel.parentElement?.closest<HTMLElement>(`.${PANEL}`) ?? null;
+	}
+}
+
+/** The tab chosen when that of `key` goes: the next open one, else the previous. */
+function nextOf(root: HTMLElement, key: string, keys = openLinksOf(root).map(keyOf)): HTMLAnchorElement | undefined {
+	const at = keys.indexOf(key);
+	const near = [...keys.slice(at + 1), ...keys.slice(0, Math.max(at, 0)).reverse()];
+	return near.map((each) => linkOf(root, each)).find((link) => link && !link.parentElement?.hidden);
+}
+
+function entryItemOf(root: HTMLElement, key: string): HTMLElement | null {
+	const menu = menuOf(root)?.menu;
+	const entries = menu ? Array.from(menu.querySelectorAll(`a.${ENTRY}`)) : [];
+	return entries.find((each) => each.getAttribute('data-tab') === key)?.parentElement ?? null;
+}
+
+/** Hides tab `key`, its panel and its entry, or shows them again. */
+function hide(page: Page, root: HTMLElement, key: string, closed: boolean): void {
+	const link = linkOf(root, key);
+	const tab = link?.parentElement;
+	if (!link || !tab) {
+		return;
+	}
+	tab.hidden = closed;
+	const item = entryItemOf(root, key);
+	if (item) {
+		item.hidden = closed;
+	}
+	const panel = panelOf(link);
+	if (panel && closed) {
+		panel.hidden = true;
+	}
+	look(page, root);
+}
+
+function reopen(page: Page, root: HTMLElement, key: string): void {
+	if (linkOf(root, key)?.parentElement?.hidden) {
+		hide(page, root, key, false);
+	}
+}
+
+/** Closes the tab of `link` at once with `close`, or only sends `closing` for one with changes or the server's. */
+function close(page: Page, root: HTMLElement, link: HTMLAnchorElement): void {
+	const tab = link.parentElement;
+	if (!tab || tab.hidden || !tab.querySelector(`:scope > .${CLOSER}`)) {
+		return;
+	}
+	const key = keyOf(link);
+	const modified = modifiedOf(link);
+	if (modified || tab.hasAttribute(ON_REQUEST)) {
+		if (page.adapter.takes(root, CLOSING)) {
+			page.adapter.fire(root, CLOSING, { tab: key, modified });
+		}
+		return;
+	}
+	if (!page.adapter.takes(root, CLOSE)) {
+		return;
+	}
+	const active = root.ownerDocument.activeElement;
+	const focused = tab.contains(active) || !!panelOf(link)?.contains(active);
+	const shown = shownOf(root) === key;
+	const next = shown ? nextOf(root, key) : undefined;
+	hide(page, root, key, true);
+	if (!page.adapter.fire(root, CLOSE, { tab: key })) {
+		hide(page, root, key, false);
+		return;
+	}
+	if (next) {
+		choose(page, root, keyOf(next), focused);
+	} else if (focused) {
+		linkOf(root, shownOf(root))?.focus({ preventScroll: true });
+	}
+}
+
+function closableOf(event: MouseEvent): { root: HTMLElement; link: HTMLAnchorElement } | null {
+	const tab = event.target instanceof Element ? event.target.closest(`.${TAB}`) : null;
+	const root = rootOf(tab);
+	const link = tab?.querySelector<HTMLAnchorElement>(`:scope > a.${BUTTON}`);
+	const closable = root && link && tab?.parentElement === listOf(root) && tab.querySelector(`:scope > .${CLOSER}`);
+	return event.button === 1 && closable ? { root, link } : null;
 }
 
 /**
@@ -400,6 +601,8 @@ function start(page: Page, root: HTMLElement): void {
 			page.sizes.observe(tab);
 		}
 	}
+	show(root, shownOf(root));
+	linksOf(root).forEach(mark);
 	measure(page, root);
 	const shown = linkOf(root, shownOf(root));
 	if (shown) {
@@ -417,10 +620,23 @@ function added(page: Page, element: Element): void {
 	roots.forEach((root) => start(page, root));
 }
 
-/** Forgets the tabs in `element`, which an update takes out of the page. */
+/** Forgets the tabs in `element`, which an update takes out; a shown tab taken out leaves the next one chosen. */
 function removing(page: Page, element: Element): void {
 	if (page.open && element.contains(page.open.menu)) {
 		page.open = null;
+	}
+	const root = element.classList.contains(TAB) ? rootOf(element) : null;
+	const link = element.querySelector<HTMLAnchorElement>(`:scope > a.${BUTTON}`);
+	if (root && link && element.parentElement === listOf(root) && link.getAttribute('aria-selected') === 'true') {
+		const key = keyOf(link);
+		const keys = openLinksOf(root).map(keyOf);
+		const focused = element.contains(root.ownerDocument.activeElement);
+		queueMicrotask(() => {
+			const next = !linkOf(root, key) && root.isConnected ? nextOf(root, key, keys) : undefined;
+			if (next) {
+				choose(page, root, keyOf(next), focused, key);
+			}
+		});
 	}
 	if (!page.sizes) {
 		return;
@@ -461,12 +677,19 @@ function onClick(page: Page, event: MouseEvent): void {
 		}
 		return;
 	}
+	const closer = target?.closest(`.${CLOSER}`);
+	const closing = closer?.parentElement?.querySelector<HTMLAnchorElement>(`:scope > a.${BUTTON}`);
+	if (closer && closing && closer.parentElement?.parentElement === listOf(root)) {
+		event.preventDefault();
+		close(page, root, closing);
+		return;
+	}
 	const link = target?.closest<HTMLAnchorElement>(`a.${BUTTON}, a.${ENTRY}`);
 	if (!link || !page.adapter.takes(root, SELECT) || !plain(event) || rootOf(link) !== root) {
 		return;
 	}
 	const key = link.classList.contains(ENTRY) ? (link.getAttribute('data-tab') ?? '') : keyOf(link);
-	if (!linkOf(root, key)) {
+	if (!linkOf(root, key) || linkOf(root, key)?.parentElement?.hidden) {
 		return;
 	}
 	event.preventDefault();
@@ -521,7 +744,12 @@ function onKey(page: Page, event: KeyboardEvent): void {
 	if (!target.classList.contains(BUTTON) || target.getAttribute('role') !== 'tab') {
 		return;
 	}
-	const links = linksOf(root);
+	if (event.key === 'Delete' && target.parentElement?.querySelector(`:scope > .${CLOSER}`) && rootOf(target) === root) {
+		event.preventDefault();
+		close(page, root, target as HTMLAnchorElement);
+		return;
+	}
+	const links = openLinksOf(root);
 	const at = links.indexOf(target as HTMLAnchorElement);
 	if (at < 0) {
 		return;
@@ -581,6 +809,20 @@ export function startTabs(adapter: Adapter, document: Document = window.document
 	const options = { signal: listening.signal };
 	document.addEventListener('click', (event) => onClick(page, event), options);
 	document.addEventListener('keydown', (event) => onKey(page, event), options);
+	document.addEventListener('auxclick', (event) => {
+		const closable = closableOf(event);
+		if (closable && !event.defaultPrevented) {
+			event.preventDefault();
+			close(page, closable.root, closable.link);
+		}
+	}, options);
+	document.addEventListener('mousedown', (event) => {
+		if (closableOf(event)) {
+			event.preventDefault();
+		}
+	}, options);
+	document.addEventListener('input', onEdit, options);
+	document.addEventListener('change', onEdit, options);
 	// The menu stays where its button was: a scroll of the page, or a resize, closes it.
 	view.addEventListener('scroll', (event) => {
 		if (page.open && !(event.target instanceof Node && page.open.menu.contains(event.target))) {
