@@ -163,15 +163,15 @@ describe('TabsOverflowMenu', () => {
 		expect(menu.container.classList.contains('antilia-menu-vertical')).toBe(true);
 	});
 
-	it('registers Wicket.TabsOverflowMenu', async () => {
+	it('keeps Wicket.TabsOverflowMenu, deprecated: attach and of do nothing', async () => {
 		window.Wicket = {};
 		await import('../src/wicket/tabs-overflow-menu.js');
 		const wicketMenu = (window.Wicket as unknown as { TabsOverflowMenu: {
 			attach(id: string, options?: object): TabsOverflowMenu | null;
 			of(id: string): TabsOverflowMenu | null } }).TabsOverflowMenu;
 		new Tabs(markup());
-		const menu = wicketMenu.attach('t', { label: 'Alle Tabs' });
-		expect(wicketMenu.of('t')).toBe(menu);
-		expect(menu!.button.getAttribute('aria-label')).toBe('Alle Tabs');
+		expect(wicketMenu.attach('t', { label: 'Alle Tabs' })).toBeNull();
+		expect(wicketMenu.of('t')).toBeNull();
+		expect(document.querySelector('.antilia-tabs-overflow')).toBeNull();
 	});
 });

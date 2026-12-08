@@ -34,14 +34,15 @@ import org.apache.wicket.markup.IMarkupResourceStreamProvider;
 import org.apache.wicket.markup.html.WebPage;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.model.Model;
-import org.apache.wicket.model.ResourceModel;
 import org.apache.wicket.util.resource.IResourceStream;
 import org.apache.wicket.util.resource.StringResourceStream;
 import org.apache.wicket.util.tester.TagTester;
 import org.apache.wicket.util.tester.WicketTestCase;
+import org.apache.wicket.util.visit.IVisit;
 import org.junit.jupiter.api.Test;
 
 import com.antiliacode.widgets.icon.IIcon;
+import com.antiliacode.widgets.modal.ModalButton;
 import com.antiliacode.widgets.theme.Look;
 import com.antiliacode.widgets.theme.LookPart;
 import com.antiliacode.widgets.theme.Looks;
@@ -108,16 +109,16 @@ class TabbedPanelTest extends WicketTestCase
 
 		assertEquals("false", tagOf(html, "id", tabs.button("1").getMarkupId())
 			.getAttribute("aria-selected"));
-		assertEquals("hidden", tagOf(html, "aria-labelledby", tabs.button("1").getMarkupId())
+		assertEquals("", tagOf(html, "aria-labelledby", tabs.button("1").getMarkupId())
 			.getAttribute("hidden"));
 
 		tester.assertContains("antilia-tabs.*\\.js");
 		tester.assertContains("TabsStyleBehavior/antilia-tabs.*\\.css");
 		tester.assertContains("antilia-modal.*\\.css");
-		tester.assertContains("Wicket.Tabs.attach\\(\"" + tabs.getTabsMarkupId() +
-			"\", \\{\"orientation\":\"horizontal\",\"design\":\"tabs\",\"texts\":\\{\"close\":" +
-			"\"Close\",");
-		tester.assertContains("\"selected\":\"one\",\"label\":\"Documents\"\\}\\);");
+		assertEquals("", element.getAttribute("data-antilia-tabs"));
+		assertTrue(element.getAttribute("data-antilia-on-select").endsWith("&event=select"));
+		assertTrue(button.getAttribute("href").endsWith("&tab=one"), "the page at the tab");
+		assertFalse(html.contains("Wicket.Tabs"), "no script");
 		assertFalse(html.contains("style="), "no inline style");
 		assertSame(tabs.getTabs().get(0), tabs.getSelectedTab());
 		assertNull(tabs.getModelObject());
@@ -165,8 +166,6 @@ class TabbedPanelTest extends WicketTestCase
 		assertEquals("vertical", tester.getTagByWicketId("list").getAttribute("aria-orientation"));
 		assertEquals("", tagOf(html, "data-tab", "two").getAttribute("data-selected"));
 		assertNull(tagOf(html, "data-tab", "one").getAttribute("data-selected"));
-		tester.assertContains("\"orientation\":\"vertical\",\"design\":\"pills\"");
-		tester.assertContains("\"selected\":\"two\"");
 
 		// a name the tabs do not have is the first tab
 		tabs.setModelObject("nothing");
@@ -180,33 +179,30 @@ class TabbedPanelTest extends WicketTestCase
 		tester.startPage(new TestPage(tabs));
 		assertEquals("antilia-tabs antilia-tabs-vertical antilia-tabs-steps",
 			tester.getTagByWicketId("element").getAttribute("class"));
-		tester.assertContains("\"design\":\"steps\"");
 	}
 
 	@Test
-	void callsBackOnlyWhenTheServerIsTold()
+	void callsBackForEachEventOfTheBrowser()
 	{
 		TestTabbedPanel tabs = new TestTabbedPanel();
-		tabs.addTab(tab("one", "one"));
+		tabs.addTab(tab("one", "one")).addTab(tab("two", "two").setClosable(true));
 		tester.startPage(new TestPage(tabs));
-		assertFalse(tester.getLastResponseAsString().contains("function (tab)"),
-			"neither selections nor closable tabs");
-		tester.assertContains("\"selected\":\"one\"\\}\\);");
-
-		tabs.addTab(tab("two", "two").setClosable(true));
-		tester.startPage(new TestPage(tabs));
-		tester.assertContains("\\}, null, function \\(tab\\)");
-		assertEquals("true", tagOf(tester.getLastResponseAsString(), "data-tab", "two")
-			.getAttribute("data-closable"));
+		String html = tester.getLastResponseAsString();
+		TagTester element = tester.getTagByWicketId("element");
+		for (String event : List.of("select", "close", "closing"))
+		{
+			assertTrue(element.getAttribute("data-antilia-on-" + event).endsWith("&event=" + event));
+		}
+		assertNull(tagOf(html, "data-tab", "two").getAttribute("data-closable"));
+		assertEquals(1, html.split("antilia-tab-close", -1).length - 1, "the closable tab's button");
 	}
 
 	@Test
-	void takesTheTabsTheUserSelectsWhenTold()
+	void takesTheTabsTheUserSelects()
 	{
 		TestTabbedPanel tabs = new TestTabbedPanel();
-		tabs.addTab(tab("one", "one")).addTab(tab("two", "two")).setSendToServer(true);
+		tabs.addTab(tab("one", "one")).addTab(tab("two", "two"));
 		tester.startPage(new TestPage(tabs));
-		tester.assertContains("\\}, function \\(tab\\)");
 
 		send(tabs, "select", "two");
 		assertEquals("two", tabs.getModelObject());
@@ -215,11 +211,20 @@ class TabbedPanelTest extends WicketTestCase
 		send(tabs, "select", "two");
 		send(tabs, "select", "nothing");
 		assertEquals(List.of("two"), tabs.selected);
+	}
 
-		// called back for the tabs closed alone, the selections are left out
-		tabs.addTab(tab("three", "three").setClosable(true)).setSendToServer(false);
-		send(tabs, "select", "one");
+	@Test
+	void selectsTheTabOfALinkFollowedWithoutTheScript()
+	{
+		TestTabbedPanel tabs = new TestTabbedPanel();
+		tabs.addTab(tab("one", "one")).addTab(tab("two", "two"));
+		tester.startPage(new TestPage(tabs));
+
+		tester.getRequest().setParameter("tab", "two");
+		tester.executeListener(tabs);
 		assertEquals("two", tabs.getModelObject());
+		assertEquals("", tagOf(tester.getLastResponseAsString(), "data-tab", "two")
+			.getAttribute("data-selected"));
 	}
 
 	@Test
@@ -230,17 +235,15 @@ class TabbedPanelTest extends WicketTestCase
 			.addTab(tab("three", "three").setClosable(true));
 		tester.startPage(new TestPage(tabs));
 		String header = tabs.getHeaders().get("one").getMarkupId();
+		String entry = tabs.getEntries().get("one").getMarkupId();
 		String item = tabs.getItems().get("one").getMarkupId();
 
 		send(tabs, "close", "one");
 		assertEquals(List.of("two", "three"), names(tabs));
 		assertEquals(List.of("one"), tabs.closed);
-		// out of the page in the browser too, as Wicket's Ajax removes elements: what is in the
-		// panel, an editor, sends nothing more to the components gone
 		String response = tester.getLastResponseAsString();
-		assertTrue(response.contains("Wicket.DOM.remove(e);}};r(\"" + header + "\");r(\"" + item +
-			"\");"), response);
-		assertFalse(response.contains(".select("), "the browser selected the next one already");
+		assertTrue(response.contains("Wicket.DOM.remove(e);}};r(\"" + header + "\");r(\"" + entry +
+			"\");r(\"" + item + "\");"), response);
 		assertEquals("two", tabs.getModelObject(), "the next one is selected, as in the browser");
 		assertNull(tabs.getHeaders().get("one"));
 
@@ -255,33 +258,71 @@ class TabbedPanelTest extends WicketTestCase
 	}
 
 	@Test
-	void rendersWhatAClosableTabAsksBeforeItClosesAndWhetherTheServerDecides()
+	void marksTheTabsWhoseClosingTheServerDecides()
 	{
 		TestTabbedPanel tabs = new TestTabbedPanel();
 		tabs.addTab(tab("one", "one").setClosable(true)
 			.setConfirmClose(Model.of("Stop \"{0}\" <now>?")))
-			.addTab(tab("two", "two").setClosable(true).setCloseOnServer(true)
-				.setConfirmClose(new ResourceModel("TabbedPanel.close")))
+			.addTab(tab("two", "two").setClosable(true).setCloseOnServer(true))
 			.addTab(tab("three", "three").setClosable(true).setConfirmClose(Model.of("")))
 			.addTab(tab("four", "four").setCloseOnServer(true).setConfirmClose(Model.of("Sure?")));
 		tester.startPage(new TestPage(tabs));
 		String html = tester.getLastResponseAsString();
 
-		TagTester one = tagOf(html, "data-tab", "one");
-		assertTrue(html.contains("data-confirm-close=\"Stop &quot;{0}&quot; &lt;now&gt;?\""), html);
-		assertNull(one.getAttribute("data-close-on-request"));
-		TagTester two = tagOf(html, "data-tab", "two");
-		assertEquals("Close", two.getAttribute("data-confirm-close"), "a resource model");
-		assertEquals("true", two.getAttribute("data-close-on-request"));
-		assertNull(tagOf(html, "data-tab", "three").getAttribute("data-confirm-close"),
-			"an empty question asks nothing");
-		TagTester four = tagOf(html, "data-tab", "four");
-		assertNull(four.getAttribute("data-confirm-close"), "not closable");
-		assertNull(four.getAttribute("data-close-on-request"));
-		// the callback of the tabs closing, after none for loading
-		tester.assertContains("(?s)Wicket.Tabs.attach\\(\"" + tabs.getTabsMarkupId() +
-			"\", \\{[^\\n]*\\}, null, function.*\"close\".*\\}\\s*, null, function \\(tab,modified\\)" +
-			".*\"closing\"");
+		assertEquals("", tagOf(html, "data-tab", "one").getAttribute("data-close-on-request"));
+		assertEquals("", tagOf(html, "data-tab", "two").getAttribute("data-close-on-request"));
+		assertNull(tagOf(html, "data-tab", "three").getAttribute("data-close-on-request"));
+		assertNull(tagOf(html, "data-tab", "four").getAttribute("data-close-on-request"),
+			"not closable");
+		assertFalse(html.contains("Stop"), "the question stays on the server");
+	}
+
+	@Test
+	void asksInADialogBeforeATabWithChangesOrAQuestionCloses()
+	{
+		TestTabbedPanel tabs = new TestTabbedPanel();
+		tabs.addTab(tab("one", "one").setClosable(true).setConfirmClose(Model.of("Stop <now>?")))
+			.addTab(tab("two", "two").setClosable(true))
+			.addTab(tab("three", "three").setClosable(true));
+		tester.startPage(new TestPage(tabs));
+
+		send(tabs, "closing", "one", false);
+		String response = tester.getLastResponseAsString();
+		assertTrue(response.contains("Close Title one?"), response);
+		assertTrue(response.contains("Stop &lt;now&gt;?"));
+		assertTrue(response.contains("Keep it open"));
+		assertEquals(List.of("Close"), buttons(tabs));
+		assertEquals(3, tabs.getTabs().size(), "kept until the user answers");
+		tester.executeAjaxEvent(button(tabs), "click");
+		assertEquals(List.of("two", "three"), names(tabs));
+		assertEquals(List.of("one"), tabs.closed);
+
+		send(tabs, "closing", "two", true);
+		response = tester.getLastResponseAsString();
+		assertTrue(response.contains("The changes in Title two are not saved."), response);
+		assertEquals(List.of("Close and lose them"), buttons(tabs));
+		tester.executeAjaxEvent(button(tabs), "click");
+		assertEquals(List.of("one", "two"), tabs.closed);
+
+		send(tabs, "closing", "three", false);
+		assertEquals(List.of("one", "two", "three"), tabs.closed, "nothing to ask");
+	}
+
+	/** @return the texts of the dialog's buttons but its close ones */
+	private List<String> buttons(TabbedPanel tabs)
+	{
+		String response = tester.getLastResponseAsString();
+		List<String> labels = new ArrayList<>();
+		tabs.visitChildren(ModalButton.class, (ModalButton each, IVisit<Void> visit) ->
+			labels.add(tagOf(response, "id", each.getMarkupId()).getValue()
+				.replaceAll("<[^>]+>", "").strip()));
+		return labels;
+	}
+
+	private static ModalButton button(TabbedPanel tabs)
+	{
+		return tabs.visitChildren(ModalButton.class,
+			(ModalButton each, IVisit<ModalButton> visit) -> visit.stop(each));
 	}
 
 	@Test
@@ -304,22 +345,13 @@ class TabbedPanelTest extends WicketTestCase
 		assertTrue(tabs.closed.isEmpty());
 		assertFalse(tester.getLastResponseAsString().contains("Wicket.DOM.remove"));
 
-		// a tab the browser closes is not asked about
-		send(tabs, "closing", "two", false);
-		assertEquals(List.of("one true"), tabs.closing);
-		assertEquals(3, tabs.getTabs().size());
-
-		// closed: as the user closing it in the browser does
 		tabs.closes = true;
 		send(tabs, "closing", "one", false);
 		assertEquals(List.of("one true", "one false"), tabs.closing);
 		assertEquals(List.of("two", "three"), names(tabs));
 		assertEquals(List.of("one"), tabs.closed);
-		String response = tester.getLastResponseAsString();
-		assertTrue(response.contains("t.close(\"one\");"), response);
-		assertTrue(response.contains("r(\"" + header + "\")"), "out of the page");
-		assertTrue(response.indexOf("t.close(\"one\")") < response.indexOf("r(\"" + header + "\")"),
-			"the browser selects the next tab first");
+		assertTrue(tester.getLastResponseAsString().contains("r(\"" + header + "\")"),
+			"out of the page");
 
 		// later, by the page
 		tabs.closes = false;
@@ -342,17 +374,17 @@ class TabbedPanelTest extends WicketTestCase
 		Tab two = tab("two", "two").setClosable(true);
 		runAjax(tabs, t -> tabs.addTab(two, t).select(two, t));
 		String response = tester.getLastResponseAsString();
-		assertTrue(response.contains("document.getElementById(\"" +
-			tabs.getHeaders().getParent().getMarkupId() + "\").appendChild(e);"), response);
+		assertTrue(response.contains("b=document.getElementById(\"" +
+			tabs.get("element:list:overflow").getMarkupId() + "\");"), "before the menu");
 		assertTrue(response.contains("Panel two"));
 		assertFalse(response.contains("Panel one"), "the other panels stay as they are");
-		assertTrue(response.contains(".select(\"two\")"));
+		assertTrue(response.contains("<component id=\"" + tabs.getHeaders().getParent().getMarkupId() +
+			"\""), "the list, the tab selected");
 		assertEquals("two", tabs.getModelObject());
 
 		runAjax(tabs, t -> tabs.removeTab(two, t));
 		response = tester.getLastResponseAsString();
 		assertTrue(response.contains("Wicket.DOM.remove(e);"), response);
-		assertTrue(response.contains(".select(\"one\")"));
 		assertEquals(List.of("one"), names(tabs));
 		assertEquals("one", tabs.getModelObject());
 		tabs.removeTab(two);
@@ -410,7 +442,7 @@ class TabbedPanelTest extends WicketTestCase
 	}
 
 	@Test
-	void rendersTheHeaderOfATabAgainViaAjax()
+	void rendersATabAndItsEntryAgainViaAjax()
 	{
 		List<String> clicks = new ArrayList<>();
 		Model<String> title = Model.of("Inbox");
@@ -427,13 +459,7 @@ class TabbedPanelTest extends WicketTestCase
 		TestTabbedPanel tabs = new TestTabbedPanel();
 		tabs.addTab(inbox).addTab(tab("two", "two"));
 		tester.startPage(new TestPage(tabs));
-		String html = tester.getLastResponseAsString();
-		Component icon = tabs.getHeaders().get("inbox:button:icon");
-		Component actions = tabs.getHeaders().get("inbox:actions");
-		assertTrue(html.contains("id=\"" + icon.getMarkupId() + "\" hidden=\"\""),
-			"a placeholder for an icon to come");
-		assertTrue(html.contains("id=\"" + actions.getMarkupId() + "\" hidden=\"\""),
-			"a placeholder for actions to come");
+		assertFalse(tester.getLastResponseAsString().contains("<svg class=\"icon\">"));
 
 		title.setObject("Inbox (3)");
 		inbox.setIcon(ICON).addAction(new TabAction(ICON, Model.of("Mark all read"))
@@ -451,17 +477,14 @@ class TabbedPanelTest extends WicketTestCase
 		assertTrue(response.contains("Inbox (3)"), response);
 		assertTrue(response.contains("<svg class=\"icon\"></svg>"));
 		assertTrue(response.contains("title=\"Mark all read\""));
-		assertTrue(response.contains("id=\"" + tabs.getHeaders().get("inbox:button:title")
-			.getMarkupId() + "\""));
+		assertTrue(response.contains("<component id=\"" + tabs.getHeaders().get("inbox").getMarkupId()));
+		assertTrue(response.contains("<component id=\"" + tabs.getEntries().get("inbox").getMarkupId()));
 		assertFalse(response.contains("Panel inbox"), "the panel stays as it is");
-		assertFalse(response.contains("id=\"" + tabs.getHeaders().get("inbox").getMarkupId() +
-			"\""), "the tab element stays, with the close button and the mark of the browser");
 		assertFalse(response.contains("Title two"), "the other tabs stay as they are");
 
 		tester.executeAjaxEvent(tabs.getHeaders().get("inbox:actions:action:1"), "click");
 		assertEquals(List.of("inbox"), clicks);
 
-		// a tab the tabs no longer have changes nothing
 		tabs.removeTab(inbox);
 		runAjax(tabs, t -> tabs.updateTab(inbox, t));
 		assertFalse(tester.getLastResponseAsString().contains("Inbox"));
@@ -503,9 +526,6 @@ class TabbedPanelTest extends WicketTestCase
 		assertFalse(panel.getValue().contains("Panel"), "empty");
 		assertNull(tagOf(html, "id", tabs.getItems().get("one").getMarkupId())
 			.getAttribute("data-load"));
-		// no select callback, the load one after that of closing
-		tester.assertContains("(?s)Wicket.Tabs.attach\\(\"" + tabs.getTabsMarkupId() +
-			"\", \\{[^\\n]*\\}, null, function.*\"close\".*\"load\"");
 
 		send(tabs, "load", "report");
 		assertEquals(List.of("report"), CREATED);
@@ -514,8 +534,8 @@ class TabbedPanelTest extends WicketTestCase
 		assertTrue(response.contains("Panel report 1"), response);
 		assertFalse(response.contains("data-load"), "rendered");
 		assertFalse(response.contains("Panel one"), "the other panels stay as they are");
-		assertNull(tabs.getModelObject(), "the server is not told the tab selected");
-		assertTrue(tabs.selected.isEmpty());
+		assertEquals("report", tabs.getModelObject());
+		assertEquals(List.of("report"), tabs.selected);
 
 		// kept, without a request for it, and rendered with the others
 		send(tabs, "load", "report");
@@ -542,9 +562,6 @@ class TabbedPanelTest extends WicketTestCase
 		assertEquals(List.of("first", "other"), CREATED);
 		String response = tester.getLastResponseAsString();
 		assertTrue(response.contains("Panel other 2"), response);
-		assertTrue(response.contains(".select(\"other\")"));
-		assertTrue(response.indexOf("Panel other 2") < response.indexOf(".select(\"other\")"),
-			"the panel first");
 
 		// added via Ajax and selected
 		LazyTab added = lazy("added");
@@ -562,14 +579,11 @@ class TabbedPanelTest extends WicketTestCase
 		tabs.addTab(tab("one", "one")).addTab(live).addTab(lazy("kept"));
 		assertFalse(live.isCaching());
 		tester.startPage(new TestPage(tabs));
-		// the browser tells the tabs selected, to drop the panel
-		tester.assertContains("(?s)Wicket.Tabs.attach\\(\"" + tabs.getTabsMarkupId() +
-			"\", \\{[^\\n]*\\}, function.*\"select\".*\"close\".*\"load\"");
 
 		send(tabs, "load", "live");
 		assertEquals(List.of("live"), CREATED);
 		assertEquals("live", tabs.getModelObject(), "told the tab selected");
-		assertTrue(tabs.selected.isEmpty(), "onSelected only with setSendToServer");
+		assertEquals(List.of("live"), tabs.selected);
 
 		send(tabs, "select", "one");
 		assertFalse(tabs.isLoaded(live));
@@ -598,7 +612,6 @@ class TabbedPanelTest extends WicketTestCase
 	{
 		CREATED.clear();
 		TestTabbedPanel tabs = new TestTabbedPanel();
-		tabs.setSendToServer(true);
 		tabs.addTab(tab("one", "one")).addTab(lazy("report"));
 		tester.startPage(new TestPage(tabs));
 
@@ -620,20 +633,26 @@ class TabbedPanelTest extends WicketTestCase
 	}
 
 	@Test
-	void tellsTheBrowserAPanelHasChanges()
+	void rendersTheMarkOfATabWhosePanelHasChanges()
 	{
 		TestTabbedPanel tabs = new TestTabbedPanel();
 		Tab one = tab("one", "one").setClosable(true).setModified(false);
-		tabs.addTab(one);
+		tabs.addTab(one).addTab(tab("two", "two"));
 		tester.startPage(new TestPage(tabs));
-		assertEquals("false", tagOf(tester.getLastResponseAsString(), "role", "tabpanel")
-			.getAttribute("data-modified"));
+		String html = tester.getLastResponseAsString();
+		TagTester header = tagOf(html, "data-tab", "one");
+		assertEquals("false", header.getAttribute("data-modified"));
+		assertEquals("", tagOf(html, "class", "antilia-tab-mark").getAttribute("hidden"));
+		assertEquals(1, html.split("antilia-tab-mark", -1).length - 1, "on the closable tab");
 
 		runAjax(tabs, t -> tabs.setModified(one, true, t));
-		assertTrue(tester.getLastResponseAsString().contains(".setModified(\"one\",true)"));
+		String response = tester.getLastResponseAsString();
+		assertTrue(response.contains("class=\"antilia-tab antilia-tab-modified\""), response);
+		assertTrue(response.contains("data-modified=\"true\""));
+		assertFalse(response.contains("Title two"), "the other tabs stay as they are");
 		assertEquals(Boolean.TRUE, one.getModified());
 		runAjax(tabs, t -> tabs.setModified(one, null, t));
-		assertTrue(tester.getLastResponseAsString().contains(".setModified(\"one\",null)"));
+		assertFalse(tester.getLastResponseAsString().contains("data-modified"));
 	}
 
 	@Test
@@ -673,14 +692,16 @@ class TabbedPanelTest extends WicketTestCase
 	{
 		tester.getSession().setLocale(Locale.GERMAN);
 		TestTabbedPanel tabs = new TestTabbedPanel();
-		tabs.addTab(tab("one", "one"));
+		tabs.addTab(tab("one", "one").setClosable(true));
 		tester.startPage(new TestPage(tabs));
-		tester.assertContains("\"close\":\"Schließen\"");
-		tester.assertContains("\"keep\":\"Geöffnet lassen\"");
+		String html = tester.getLastResponseAsString();
+		assertEquals("Schließen", tagOf(html, "aria-label", "Schließen Title one").getAttribute("title"));
+		assertTrue(html.contains("aria-label=\"Nicht gespeicherte Änderungen\""));
+		assertTrue(html.contains("aria-label=\"Alle Tabs\""));
 
 		tester.getSession().setLocale(Locale.of("es"));
 		tester.startPage(new TestPage(tabs));
-		tester.assertContains("\"closeModifiedTitle\":\"¿Cerrar \\{0\\}\\?\"");
+		tester.assertContains("aria-label=\"Todas las pestañas\"");
 	}
 
 	private void send(TestTabbedPanel tabs, String event, String name, boolean modified)
@@ -745,6 +766,11 @@ class TabbedPanelTest extends WicketTestCase
 		MarkupContainer getHeaders()
 		{
 			return (MarkupContainer)get("element:list:headers");
+		}
+
+		MarkupContainer getEntries()
+		{
+			return (MarkupContainer)get("element:list:overflow:bar:item:menu:entries");
 		}
 
 		MarkupContainer getItems()

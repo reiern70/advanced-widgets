@@ -34,6 +34,7 @@ import org.openqa.selenium.Keys;
 import org.openqa.selenium.OutputType;
 import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.interactions.Actions;
 
 import com.antiliacode.widgets.demo.Dropdowns;
 import com.antiliacode.widgets.demo.SeleniumBrowser;
@@ -422,7 +423,8 @@ class TabbedPanelBrowserTest extends FrameworkAppsTestCase
 		assertTrue(items.get(8).findElement(By.tagName("svg")).isDisplayed(), "its icon");
 		screenshot("overflow");
 
-		items.get(8).click();
+		// chromedriver misplaces a link of a fixed menu in a scrolling list: its own click misses
+		new Actions(driver).moveToElement(items.get(8)).click().perform();
 		wait.until(d -> selected(months()).equals("September"));
 		assertTrue(panel(months(), "September").getText().startsWith("The figures of September"));
 		wait.until(d -> inView(button(months(), "September")));
@@ -472,9 +474,13 @@ class TabbedPanelBrowserTest extends FrameworkAppsTestCase
 			"Array.from(s.options).findIndex(o => o.text === 'Dark'); s.dispatchEvent(" +
 			"new Event('change', {bubbles: true}));",
 			driver.findElement(By.cssSelector(".topbar__setting select")));
-		wait.until(d -> !((String)((JavascriptExecutor)d).executeScript("return getComputedStyle(" +
-			"arguments[0]).backgroundColor;", gallery("Lifted").findElement(By.cssSelector(
-				".antilia-tabs-panels")))).equals("rgb(255, 255, 255)"));
+		wait.until(d -> {
+			// Firefox answers null to a script the reload cuts short
+			Object color = ((JavascriptExecutor)d).executeScript("return getComputedStyle(" +
+				"arguments[0]).backgroundColor;", gallery("Lifted").findElement(By.cssSelector(
+					".antilia-tabs-panels")));
+			return color != null && !color.equals("rgb(255, 255, 255)");
+		});
 		selectCase("A gallery of designs");
 		screenshot("gallery-dark", gallerySection());
 	}

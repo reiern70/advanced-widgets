@@ -39,7 +39,6 @@ import com.antiliacode.widgets.modal.Modal;
 import com.antiliacode.widgets.modal.ModalButton;
 import com.antiliacode.widgets.tabs.Tab;
 import com.antiliacode.widgets.tabs.TabbedPanel;
-import com.antiliacode.widgets.tabs.TabsOverflowMenuBehavior;
 import com.antiliacode.widgets.tabs.TabsOrientation;
 import com.antiliacode.widgets.tabs.TabsDesign;
 import com.github.openjson.JSONObject;
@@ -111,14 +110,14 @@ class TabbedPanelPageTest
 	{
 		TabbedPanel documents = tabs(DOCUMENTS);
 		assertEquals(3, documents.getTabs().size());
-		tester.assertContains("class=\"antilia-tab-title\" id=\"[^\"]+\">Welcome</span>");
+		tester.assertContains("class=\"antilia-tab-title\">Welcome</span>");
 		assertEquals(List.of("notes.txt", "todo.txt"), page.getDocuments().stream()
 			.map(Document::getName).toList());
 		assertFalse(documents.getTabs().get(0).isClosable());
 		assertTrue(documents.getTabs().get(1).isClosable());
 		assertEquals(Boolean.FALSE, documents.getTabs().get(1).getModified(), "the server tells");
 		assertEquals("welcome", documents.getSelectedTab().getName());
-		tester.assertContains("Wicket.Tabs.attach");
+		tester.assertContains("data-antilia-tabs=\"\"");
 		tester.assertContains("Buy milk");
 		tester.assertLabel(inCase("documentsTitle", "status"), "Close a document with its ×, " +
 			"Delete or the middle button; one with changes asks first.");
@@ -136,7 +135,7 @@ class TabbedPanelPageTest
 
 		assertTrue(page.getDocuments().get(0).isModified());
 		assertEquals(Boolean.TRUE, notes.getModified());
-		tester.assertContains("setModified\\(\"" + notes.getName() + "\",true\\)");
+		tester.assertContains("data-modified=\"true\"");
 
 		FormTester form = tester.newFormTester(inPanel(notes, "form"));
 		form.setValue("text", "Buy milk\nCall the bank");
@@ -144,7 +143,7 @@ class TabbedPanelPageTest
 
 		assertFalse(page.getDocuments().get(0).isModified());
 		assertEquals(Boolean.FALSE, notes.getModified());
-		tester.assertContains("setModified\\(\"" + notes.getName() + "\",false\\)");
+		tester.assertContains("data-modified=\"false\"");
 		tester.assertContains("Saved notes.txt.");
 	}
 
@@ -183,7 +182,7 @@ class TabbedPanelPageTest
 		Tab added = documents.getTabs().get(2);
 		assertEquals(added, documents.getSelectedTab());
 		tester.assertContains("Opened untitled-1.txt.");
-		tester.assertContains(".select\\(\"" + added.getName() + "\"\\)");
+		tester.assertContains("data-tab=\"" + added.getName() + "\" data-selected=\"\"");
 		assertFalse(tester.getLastResponseAsString().contains("Book the flights"),
 			"the other documents stay as they are in the browser");
 	}
@@ -197,10 +196,10 @@ class TabbedPanelPageTest
 		assertTrue(drafts.getTab("letter").isCloseOnServer());
 		assertFalse(drafts.getTab("notes").isCloseOnServer());
 		String html = tester.getLastResponseAsString();
-		assertEquals("true", TagTester.createTagByAttribute(html, "data-tab", "export")
+		assertEquals("", TagTester.createTagByAttribute(html, "data-tab", "export")
 			.getAttribute("data-close-on-request"));
-		assertEquals("Close {0}? They are not kept.", TagTester.createTagByAttribute(html,
-			"data-tab", "notes").getAttribute("data-confirm-close"));
+		assertEquals("", TagTester.createTagByAttribute(html, "data-tab", "notes")
+			.getAttribute("data-close-on-request"));
 		tester.assertLabel(CLOSING, "Letter and Export ask the server before they close; " +
 			"Notes asks you first.");
 
@@ -230,11 +229,15 @@ class TabbedPanelPageTest
 		tester.clickLink(discard);
 		assertFalse(dialog.isOpen());
 		assertEquals(List.of("notes"), drafts.getTabs().stream().map(Tab::getName).toList());
-		tester.assertContains("t.close\\(\"letter\"\\);");
+		tester.assertContains("Wicket.DOM.remove");
 		tester.assertLabel(CLOSING, "The server forgot Letter, closed.");
 
-		// the notes ask in the browser, and close there
-		send(drafts, "close", "notes");
+		// the notes ask their question in the tabs' dialog
+		closing(drafts, "notes", false);
+		tester.assertContains("Close Notes\\? They are not kept.");
+		assertEquals(1, drafts.getTabs().size());
+		tester.clickLink(drafts.visitChildren(ModalButton.class,
+			(ModalButton button, IVisit<Component> visit) -> visit.stop(button)));
 		assertTrue(drafts.getTabs().isEmpty());
 		tester.assertLabel(CLOSING, "The server forgot Notes, closed.");
 	}
@@ -298,7 +301,7 @@ class TabbedPanelPageTest
 		assertEquals("security", settings.getModelObject());
 		tester.assertContains("Your password, the devices");
 		tester.assertContains("insertBefore");
-		tester.assertContains(".select\\(\"security\"\\)");
+		tester.assertContains("data-tab=\"security\" data-selected=\"\"");
 		tester.assertLabel(inCase("settingsTitle", "selected"),
 			"The server knows the tab selected: Security.");
 		// once
@@ -340,15 +343,14 @@ class TabbedPanelPageTest
 		TabbedPanel months = tabs(inCase("monthsTitle", "months"));
 		assertEquals(12, months.getTabs().size());
 		assertEquals("January", months.getTabs().get(0).getTitle().getObject());
-		assertEquals(1, months.getBehaviors(TabsOverflowMenuBehavior.class).size());
-		tester.assertContains("Wicket.TabsOverflowMenu.attach\\(\"" + months.getTabsMarkupId() +
-			"\", \\{\"label\":\"All tabs\"\\}\\);");
+		tester.assertContains("antilia-tabs-overflow-button");
+		tester.assertContains("aria-label=\"All tabs\"");
 
 		tester.getSession().setLocale(Locale.of("es"));
 		tester.startPage(TabbedPanelPage.class);
 		months = tabs(inCase("monthsTitle", "months"));
 		assertEquals("Septiembre", months.getTabs().get(8).getTitle().getObject());
-		tester.assertContains("\\{\"label\":\"Todas las pestañas\"\\}");
+		tester.assertContains("aria-label=\"Todas las pestañas\"");
 	}
 
 	@Test

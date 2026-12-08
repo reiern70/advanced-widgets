@@ -25,11 +25,9 @@ import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import type { BailsApi } from '../../src/bails/host.js';
 import type { Rows, TableOptions } from '../../src/bails/widgets/data-table.js';
 import type { DialogSettings } from '../../src/bails/widgets/dialog.js';
-import type { TabsOptions } from '../../src/bails/widgets/tabs.js';
 import dataTableRows from '../../src/bails/fixtures/data-table-rows.json';
 import dataTable from '../../src/bails/fixtures/data-table.json';
 import dialog from '../../src/bails/fixtures/dialog.json';
-import tabs from '../../src/bails/fixtures/tabs.json';
 
 /** The keys of T it cannot do without, not those of its index signature, as Record<string, string> has. */
 type RequiredKeys<T> = keyof {
@@ -60,8 +58,7 @@ type Cases<T, F> = { [C in keyof F]: Known<T, F[C]> };
 const FIXTURES: Record<string, Record<string, unknown>> = {
 	'data-table': dataTable satisfies Cases<TableOptions, typeof dataTable>,
 	'data-table-rows': dataTableRows satisfies Cases<Rows, typeof dataTableRows>,
-	dialog: dialog satisfies Cases<DialogSettings, typeof dialog>,
-	tabs: tabs satisfies Cases<TabsOptions, typeof tabs>
+	dialog: dialog satisfies Cases<DialogSettings, typeof dialog>
 };
 
 /** The options of a fixture's case as an attribute's value. */
@@ -100,25 +97,6 @@ const PAGES: Record<string, { markup: (attribute: string, options: never) => str
 				expect(document.querySelector('.modal-dialog-close')!.getAttribute('title')).toBe(options.closeLabel);
 			}
 		}
-	},
-	tabs: {
-		markup: (attribute) =>
-			`<div id="settings" class="antilia-tabs" data-antilia="tabs" data-antilia-options='${attribute}' ` +
-			'data-bails-on-select="/settings?e=tabs.select"><div class="antilia-tabs-list" role="tablist">' +
-			['profile', 'billing']
-				.map(
-					(key) =>
-						`<div class="antilia-tab" role="presentation" data-tab="${key}"><a class="antilia-tab-button" ` +
-						`role="tab" href="/settings?tab=${key}"><span class="antilia-tab-title">${key}</span></a></div>`
-				)
-				.join('') +
-			'</div><div class="antilia-tabs-panels">' +
-			'<div class="antilia-tabs-panel" data-tab="profile" role="tabpanel">Ana</div>' +
-			'<div class="antilia-tabs-panel" data-tab="billing" role="tabpanel">Free</div></div></div>',
-		started: (options: TabsOptions) => {
-			expect(document.querySelector(`[data-tab="${options.selected}"] [role="tab"]`)!.getAttribute('aria-selected'))
-				.toBe('true');
-		}
 	}
 };
 
@@ -134,8 +112,7 @@ const bails: BailsApi = {
 async function mounter() {
 	await Promise.all([
 		import('../../src/bails/widgets/data-table.js'),
-		import('../../src/bails/widgets/dialog.js'),
-		import('../../src/bails/widgets/tabs.js')
+		import('../../src/bails/widgets/dialog.js')
 	]);
 	return (await import('../../src/bails/mount.js')).mounter;
 }

@@ -12,40 +12,20 @@
  * limitations under the License.
  */
 
-/*
- * antilia-tabs-overflow-menu.js: registers Wicket.TabsOverflowMenu for the
- * TabsOverflowMenuBehavior of ui-components, which calls Wicket.TabsOverflowMenu.attach(id,
- * options) with the markup id of the tabs. Choosing a tab clicks it, so the tabs tell the server
- * as they do for a click.
- */
+/* antilia-tabs-overflow-menu.js: Wicket.TabsOverflowMenu, deprecated, as TabbedPanel writes the menu of all tabs. */
 
-import { TabsOverflowMenu, type TabsOverflowMenuOptions } from '../tabs-overflow-menu.js';
-import { useWicketHost, wicket } from './host.js';
-
-const WicketTabsOverflowMenu = {
-
-	/**
-	 * Adds the menu of all tabs to tabs.
-	 *
-	 * @param id the markup id of the element of the tabs
-	 * @param options the label of the button
-	 * @returns the menu, null when there is no such element
-	 */
-	attach(id: string, options: TabsOverflowMenuOptions = {}): TabsOverflowMenu | null {
-		return TabsOverflowMenu.attach(id, options);
-	},
-
-	/**
-	 * @param id the markup id of the element of the tabs
-	 * @returns the menu of all tabs, if there is one
-	 */
-	of(id: string): TabsOverflowMenu | null {
-		return TabsOverflowMenu.of(id);
-	}
-};
+import { wicket } from './host.js';
 
 const Wicket = wicket();
 if (Wicket.TabsOverflowMenu === undefined) {
-	useWicketHost();
-	Wicket.TabsOverflowMenu = WicketTabsOverflowMenu;
+	Wicket.TabsOverflowMenu = {
+		/** @deprecated TabbedPanel writes the menu. */
+		attach(): null {
+			return null;
+		},
+		/** @deprecated TabbedPanel writes the menu. */
+		of(): null {
+			return null;
+		}
+	};
 }

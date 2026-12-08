@@ -917,7 +917,7 @@ a.antilia-tab-button {
 }
 
 /* the line to the next step */
-.antilia-tabs-steps > .antilia-tabs-list > .antilia-tab:not(:last-child)::after {
+.antilia-tabs-steps > .antilia-tabs-list > .antilia-tab:has(~ .antilia-tab)::after {
 	content: "";
 	position: absolute;
 	background: var(--antilia-theme-border, #f2b98d);
@@ -928,7 +928,7 @@ a.antilia-tab-button {
 	background: var(--antilia-theme-primary, #c2410c);
 }
 
-.antilia-tabs-steps.antilia-tabs-horizontal > .antilia-tabs-list > .antilia-tab:not(:last-child)::after {
+.antilia-tabs-steps.antilia-tabs-horizontal > .antilia-tabs-list > .antilia-tab:has(~ .antilia-tab)::after {
 	top: 50%;
 	left: calc(100% + 0.3em);
 	width: 1.4em;
@@ -936,7 +936,7 @@ a.antilia-tab-button {
 	margin-top: -1px;
 }
 
-.antilia-tabs-steps.antilia-tabs-vertical > .antilia-tabs-list > .antilia-tab:not(:last-child)::after {
+.antilia-tabs-steps.antilia-tabs-vertical > .antilia-tabs-list > .antilia-tab:has(~ .antilia-tab)::after {
 	top: calc(0.3em + 1.8em + 0.2em);
 	bottom: calc(-0.6em - 0.3em + 0.2em);
 	left: calc(0.4em + 0.9em - 1px);

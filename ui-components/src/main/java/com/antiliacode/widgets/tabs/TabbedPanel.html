@@ -13,10 +13,12 @@
   limitations under the License.
 -->
 <wicket:panel xmlns:wicket="http://wicket.apache.org">
-<div wicket:id="element" class="antilia-tabs">
-	<div wicket:id="list" class="antilia-tabs-list" role="tablist"><div wicket:id="headers">[tab]</div></div>
+<div wicket:id="element" class="antilia-tabs" data-antilia-tabs="">
+	<div wicket:id="list" class="antilia-tabs-list" role="tablist"><div wicket:id="headers">[tab]</div><div wicket:id="overflow" class="antilia-tabs-overflow" hidden=""><ul wicket:id="bar" role="menubar"><li wicket:id="item" class="antilia-menu-item" role="none"><button type="button" wicket:id="button" class="antilia-menu-link antilia-tabs-overflow-button" role="menuitem" tabindex="0" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><ul wicket:id="menu" role="menu" hidden=""><li wicket:id="entries">[entry]</li></ul></li></ul></div></div>
 	<div wicket:id="panels" class="antilia-tabs-panels"><div wicket:id="items"><wicket:container wicket:id="panel">[panel]</wicket:container></div></div>
 </div>
+<div wicket:id="confirm"></div>
 
-<wicket:fragment wicket:id="header"><button type="button" wicket:id="button" class="antilia-tab-button" role="tab"><span wicket:id="icon" class="antilia-tab-icon">[icon]</span><span wicket:id="title" class="antilia-tab-title">[title]</span></button><span wicket:id="actions" class="antilia-tab-actions"><button type="button" wicket:id="action">[action]</button></span></wicket:fragment>
+<wicket:fragment wicket:id="header"><a wicket:id="button" class="antilia-tab-button" role="tab"><span wicket:id="icon" class="antilia-tab-icon">[icon]</span><span wicket:id="title" class="antilia-tab-title">[title]</span><span wicket:id="mark" class="antilia-tab-mark" role="img"></span></a><span wicket:id="actions" class="antilia-tab-actions"><button type="button" wicket:id="action">[action]</button></span><button type="button" wicket:id="close" class="antilia-tab-close"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d="M6 6l12 12 M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path></svg></button></wicket:fragment>
+<wicket:fragment wicket:id="entry"><a wicket:id="link" role="menuitem" tabindex="-1"><span wicket:id="icon">[icon]</span><span wicket:id="label">[label]</span><span wicket:id="mark" class="antilia-tabs-overflow-mark" role="img"></span></a></wicket:fragment>
 </wicket:panel>
