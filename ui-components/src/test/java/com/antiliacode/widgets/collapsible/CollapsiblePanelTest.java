@@ -15,15 +15,16 @@ package com.antiliacode.widgets.collapsible;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Pattern;
 
 import org.apache.wicket.Component;
 import org.apache.wicket.MarkupContainer;
+import org.apache.wicket.ajax.AbstractDefaultAjaxBehavior;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.markup.IMarkupResourceStreamProvider;
 import org.apache.wicket.markup.html.WebPage;
@@ -41,8 +42,6 @@ import com.antiliacode.widgets.icon.SvgIcon;
 
 class CollapsiblePanelTest extends WicketTestCase
 {
-	private static final String DETAILS = "panel:details";
-
 	@Test
 	void rendersACollapsedDetailsElementWithTitleAndBody()
 	{
@@ -65,7 +64,7 @@ class CollapsiblePanelTest extends WicketTestCase
 	{
 		tester.startPage(new TestPage(new TestPanel().setExpanded(true)));
 
-		assertEquals("open", tester.getTagByWicketId("details").getAttribute("open"));
+		assertEquals("", tester.getTagByWicketId("details").getAttribute("open"));
 	}
 
 	@Test
@@ -73,7 +72,8 @@ class CollapsiblePanelTest extends WicketTestCase
 	{
 		tester.startPage(new TestPage(new TestPanel()));
 
-		assertFalse(tester.getLastResponseAsString().contains("\"e\":\"toggle\""));
+		assertNull(tester.getTagByWicketId("details").getAttribute("data-antilia-on-toggle"));
+		assertFalse(tester.getLastResponseAsString().contains("antilia-collapsible.js"));
 	}
 
 	@Test
@@ -82,18 +82,17 @@ class CollapsiblePanelTest extends WicketTestCase
 		TestPanel panel = new TestPanel();
 		panel.setRememberExpanded(true);
 		tester.startPage(new TestPage(panel));
-		tester.assertContains("\"e\":\"toggle\"");
-		// reported while the user goes on: a page veil leaves it alone
-		tester.assertContains("\\{\"name\":\"wicket_nb\",\"value\":\"true\"\\}");
+		assertNotNull(tester.getTagByWicketId("details").getAttribute("data-antilia-on-toggle"));
+		tester.assertContains("antilia-collapsible.*\\.js");
+		assertFalse(tester.getLastResponseAsString().contains("\"e\":\"toggle\""),
+			"no script of its own");
 
-		tester.getRequest().setParameter("open", "true");
-		tester.executeAjaxEvent(DETAILS, "toggle");
+		toggle(panel, true);
 
 		assertTrue(panel.isExpanded());
 		assertEquals(1, panel.toggles);
 
-		tester.getRequest().setParameter("open", "false");
-		tester.executeAjaxEvent(DETAILS, "toggle");
+		toggle(panel, false);
 
 		assertFalse(panel.isExpanded());
 		assertEquals(2, panel.toggles);
@@ -116,12 +115,6 @@ class CollapsiblePanelTest extends WicketTestCase
 		tester.startPage(new TestPage(panel));
 		assertEquals("true",
 			tester.getTagByWicketId("details").getAttribute("data-antilia-expanded"));
-		// the browser reports a state other than the known one alone, and keeps it as known
-		tester.assertContains(Pattern.quote("\"pre\":[function(attrs){var details = " +
-			"Wicket.$(attrs.c); if (!details) { return false; } var known = " +
-			"details.getAttribute('data-antilia-expanded') === 'true'; if (details.open === " +
-			"known) { return false; } details.setAttribute('data-antilia-expanded', " +
-			"String(details.open)); return true;}]"));
 	}
 
 	@Test
@@ -132,14 +125,12 @@ class CollapsiblePanelTest extends WicketTestCase
 		tester.startPage(new TestPage(panel));
 
 		// the toggle of a <details open> inserted, had the browser sent it
-		tester.getRequest().setParameter("open", "true");
-		tester.executeAjaxEvent(DETAILS, "toggle");
+		toggle(panel, true);
 
 		assertTrue(panel.isExpanded());
 		assertEquals(0, panel.toggles);
 
-		tester.getRequest().setParameter("open", "false");
-		tester.executeAjaxEvent(DETAILS, "toggle");
+		toggle(panel, false);
 
 		assertFalse(panel.isExpanded());
 		assertEquals(1, panel.toggles);
@@ -191,6 +182,13 @@ class CollapsiblePanelTest extends WicketTestCase
 		assertFalse(panel.isExpanded());
 		tester.assertComponentOnAjaxResponse(panel.get("details:title"));
 		tester.assertComponentOnAjaxResponse(panel.get("actions"));
+	}
+
+	private void toggle(CollapsiblePanel panel, boolean open)
+	{
+		tester.getRequest().setParameter("open", String.valueOf(open));
+		tester.executeBehavior(
+			panel.get("details").getBehaviors(AbstractDefaultAjaxBehavior.class).get(0));
 	}
 
 	private static class TestPanel extends CollapsiblePanel

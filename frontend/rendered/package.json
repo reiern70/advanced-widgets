@@ -32,6 +32,10 @@
 			"types": "./dist/clipboard.d.ts",
 			"import": "./dist/clipboard.js"
 		},
+		"./collapsible": {
+			"types": "./dist/collapsible.d.ts",
+			"import": "./dist/collapsible.js"
+		},
 		"./contract": {
 			"types": "./dist/contract.d.ts",
 			"import": "./dist/contract.js"

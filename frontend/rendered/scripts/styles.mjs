@@ -49,6 +49,7 @@ export const SHEETS = [
 	{ name: 'button', styles: ['button.css'] },
 	{ name: 'chips', styles: ['autocomplete.css', 'chips.css', 'scrollbar.css'] },
 	{ name: 'clipboard', styles: ['clipboard.css'], own: ['clipboard.css'], server: true },
+	{ name: 'collapsible', styles: ['collapsible.css', 'button.css'] },
 	{ name: 'data-table', styles: ['data-table.css'], server: true },
 	{ name: 'date-picker', styles: ['date-picker.css'], server: true },
 	{ name: 'dialog', styles: ['modal.css'] },

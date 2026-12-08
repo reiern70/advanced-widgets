@@ -65,8 +65,9 @@ class ContactsPageTest
 	{
 		assertEquals(ContactsDatabase.SIZE, table.getItemCount());
 		tester.assertContains("2,500 of 2,500 contacts");
-		assertEquals(3, tester.getLastResponseAsString().split("class=\"contacts-facet\"").length - 1);
-		tester.assertContains("<details [^>]*open=\"open\"");
+		String facet = "class=\"contacts-facet antilia-collapsible-frame\"";
+		assertEquals(3, tester.getLastResponseAsString().split(facet).length - 1);
+		tester.assertContains("<details [^>]*open=\"\"");
 		tester.assertContains("Year of birth");
 	}
 
