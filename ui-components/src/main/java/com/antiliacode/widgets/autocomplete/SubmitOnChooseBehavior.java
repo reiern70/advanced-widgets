@@ -18,9 +18,6 @@ import org.apache.wicket.WicketRuntimeException;
 import org.apache.wicket.behavior.Behavior;
 import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.head.JavaScriptHeaderItem;
-import org.apache.wicket.markup.head.OnDomReadyHeaderItem;
-
-import com.antiliacode.widgets.ScriptJson;
 
 /**
  * Sends the form of an {@link AbstractAutocomplete} when the user chose a suggestion, once the
@@ -30,8 +27,7 @@ import com.antiliacode.widgets.ScriptJson;
  * disabled. With a {@link SearchAutocomplete}, Enter then sends the form with the suggestion it
  * chose as with the text typed.
  * <p>
- * It listens to {@link AbstractAutocomplete#CHOOSE_EVENT}, so it goes with the other behaviors of
- * a choice, such as {@link AjaxChooseBehavior}.
+ * It marks the autocomplete with {@code data-submit}.
  *
  * @since 11.0.0
  */
@@ -55,7 +51,5 @@ public class SubmitOnChooseBehavior extends Behavior
 	{
 		super.renderHead(component, response);
 		response.render(JavaScriptHeaderItem.forReference(AbstractAutocomplete.JS));
-		response.render(OnDomReadyHeaderItem.forScript("Wicket.Autocomplete.submitOnChoose(" +
-			ScriptJson.quote(component.getMarkupId()) + ");"));
 	}
 }

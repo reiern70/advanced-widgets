@@ -94,6 +94,7 @@ const SCRIPTS = [
 /** The style sheets and the images they use: their file in @antilia/rendered and their path in ui-components. */
 const STYLES = [
 	['styles/autocomplete.css', 'com/antiliacode/widgets/autocomplete/antilia-autocomplete.css'],
+	['styles/server/autocomplete.css', 'com/antiliacode/widgets/autocomplete/antilia-autocomplete-server.css'],
 	['styles/breadcrumb.css', 'com/antiliacode/widgets/breadcrumb/antilia-breadcrumb.css'],
 	['styles/button.css', 'com/antiliacode/widgets/button/antilia-button.css'],
 	['styles/chips.css', 'com/antiliacode/widgets/chips/antilia-chips.css'],

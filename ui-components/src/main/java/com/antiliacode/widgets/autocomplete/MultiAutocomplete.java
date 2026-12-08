@@ -34,7 +34,7 @@ public class MultiAutocomplete<T> extends AbstractAutocomplete<T, Collection<T>>
 
 	/**
 	 * @param id
-	 *            component id, attached to an {@code <input type="hidden">}
+	 *            component id, attached to an {@code <input>}
 	 * @param model
 	 *            the chosen values
 	 * @param provider
@@ -68,5 +68,19 @@ public class MultiAutocomplete<T> extends AbstractAutocomplete<T, Collection<T>>
 	protected Collection<T> toModelObject(List<T> values)
 	{
 		return new ArrayList<>(values);
+	}
+
+	@Override
+	public int getMaxValues()
+	{
+		return super.getMaxValues();
+	}
+
+	/** Limits the values the user chooses; 0 for no limit, the default. */
+	@Override
+	public MultiAutocomplete<T> setMaxValues(int maxValues)
+	{
+		super.setMaxValues(maxValues);
+		return this;
 	}
 }

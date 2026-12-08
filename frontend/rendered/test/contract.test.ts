@@ -202,6 +202,19 @@ describe('a server\'s event on a part', () => {
 			.toEqual([]);
 	});
 
+	it('is none of the events a module dispatches on a part of the page, which it names apart', () => {
+		const autocomplete = CONTRACTS['../contract/autocomplete.json'];
+		const empty = FIXTURES['../contract/autocomplete/empty.html'];
+		const native = 'class="antilia-autocomplete-native"';
+		expect(autocomplete.events.filter(({ dom }) => dom).map(({ name }) => name))
+			.toEqual(['antilia-autocomplete-action', 'antilia-autocomplete-choose']);
+		expect(checkFixture(autocomplete, 'empty', empty.replace('data-antilia-autocomplete=""',
+			'data-antilia-autocomplete="" data-antilia-on-action="/customer?action"'))).toEqual([]);
+		expect(checkFixture(autocomplete, 'empty', empty.replace(native,
+			`${native} data-antilia-on-antilia-autocomplete-choose="/customer?choose"`)))
+			.toEqual(['native has data-antilia-on-antilia-autocomplete-choose, which the contract does not name']);
+	});
+
 	it('is no other event, nor on another part', () => {
 		expect(checkFixture(tabs, 'chosen', settings.replace(root, `${root} data-antilia-on-open="/settings?open"`)))
 			.toEqual(['root has data-antilia-on-open, which the contract does not name']);

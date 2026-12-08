@@ -16,22 +16,29 @@ package com.antiliacode.widgets.autocomplete;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.wicket.Application;
 import org.apache.wicket.Component;
 import org.apache.wicket.WicketRuntimeException;
-import org.apache.wicket.ajax.AjaxEventBehavior;
+import org.apache.wicket.ajax.AbstractDefaultAjaxBehavior;
 import org.apache.wicket.ajax.AjaxRequestTarget;
+import org.apache.wicket.ajax.IAjaxRegionMarkupIdProvider;
 import org.apache.wicket.ajax.attributes.AjaxRequestAttributes;
 import org.apache.wicket.behavior.AbstractAjaxBehavior;
 import org.apache.wicket.markup.ComponentTag;
 import org.apache.wicket.markup.head.CssHeaderItem;
+import org.apache.wicket.markup.head.HeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.head.JavaScriptHeaderItem;
-import org.apache.wicket.markup.head.OnDomReadyHeaderItem;
 import org.apache.wicket.markup.html.form.FormComponent;
+import org.apache.wicket.markup.parser.XmlPullParser;
+import org.apache.wicket.markup.parser.XmlTag;
+import org.apache.wicket.markup.transformer.AbstractTransformerBehavior;
 import org.apache.wicket.model.IComponentAssignedModel;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.request.IRequestParameters;
@@ -39,49 +46,36 @@ import org.apache.wicket.request.handler.TextRequestHandler;
 import org.apache.wicket.request.resource.CssResourceReference;
 import org.apache.wicket.request.resource.JavaScriptResourceReference;
 import org.apache.wicket.request.resource.ResourceReference;
-import org.apache.wicket.resource.CoreLibrariesContributor;
 import org.apache.wicket.util.lang.Args;
+import org.apache.wicket.util.string.Strings;
 
-import com.antiliacode.widgets.ScriptJson;
 import com.antiliacode.widgets.chips.Chips;
 import com.antiliacode.widgets.dynamicdatatable.BuiltInTemplateEngine;
 import com.antiliacode.widgets.dynamicdatatable.IJsonSerializer;
 import com.antiliacode.widgets.dynamicdatatable.ITemplateEngine;
 import com.antiliacode.widgets.dynamicdatatable.JsonSerializers;
 import com.antiliacode.widgets.scrollbar.ScrollbarBehavior;
-import com.antiliacode.widgets.template.Templates;
+import com.antiliacode.widgets.theme.ILook;
+import com.antiliacode.widgets.theme.LookPart;
+import com.antiliacode.widgets.theme.Looks;
 import com.github.openjson.JSONArray;
 import com.github.openjson.JSONException;
 import com.github.openjson.JSONObject;
+import com.github.openjson.JSONTokener;
 
 /**
  * What {@link Autocomplete}, {@link MultiAutocomplete}, {@link FindAutocomplete} and
- * {@link SearchAutocomplete} share: a text field suggesting values
- * as the user types, whose chosen values are shown as {@link Chips chips} with an x removing
- * them, as in a multiple {@link com.antiliacode.widgets.dropdown.Dropdown drop-down}.
+ * {@link SearchAutocomplete} share: a text field suggesting values as the user types, whose
+ * chosen values are shown as {@link Chips chips} with an x removing them.
  * <p>
- * Attach it to an {@code <input type="hidden">}. {@code Wicket.Autocomplete} from {@link #JS} puts
- * the chips, the text field and the list of suggestions next to it; the hidden input holds the ids
- * of the chosen values as a JSON array, which a form posts as always. A choice fires its
- * {@code change} event, so an {@code AjaxFormComponentUpdatingBehavior} on it is notified.
- * <p>
- * The suggestions come from the {@link IAutocompleteProvider provider}, asked by the browser via
- * Ajax once the user typed {@link #setMinLength(int) enough}, and are rendered in the browser:
- * each row is the {@link #setTemplate(String) template} evaluated against the value as the
- * {@link #setJsonSerializer(IJsonSerializer) serializer} writes it, by the
- * {@link #setTemplateEngine(ITemplateEngine) template engine}, just as the cells of a
- * {@link com.antiliacode.widgets.dynamicdatatable.JsonBasedDynamicDataTable}. {@code {{@label}}} is
- * the label of the value, {@code {{@labelMatch}}} the label as markup, escaped, which
- * {@link #setHighlightMatch(boolean)} has mark the parts matching the words the user typed. The
- * template is authored by the developer and written into the page as it is; the values are escaped
- * by {@code {{ }}}, and the labels written into the script of the page cannot close it.
+ * Attach it to an {@code <input>}: it writes the autocomplete contract's markup around it.
  * <p>
  * {@link #addAction(AutocompleteAction) Actions} are buttons at the end of every row, such as an
  * (i) whose tooltip, a template too, tells more about the value; F1 toggles the tooltip of the
  * active row. Up and Down move from row to row, Enter chooses the active one.
  * <p>
- * A choice fires {@link #CHOOSE_EVENT} on the hidden input, after {@code change}: what follows
- * it is plugged in by behaviors, {@link SubmitOnChooseBehavior} sending the form and
+ * A choice fires {@link #CHOOSE_EVENT} on the input, after {@code change}: what follows it is
+ * plugged in by behaviors, {@link SubmitOnChooseBehavior} sending the form and
  * {@link AjaxChooseBehavior} telling the server the value chosen.
  *
  * @param <T>
@@ -94,13 +88,29 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 {
 	private static final long serialVersionUID = 1L;
 
-	/** The script of the autocomplete, {@code Wicket.Autocomplete}. */
+	/** The script of the autocompletes, after Wicket's Ajax. */
 	public static final ResourceReference JS = new JavaScriptResourceReference(
-		AbstractAutocomplete.class, "antilia-autocomplete.js");
+		AbstractAutocomplete.class, "antilia-autocomplete.js")
+	{
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public List<HeaderItem> getDependencies()
+		{
+			List<HeaderItem> dependencies = new ArrayList<>(super.getDependencies());
+			dependencies.add(JavaScriptHeaderItem.forReference(
+				Application.get().getJavaScriptLibrarySettings().getWicketAjaxReference()));
+			return dependencies;
+		}
+	};
 
 	/** The style sheet of the autocomplete. */
 	public static final ResourceReference CSS = new CssResourceReference(
 		AbstractAutocomplete.class, "antilia-autocomplete.css");
+
+	/** The style sheet showing the input of an autocomplete where no script runs. */
+	public static final ResourceReference SERVER_CSS = new CssResourceReference(
+		AbstractAutocomplete.class, "antilia-autocomplete-server.css");
 
 	/** The template of a row unless set otherwise: the label of the value. */
 	public static final String DEFAULT_TEMPLATE = "{{@label}}";
@@ -112,7 +122,7 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 	public static final String MATCH_TEMPLATE = "{{@labelMatch}}";
 
 	/**
-	 * The event the hidden input fires when the user chose a suggestion, after {@code change}:
+	 * The event the input fires when the user chose a suggestion, after {@code change}:
 	 * {@link SubmitOnChooseBehavior} and {@link AjaxChooseBehavior} hear it, and so does an
 	 * {@link org.apache.wicket.ajax.AjaxEventBehavior} of it. The detail of the event is
 	 * {@code {id, label}}.
@@ -121,9 +131,21 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 
 	private static final String TERM_PARAMETER = "term";
 
+	private static final String NATIVE = "antilia-autocomplete-native";
+
+	private static final int MAX_TERM = 200;
+
+	static final int MAX_IDS = 1000;
+
+	private static final List<String> TEXT_ATTRIBUTES = List.of("autocapitalize", "autocorrect",
+		"inputmode", "enterkeyhint", "title", "aria-describedby", "aria-errormessage",
+		"aria-invalid", "aria-required");
+
 	private final IAutocompleteProvider<T> provider;
 
 	private final SuggestBehavior suggestBehavior;
+
+	private final ActionBehavior actionBehavior;
 
 	private final List<AutocompleteAction> actions = new ArrayList<>();
 
@@ -143,6 +165,8 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 
 	private int maxSuggestions = 10;
 
+	private int maxValues;
+
 	private IModel<String> placeholder;
 
 	/**
@@ -159,7 +183,8 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 		this.provider = Args.notNull(provider, "provider");
 		setOutputMarkupId(true);
 		add(suggestBehavior = new SuggestBehavior());
-		add(new ActionBehavior());
+		add(actionBehavior = new ActionBehavior());
+		add(new Markup());
 	}
 
 	/**
@@ -217,25 +242,16 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 		return highlightMatch ? MATCH_TEMPLATE : DEFAULT_TEMPLATE;
 	}
 
-	/**
-	 * @param template
-	 *            the template of a row of the suggestions, evaluated against the value's JSON;
-	 *            {@code {{@label}}} is its label, {@code {{@labelMatch}}} its label as markup,
-	 *            with the parts matching the words typed marked once the match is
-	 *            {@link #setHighlightMatch(boolean) highlighted}
-	 * @return {@code this}
-	 */
+	/** Sets the row's markup, whose {@code {{path}}} go only in an element's text. */
 	public AbstractAutocomplete<T, M> setTemplate(String template)
 	{
-		this.template = Args.notEmpty(template, "template");
+		FieldTemplate.of(Args.notEmpty(template, "template"));
+		this.template = template;
 		return this;
 	}
 
-	/**
-	 * @param templateEngine
-	 *            the engine evaluating the template in the browser
-	 * @return {@code this}
-	 */
+	/** @deprecated not used: the browser fills the template. */
+	@Deprecated(since = "11.0.0")
 	public AbstractAutocomplete<T, M> setTemplateEngine(ITemplateEngine templateEngine)
 	{
 		this.templateEngine = Args.notNull(templateEngine, "templateEngine");
@@ -251,20 +267,7 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 		return highlightMatch;
 	}
 
-	/**
-	 * Marks in each suggestion the parts of its label matching the words the user typed, "Pub" in
-	 * "Published", regardless of case and accents: {@code {{@labelMatch}}} of the template, the
-	 * label escaped, has each in a {@code <mark class="antilia-autocomplete-match">}, which the
-	 * theme colors. The row is {@link #MATCH_TEMPLATE} unless a template is
-	 * {@link #setTemplate(String) set}; one of the developer's writes {@code {{@labelMatch}}}
-	 * where the label goes, in an element of its own inside a flex box, which would make the marks
-	 * and the text around them items apart. The built-in template engine and Handlebars write it as
-	 * markup by {@code {{ }}}, another engine by its way of writing a value unescaped.
-	 *
-	 * @param highlightMatch
-	 *            whether the matching parts are marked
-	 * @return {@code this}
-	 */
+	/** Marks the parts of {@code {{@labelMatch}}} matching the words typed. */
 	public AbstractAutocomplete<T, M> setHighlightMatch(boolean highlightMatch)
 	{
 		this.highlightMatch = highlightMatch;
@@ -301,11 +304,7 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 		return minLength;
 	}
 
-	/**
-	 * @param minLength
-	 *            how many characters the user types before the suggestions are asked for
-	 * @return {@code this}
-	 */
+	/** Sets the characters typed before suggestions are asked for; 0 shows them on Down. */
 	public AbstractAutocomplete<T, M> setMinLength(int minLength)
 	{
 		this.minLength = Math.max(0, minLength);
@@ -320,22 +319,7 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 		return maxLength;
 	}
 
-	/**
-	 * Limits the text the user types, as {@code maxlength} does for a text field: the script puts
-	 * it on the text field it draws. The provider is not asked for the suggestions of a longer
-	 * text, and a {@link SearchAutocomplete}, whose value is the text, refuses a longer one with
-	 * the error of {@link org.apache.wicket.validation.validator.StringValidator#maximumLength(int)},
-	 * as a {@code TextField} with it does. The label of a suggestion a search box puts into the
-	 * text field is refused too when it is longer.
-	 * <p>
-	 * The text field takes some other attributes of the hidden input as well, those of a text field
-	 * such as {@code spellcheck}, {@code autocapitalize}, {@code inputmode} or
-	 * {@code aria-describedby}, so that an {@link org.apache.wicket.AttributeModifier} sets them.
-	 *
-	 * @param maxLength
-	 *            the most characters, 0 for no limit
-	 * @return {@code this}
-	 */
+	/** Limits the text typed, as {@code maxlength}; 0 for no limit. */
 	public AbstractAutocomplete<T, M> setMaxLength(int maxLength)
 	{
 		this.maxLength = Args.withinRange(0, Integer.MAX_VALUE, maxLength, "maxLength");
@@ -371,6 +355,19 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 		return this;
 	}
 
+	/** The most values the user may choose, 0 for no limit. */
+	protected int getMaxValues()
+	{
+		return maxValues;
+	}
+
+	/** Sets the most values the user may choose, 0 for no limit. */
+	protected AbstractAutocomplete<T, M> setMaxValues(int maxValues)
+	{
+		this.maxValues = Args.withinRange(0, Integer.MAX_VALUE, maxValues, "maxValues");
+		return this;
+	}
+
 	/**
 	 * @param placeholder
 	 *            the text of the empty text field, {@code null} for the default
@@ -384,16 +381,15 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 		return this;
 	}
 
-	/**
-	 * Adds a button at the end of every row of the suggestions.
-	 *
-	 * @param action
-	 *            the action
-	 * @return {@code this}
-	 */
+	/** Adds a button at the end of every row of the suggestions. */
 	public AbstractAutocomplete<T, M> addAction(AutocompleteAction action)
 	{
 		Args.notNull(action, "action");
+		FieldTemplate.of(action.getTemplate());
+		if (!action.isReported())
+		{
+			FieldTemplate.of(action.getTooltip());
+		}
 		// a ResourceModel looks its text up in the bundles of this component and its page
 		if (action.getLabel() instanceof IComponentAssignedModel<String> assigned)
 		{
@@ -431,18 +427,28 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 		if (!"input".equalsIgnoreCase(tag.getName()))
 		{
 			throw new WicketRuntimeException(
-				"An autocomplete must be attached to an <input type=\"hidden\">, not to <" +
-					tag.getName() + "> of " + this);
+				"An autocomplete must be attached to an <input>, not to <" + tag.getName() +
+					"> of " + this);
 		}
 		super.onComponentTag(tag);
-		tag.put("type", "hidden");
+		tag.put("type", "text");
 		tag.put("value", getValue());
+		tag.remove("required");
+		if (isRequired())
+		{
+			tag.put("aria-required", "true");
+		}
+		if (!isValid())
+		{
+			tag.put("aria-invalid", "true");
+		}
+		CharSequence classes = tag.getAttribute("class");
+		if (classes == null || !List.of(classes.toString().trim().split("\\s+")).contains(NATIVE))
+		{
+			tag.append("class", NATIVE, " ");
+		}
 	}
 
-	/**
-	 * @return the ids of the chosen values of the model as a JSON array, empty if there are none,
-	 *         so that a required autocomplete without a value is told so
-	 */
 	@Override
 	protected String getModelValue()
 	{
@@ -459,70 +465,117 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 	@Override
 	public void convertInput()
 	{
+		List<T> values = valuesOf(getInput());
+		setConvertedInput(values.isEmpty() && !isMultiple() ? null : toModelObject(values));
+	}
+
+	private List<T> valuesOf(String input)
+	{
+		int most = !isMultiple() ? 1 : maxValues > 0 ? maxValues : Integer.MAX_VALUE;
 		List<T> values = new ArrayList<>();
-		for (String id : parseIds(getInput()))
+		for (String id : parseIds(input))
 		{
 			T value = provider.fromId(id);
 			if (value != null && !values.contains(value))
 			{
 				values.add(value);
-			}
-		}
-		if (!isMultiple() && values.size() > 1)
-		{
-			values = values.subList(0, 1);
-		}
-		setConvertedInput(values.isEmpty() && !isMultiple() ? null : toModelObject(values));
-	}
-
-	/**
-	 * @return the ids in the JSON array the browser sent, none if it sent none or something else
-	 */
-	static List<String> parseIds(String input)
-	{
-		List<String> ids = new ArrayList<>();
-		if (input == null || input.isBlank())
-		{
-			return ids;
-		}
-		try
-		{
-			JSONArray array = new JSONArray(input);
-			for (int i = 0; i < array.length(); i++)
-			{
-				String id = array.optString(i, null);
-				if (id != null && !id.isEmpty())
+				if (values.size() == most)
 				{
-					ids.add(id);
+					break;
 				}
 			}
 		}
-		catch (JSONException e)
+		return values;
+	}
+
+	/** At most {@link #MAX_IDS} distinct ids: of a JSON array, else of text split by commas. */
+	static List<String> parseIds(String input)
+	{
+		Set<String> ids = new LinkedHashSet<>();
+		if (input == null || input.isBlank())
 		{
-			// not sent by the script: nothing chosen
+			return new ArrayList<>(ids);
 		}
-		return ids;
+		String text = input.strip();
+		if (text.startsWith("["))
+		{
+			try
+			{
+				JSONTokener tokener = new JSONTokener(text);
+				tokener.nextClean();
+				if (tokener.nextClean() != ']')
+				{
+					tokener.back();
+					char next;
+					do
+					{
+						add(ids, idOf(tokener.nextValue()));
+						next = tokener.nextClean();
+					}
+					while (next == ',' && ids.size() < MAX_IDS);
+					if (next != ',' && next != ']')
+					{
+						throw tokener.syntaxError("Unterminated array");
+					}
+				}
+				return new ArrayList<>(ids);
+			}
+			catch (JSONException e)
+			{
+				ids.clear();
+			}
+		}
+		for (int from = 0; from <= text.length() && ids.size() < MAX_IDS;)
+		{
+			int comma = text.indexOf(',', from);
+			int to = comma < 0 ? text.length() : comma;
+			add(ids, text.substring(from, to).strip());
+			from = to + 1;
+		}
+		return new ArrayList<>(ids);
+	}
+
+	private static void add(Set<String> ids, String id)
+	{
+		if (id != null && !id.isEmpty())
+		{
+			ids.add(id);
+		}
+	}
+
+	private static String idOf(Object choice)
+	{
+		Object id = choice;
+		if (choice instanceof JSONObject object)
+		{
+			id = object.opt("id");
+		}
+		else if (choice instanceof JSONArray pair)
+		{
+			id = pair.opt(0);
+		}
+		return id instanceof String || id instanceof Number ? String.valueOf(id) : null;
 	}
 
 	@Override
 	public void renderHead(IHeaderResponse response)
 	{
 		super.renderHead(response);
-		CoreLibrariesContributor.contribute(Application.get(), response);
-		Chips.renderHeadItems(response);
-		// the scroll bars of the list of suggestions
-		ScrollbarBehavior.renderHeadItems(response);
-		response.render(JavaScriptHeaderItem.forReference(Templates.JS));
-		templateEngine.renderHead(response);
-		response.render(JavaScriptHeaderItem.forReference(JS));
-		response.render(CssHeaderItem.forReference(CSS));
-		response.render(OnDomReadyHeaderItem.forScript("Wicket.Autocomplete.attach(" +
-			ScriptJson.quote(getMarkupId()) + ", " + ScriptJson.of(newOptions()) + ");"));
+		renderHeadItems(response);
 	}
 
-	/**
-	 * @return the options of the script
-	 */
+	/** Renders the scripts and style sheets of the autocompletes. */
+	public static void renderHeadItems(IHeaderResponse response)
+	{
+		response.render(CssHeaderItem.forReference(Chips.CSS));
+		ScrollbarBehavior.renderHeadItems(response);
+		response.render(JavaScriptHeaderItem.forReference(JS));
+		response.render(CssHeaderItem.forReference(CSS));
+		response.render(CssHeaderItem.forReference(SERVER_CSS));
+	}
+
+	/** @deprecated not read: the autocomplete is written on the server. */
+	@Deprecated(since = "11.0.0")
 	protected JSONObject newOptions()
 	{
 		JSONObject options = new JSONObject();
@@ -539,9 +592,7 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 			options.put("maxLength", maxLength);
 		}
 		options.put("disabled", !isEnabledInHierarchy());
-		String text = placeholder != null ? placeholder.getObject() : null;
-		options.put("placeholder", text != null ? text
-			: getString("Autocomplete.placeholder", null, "Type to search…"));
+		options.put("placeholder", placeholderText());
 		options.put("noMatch", getString("Autocomplete.noMatch", null, "No matches"));
 		options.put("searching", getString("Autocomplete.searching", null, "Searching…"));
 		options.put("remove", getString("Dropdown.remove", null, "Remove {0}"));
@@ -558,6 +609,13 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 		return options;
 	}
 
+	private String placeholderText()
+	{
+		String text = placeholder != null ? placeholder.getObject() : null;
+		return text != null ? text
+			: getString("Autocomplete.placeholder", null, "Type to search…");
+	}
+
 	@Override
 	protected void onDetach()
 	{
@@ -570,28 +628,46 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 		super.onDetach();
 	}
 
-	/**
-	 * @return the suggestions for the term as the browser reads them:
-	 *         {@code [{id, label, data}]}; none for a term shorter than the
-	 *         {@link #setMinLength(int) least} or longer than the {@link #setMaxLength(int) most}
-	 *         characters
-	 */
+	private List<FieldTemplate> templates()
+	{
+		List<FieldTemplate> templates = new ArrayList<>();
+		templates.add(FieldTemplate.of(getTemplate()));
+		for (AutocompleteAction action : actions)
+		{
+			templates.add(FieldTemplate.of(action.getTemplate()));
+			if (!action.isReported())
+			{
+				templates.add(FieldTemplate.of(action.getTooltip()));
+			}
+		}
+		return templates;
+	}
+
+	/** The suggestions as {@code [{id, label, fields}]}. */
 	String suggestionsJson(String term)
 	{
-		List<Map<String, Object>> suggestions = new ArrayList<>();
+		JSONArray suggestions = new JSONArray();
 		String trimmed = term == null ? "" : term.strip();
 		if (trimmed.length() >= minLength && !isTooLong(trimmed))
 		{
+			List<String> fields = FieldTemplate.sent(templates());
+			int index = 0;
 			for (T value : provider.search(trimmed, maxSuggestions))
 			{
-				Map<String, Object> suggestion = new LinkedHashMap<>();
-				suggestion.put("id", provider.getId(value));
-				suggestion.put("label", provider.getLabel(value));
-				suggestion.put("data", value);
-				suggestions.add(suggestion);
+				String id = provider.getId(value);
+				JSONObject suggestion = new JSONObject().put("id", id)
+					.put("label", provider.getLabel(value));
+				if (!fields.isEmpty())
+				{
+					Map<String, String> texts = FieldTemplate.texts(fields,
+						getJsonSerializer().toJson(value), id, index);
+					suggestion.put("fields", new JSONObject(texts));
+				}
+				suggestions.put(suggestion);
+				index++;
 			}
 		}
-		return getJsonSerializer().toJson(suggestions);
+		return suggestions.toString();
 	}
 
 	/**
@@ -602,22 +678,22 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 		return values != null ? new ArrayList<>(values) : new ArrayList<>();
 	}
 
-	/**
-	 * Hands the actions the script reports, those without a tooltip, to
-	 * {@link AbstractAutocomplete#onAction(AjaxRequestTarget, String, Object)}.
-	 */
-	private class ActionBehavior extends AjaxEventBehavior
+	private List<T> shown()
+	{
+		if (isPick() || isFreeText())
+		{
+			return new ArrayList<>();
+		}
+		return hasRawInput() ? valuesOf(getRawInput()) : getChosen();
+	}
+
+	private class ActionBehavior extends AbstractDefaultAjaxBehavior
 	{
 		private static final long serialVersionUID = 1L;
 
 		private static final String ACTION_PARAMETER = "action";
 
 		private static final String ID_PARAMETER = "id";
-
-		ActionBehavior()
-		{
-			super("antilia-autocomplete-action");
-		}
 
 		@Override
 		public boolean isEnabled(Component component)
@@ -630,19 +706,15 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 		protected void updateAjaxAttributes(AjaxRequestAttributes attributes)
 		{
 			super.updateAjaxAttributes(attributes);
-			// the detail of the event the script fires: the action and the id of the row
-			attributes.getDynamicExtraParameters().add("var detail = (attrs.event.originalEvent " +
-				"|| attrs.event).detail || {}; return {" + ACTION_PARAMETER + ": detail.action, " +
-				ID_PARAMETER + ": detail.id};");
+			attributes.setMethod(AjaxRequestAttributes.Method.POST);
 		}
 
 		@Override
-		protected void onEvent(AjaxRequestTarget target)
+		protected void respond(AjaxRequestTarget target)
 		{
-			IRequestParameters parameters = getRequest().getRequestParameters();
+			IRequestParameters parameters = getComponent().getRequest().getRequestParameters();
 			String name = parameters.getParameterValue(ACTION_PARAMETER).toOptionalString();
 			String id = parameters.getParameterValue(ID_PARAMETER).toOptionalString();
-			// only the actions there are, on values the provider knows
 			boolean known = actions.stream().anyMatch(action -> action.isReported() &&
 				action.getName().equals(name));
 			T value = known && id != null ? provider.fromId(id) : null;
@@ -668,5 +740,297 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 			getComponent().getRequestCycle().scheduleRequestHandlerAfterCurrent(
 				new TextRequestHandler("application/json", "UTF-8", suggestionsJson(term)));
 		}
+	}
+
+	private class Markup extends AbstractTransformerBehavior implements IAjaxRegionMarkupIdProvider
+	{
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public String getAjaxRegionMarkupId(Component component)
+		{
+			return component.getMarkupId() + "-autocomplete";
+		}
+
+		@Override
+		public CharSequence transform(Component component, CharSequence output) throws Exception
+		{
+			Map<String, String> input = inputOf(output);
+			ILook look = Looks.of(component);
+			String id = component.getMarkupId();
+			boolean disabled = input.containsKey("disabled");
+			List<T> shown = shown();
+			StringBuilder markup = new StringBuilder(output.length() + 4096);
+			writeRoot(markup, look, input, disabled);
+			markup.append(output);
+			markup.append("<div class=\"").append(classes(look, LookPart.AUTOCOMPLETE_FIELD))
+				.append("\"><span class=\"").append(classes(look, LookPart.AUTOCOMPLETE_CHIPS))
+				.append("\">");
+			String remove = disabled ? null : removeText();
+			for (T value : shown)
+			{
+				writeChip(markup, look, provider.getId(value), provider.getLabel(value), remove);
+			}
+			markup.append("</span>");
+			writeText(markup, look, id, input, shown, disabled);
+			markup.append("</div>");
+			writeMenu(markup, look, id);
+			writeTemplate(markup, look, disabled);
+			return markup.append("</div>");
+		}
+
+		private void writeRoot(StringBuilder markup, ILook look, Map<String, String> input,
+			boolean disabled)
+		{
+			markup.append("<div class=\"").append(classes(look, LookPart.AUTOCOMPLETE));
+			if (isMultiple())
+			{
+				markup.append(" antilia-autocomplete-multiple");
+			}
+			if (isPick())
+			{
+				markup.append(" antilia-autocomplete-pick");
+			}
+			if (isFreeText())
+			{
+				markup.append(" antilia-autocomplete-free-text");
+			}
+			if (disabled)
+			{
+				markup.append(" antilia-autocomplete-disabled");
+			}
+			markup.append('"');
+			attribute(markup, "id", getAjaxRegionMarkupId(AbstractAutocomplete.this));
+			attribute(markup, "data-antilia-autocomplete", "");
+			attribute(markup, "data-active-class",
+				look.getPartClasses(LookPart.AUTOCOMPLETE_OPTION_ACTIVE));
+			attribute(markup, "data-url", suggestBehavior.getCallbackUrl().toString());
+			attribute(markup, "data-min-length", String.valueOf(minLength));
+			attribute(markup, "data-max", String.valueOf(maxSuggestions));
+			if (isMultiple() && maxValues > 0)
+			{
+				attribute(markup, "data-max-values", String.valueOf(maxValues));
+			}
+			attribute(markup, "data-placeholder", placeholderText());
+			attribute(markup, "data-searching",
+				getString("Autocomplete.searching", null, "Searching…"));
+			attribute(markup, "data-no-match", getString("Autocomplete.noMatch", null,
+				"No matches"));
+			attribute(markup, "data-remove", removeText());
+			if (isMultiple())
+			{
+				attribute(markup, "data-multiple", "");
+			}
+			if (highlightMatch)
+			{
+				attribute(markup, "data-highlight", "");
+			}
+			if (isPick())
+			{
+				attribute(markup, "data-pick", "");
+			}
+			if (isFreeText())
+			{
+				attribute(markup, "data-text", "");
+			}
+			if (!getBehaviors(SubmitOnChooseBehavior.class).isEmpty())
+			{
+				attribute(markup, "data-submit", "");
+			}
+			if (actionBehavior.isEnabled(AbstractAutocomplete.this) && !disabled)
+			{
+				attribute(markup, "data-antilia-on-action",
+					actionBehavior.getCallbackUrl().toString());
+			}
+			markup.append('>');
+		}
+
+		private void writeText(StringBuilder markup, ILook look, String id,
+			Map<String, String> input, List<T> shown, boolean disabled)
+		{
+			markup.append("<input class=\"").append(classes(look, LookPart.AUTOCOMPLETE_TEXT))
+				.append('"');
+			attribute(markup, "id", id + "-text");
+			attribute(markup, "type", "text");
+			attribute(markup, "autocomplete", "off");
+			attribute(markup, "spellcheck", input.getOrDefault("spellcheck", "false"));
+			attribute(markup, "role", "combobox");
+			attribute(markup, "aria-autocomplete", "list");
+			attribute(markup, "aria-expanded", "false");
+			attribute(markup, "aria-controls", id + "-list");
+			attribute(markup, "maxlength", String.valueOf(maxLength > 0 ? maxLength : MAX_TERM));
+			for (String name : TEXT_ATTRIBUTES)
+			{
+				String value = input.get(name);
+				if (value != null)
+				{
+					attribute(markup, name, value);
+				}
+			}
+			attribute(markup, "placeholder", shown.isEmpty() ? placeholderText() : "");
+			if (isFreeText())
+			{
+				attribute(markup, "value", input.getOrDefault("value", ""));
+			}
+			if (!isMultiple() && !shown.isEmpty())
+			{
+				attribute(markup, "hidden", "");
+			}
+			if (disabled)
+			{
+				attribute(markup, "disabled", "");
+			}
+			markup.append('>');
+		}
+
+		private void writeMenu(StringBuilder markup, ILook look, String id)
+		{
+			markup.append("<div class=\"").append(classes(look, LookPart.AUTOCOMPLETE_MENU))
+				.append("\" hidden=\"\" popover=\"manual\"><div class=\"")
+				.append(classes(look, LookPart.SCROLLBAR)).append("\"><ul class=\"")
+				.append(classes(look, LookPart.AUTOCOMPLETE_LIST)).append('"');
+			attribute(markup, "id", id + "-list");
+			markup.append(" role=\"listbox\"></ul></div><div class=\"")
+				.append(classes(look, LookPart.AUTOCOMPLETE_STATUS))
+				.append("\" role=\"status\" hidden=\"\"></div>");
+			if (actions.stream().anyMatch(action -> !action.isReported()))
+			{
+				markup.append("<div class=\"").append(classes(look, LookPart.AUTOCOMPLETE_TOOLTIP))
+					.append('"');
+				attribute(markup, "id", id + "-tooltip");
+				markup.append(" role=\"tooltip\" hidden=\"\"></div>");
+			}
+			markup.append("</div>");
+		}
+
+		private void writeTemplate(StringBuilder markup, ILook look, boolean disabled)
+		{
+			markup.append("<template><li class=\"").append(classes(look,
+				LookPart.AUTOCOMPLETE_OPTION));
+			if (!actions.isEmpty())
+			{
+				markup.append(" antilia-autocomplete-has-actions");
+			}
+			markup.append("\" role=\"option\">");
+			String row = getTemplate();
+			if (!actions.isEmpty())
+			{
+				markup.append("<span class=\"").append(classes(look,
+					LookPart.AUTOCOMPLETE_CONTENT)).append("\">")
+					.append(FieldTemplate.of(row).markup()).append("</span><span class=\"")
+					.append(classes(look, LookPart.AUTOCOMPLETE_ACTIONS)).append("\">");
+				for (AutocompleteAction action : actions)
+				{
+					writeAction(markup, look, action);
+				}
+				markup.append("</span>");
+			}
+			else if (!DEFAULT_TEMPLATE.equals(row) && !MATCH_TEMPLATE.equals(row))
+			{
+				markup.append(FieldTemplate.of(row).markup());
+			}
+			markup.append("</li><mark class=\"antilia-autocomplete-match\"></mark><span class=\"")
+				.append(classes(look, LookPart.CHIP)).append("\" data-id=\"\"><span class=\"")
+				.append(classes(look, LookPart.CHIP_TEXT)).append("\"></span>");
+			if (!disabled)
+			{
+				markup.append("<span class=\"").append(classes(look, LookPart.CHIP_REMOVE))
+					.append("\" role=\"button\" tabindex=\"").append(isMultiple() ? "-1" : "0")
+					.append("\"></span>");
+			}
+			markup.append("</span>");
+			for (AutocompleteAction action : actions)
+			{
+				if (!action.isReported())
+				{
+					markup.append("<div class=\"").append(classes(look,
+						LookPart.AUTOCOMPLETE_TOOLTIP)).append('"');
+					attribute(markup, "data-action", action.getName());
+					markup.append('>').append(FieldTemplate.of(action.getTooltip()).markup())
+						.append("</div>");
+				}
+			}
+			markup.append("</template>");
+		}
+
+		private void writeAction(StringBuilder markup, ILook look, AutocompleteAction action)
+		{
+			markup.append("<button class=\"").append(classes(look, LookPart.AUTOCOMPLETE_ACTION));
+			if (!action.isReported())
+			{
+				markup.append(" antilia-autocomplete-info");
+			}
+			markup.append("\" type=\"button\" tabindex=\"-1\"");
+			attribute(markup, "data-action", action.getName());
+			String label = action.getLabel() != null ? action.getLabel().getObject() : null;
+			if (label != null)
+			{
+				attribute(markup, "data-label", label);
+			}
+			markup.append('>').append(FieldTemplate.of(action.getTemplate()).markup())
+				.append("</button>");
+		}
+
+		private void writeChip(StringBuilder markup, ILook look, String id, String label,
+			String remove)
+		{
+			markup.append("<span class=\"").append(classes(look, LookPart.CHIP)).append('"');
+			attribute(markup, "data-id", id);
+			markup.append("><span class=\"").append(classes(look, LookPart.CHIP_TEXT))
+				.append("\">").append(escape(label)).append("</span>");
+			if (remove != null)
+			{
+				String text = remove.replace("{0}", label);
+				markup.append("<span class=\"").append(classes(look, LookPart.CHIP_REMOVE))
+					.append("\" role=\"button\" tabindex=\"").append(isMultiple() ? "-1" : "0")
+					.append('"');
+				attribute(markup, "aria-label", text);
+				attribute(markup, "title", text);
+				markup.append("></span>");
+			}
+			markup.append("</span>");
+		}
+
+		private String removeText()
+		{
+			return getString("Dropdown.remove", null, "Remove {0}");
+		}
+	}
+
+	private static Map<String, String> inputOf(CharSequence output) throws Exception
+	{
+		XmlPullParser parser = new XmlPullParser();
+		parser.parse(output);
+		for (XmlTag tag = parser.nextTag(); tag != null; tag = parser.nextTag())
+		{
+			if (tag.getNamespace() == null && "input".equalsIgnoreCase(tag.getName()) &&
+				!tag.isClose())
+			{
+				Map<String, String> attributes = new LinkedHashMap<>();
+				for (String name : tag.getAttributes().keySet())
+				{
+					CharSequence value = tag.getAttribute(name);
+					attributes.put(name.toLowerCase(Locale.ROOT),
+						value == null ? "" : Strings.unescapeMarkup(value.toString()).toString());
+				}
+				return attributes;
+			}
+		}
+		throw new WicketRuntimeException("No <input> in " + output);
+	}
+
+	private static void attribute(StringBuilder markup, String name, String value)
+	{
+		markup.append(' ').append(name).append("=\"").append(escape(value)).append('"');
+	}
+
+	private static String classes(ILook look, LookPart... parts)
+	{
+		return escape(look.getPartClasses(parts));
+	}
+
+	private static String escape(String text)
+	{
+		return Strings.escapeMarkup(text).toString();
 	}
 }

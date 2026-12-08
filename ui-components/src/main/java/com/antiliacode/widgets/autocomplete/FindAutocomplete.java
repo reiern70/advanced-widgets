@@ -26,7 +26,7 @@ import org.apache.wicket.ajax.form.AjaxFormComponentUpdatingBehavior;
  * boxes or rows below the bar, and its provider leaves out the values already there. See
  * {@link AbstractAutocomplete}.
  * <p>
- * It has no model of its own: the hidden input holds the id of the value picked last only for the
+ * It has no model of its own: the input holds the id of the value picked last only for the
  * Ajax request telling it, and sending the form changes nothing.
  *
  * @param <T>
@@ -39,7 +39,7 @@ public abstract class FindAutocomplete<T> extends AbstractAutocomplete<T, T>
 
 	/**
 	 * @param id
-	 *            component id, attached to an {@code <input type="hidden">}
+	 *            component id, attached to an {@code <input>}
 	 * @param provider
 	 *            supplies the suggestions
 	 */

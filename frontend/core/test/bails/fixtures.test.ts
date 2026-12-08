@@ -23,13 +23,9 @@
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import type { BailsApi } from '../../src/bails/host.js';
-import type { AutocompleteOptions } from '../../src/bails/widgets/autocomplete.js';
-import type { ChipsOptions } from '../../src/bails/widgets/chips.js';
 import type { Rows, TableOptions } from '../../src/bails/widgets/data-table.js';
 import type { DialogSettings } from '../../src/bails/widgets/dialog.js';
 import type { TabsOptions } from '../../src/bails/widgets/tabs.js';
-import autocomplete from '../../src/bails/fixtures/autocomplete.json';
-import chips from '../../src/bails/fixtures/chips.json';
 import dataTableRows from '../../src/bails/fixtures/data-table-rows.json';
 import dataTable from '../../src/bails/fixtures/data-table.json';
 import dialog from '../../src/bails/fixtures/dialog.json';
@@ -62,8 +58,6 @@ type Cases<T, F> = { [C in keyof F]: Known<T, F[C]> };
 
 /** The fixtures, by their names, each checked against its type. */
 const FIXTURES: Record<string, Record<string, unknown>> = {
-	autocomplete: autocomplete satisfies Cases<AutocompleteOptions, typeof autocomplete>,
-	chips: chips satisfies Cases<ChipsOptions, typeof chips>,
 	'data-table': dataTable satisfies Cases<TableOptions, typeof dataTable>,
 	'data-table-rows': dataTableRows satisfies Cases<Rows, typeof dataTableRows>,
 	dialog: dialog satisfies Cases<DialogSettings, typeof dialog>,
@@ -79,28 +73,6 @@ function attribute(options: unknown): string {
  * The element of each widget as Bails writes it, with its options, and what shows it started with them.
  */
 const PAGES: Record<string, { markup: (attribute: string, options: never) => string; started: (options: never) => void }> = {
-	autocomplete: {
-		markup: (attribute) =>
-			`<div class="antilia-autocomplete" data-antilia="autocomplete" data-antilia-options='${attribute}'>` +
-			'<input name="customer"></div>',
-		started: (options: AutocompleteOptions) => {
-			expect(document.querySelector<HTMLInputElement>('input[name="customer"]')!.hidden).toBe(true);
-			for (const chosen of options.chosen ?? []) {
-				expect(document.body.textContent).toContain(chosen.label);
-			}
-		}
-	},
-	chips: {
-		markup: (attribute) =>
-			`<div class="antilia-autocomplete" data-antilia="chips" data-antilia-options='${attribute}'>` +
-			'<input name="tags"></div>',
-		started: (options: ChipsOptions) => {
-			expect(document.querySelector<HTMLInputElement>('input[name="tags"]')!.hidden).toBe(true);
-			for (const chosen of options.chosen ?? []) {
-				expect(document.body.textContent).toContain(chosen);
-			}
-		}
-	},
 	'data-table': {
 		markup: (attribute, options: TableOptions) =>
 			`<table id="${options.id}" class="ant-data-table" data-antilia="data-table" data-antilia-options='${attribute}' ` +
@@ -161,8 +133,6 @@ const bails: BailsApi = {
 /** The mounter, once the modules of every widget defined their widgets. */
 async function mounter() {
 	await Promise.all([
-		import('../../src/bails/widgets/autocomplete.js'),
-		import('../../src/bails/widgets/chips.js'),
 		import('../../src/bails/widgets/data-table.js'),
 		import('../../src/bails/widgets/dialog.js'),
 		import('../../src/bails/widgets/tabs.js')

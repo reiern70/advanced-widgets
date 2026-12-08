@@ -12,27 +12,59 @@
  * limitations under the License.
  */
 
-/*
- * antilia-autocomplete.js: registers Wicket.Autocomplete for Autocomplete and MultiAutocomplete,
- * which call Wicket.Autocomplete.attach(id, options). The rows are rendered with the engines of the
- * page's Wicket.Templates, which antilia-templates.js registered before. The list of suggestions
- * gets the scroll bars of Wicket.Scrollbar, when the page loaded them.
- */
+/* antilia-autocomplete.js: @antilia/rendered's autocompletes with the Wicket adapter; Wicket.Autocomplete is deprecated. */
 
-import { Autocomplete } from '../autocomplete.js';
+import { wicketAdapter } from '@antilia/rendered/adapters/wicket';
+import { startAutocompletes } from '@antilia/rendered/autocomplete';
+
 import type { ScrollbarHandle, ScrollbarOptions } from '../scrollbar.js';
-import { useTemplates, type TemplateRegistry } from '../templates.js';
-import { useWicketHost, wicket } from './host.js';
+import { wicket } from './host.js';
 
 interface ScrollbarGlobal {
 	attach(element: HTMLElement, options: ScrollbarOptions): ScrollbarHandle | undefined;
 }
 
+const LISTS = '[data-antilia-autocomplete] > .antilia-autocomplete-menu .antilia-autocomplete-list';
+
+function scrollbars(root: Element | Document): void {
+	const Scrollbar = window.Wicket?.Scrollbar as ScrollbarGlobal | undefined;
+	if (!Scrollbar?.attach) {
+		return;
+	}
+	const lists = Array.from(root.querySelectorAll<HTMLElement>(LISTS));
+	if (root instanceof HTMLElement && root.matches(LISTS)) {
+		lists.unshift(root);
+	}
+	for (const list of lists) {
+		Scrollbar.attach(list, { axis: 'y' });
+	}
+}
+
 const Wicket = wicket();
 if (Wicket.Autocomplete === undefined) {
-	useWicketHost();
-	useTemplates(Wicket.Templates as TemplateRegistry | undefined);
-	Autocomplete.attachScrollbar = (list) =>
-		(window.Wicket?.Scrollbar as ScrollbarGlobal | undefined)?.attach(list, { axis: 'y' });
-	Wicket.Autocomplete = Autocomplete;
+	Wicket.Autocomplete = {
+		/** @deprecated does nothing. */
+		attach(): null {
+			return null;
+		},
+		/** @deprecated does nothing. */
+		of(): null {
+			return null;
+		},
+		/** @deprecated does nothing. */
+		submitOnChoose(): void {
+			// data-submit
+		}
+	};
+	const start = (): void => {
+		const adapter = wicketAdapter();
+		startAutocompletes(adapter);
+		scrollbars(document);
+		adapter.onNodeAdded((element) => scrollbars(element));
+	};
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', start, { once: true });
+	} else {
+		start();
+	}
 }

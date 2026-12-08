@@ -15,6 +15,7 @@ package com.antiliacode.widgets.autocomplete;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,7 @@ import org.apache.wicket.markup.html.WebPage;
 import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.util.resource.IResourceStream;
 import org.apache.wicket.util.resource.StringResourceStream;
+import org.apache.wicket.util.tester.TagTester;
 import org.apache.wicket.util.tester.WicketTestCase;
 import org.junit.jupiter.api.Test;
 
@@ -37,11 +39,16 @@ class FindAutocompleteTest extends WicketTestCase
 	@Test
 	void rendersAnEmptyFindBar()
 	{
-		tester.startPage(new TestPage());
+		TestPage page = new TestPage();
+		tester.startPage(page);
 
 		assertEquals("", tester.getTagByWicketId("find").getAttribute("value"));
-		tester.assertContains("\"pick\":true");
-		tester.assertContains("\"chosen\":\\[\\]");
+		TagTester root = TagTester.createTagByAttribute(tester.getLastResponseAsString(), "id",
+			page.find.getMarkupId() + "-autocomplete");
+		assertEquals("antilia-autocomplete antilia-autocomplete-pick", root.getAttribute("class"));
+		assertEquals("", root.getAttribute("data-pick"));
+		assertNull(root.getAttribute("data-multiple"));
+		tester.assertContainsNot("data-id=\"[^\"]");
 	}
 
 	@Test
@@ -55,7 +62,8 @@ class FindAutocompleteTest extends WicketTestCase
 
 		assertEquals(List.of(Fruit.of("pear"), Fruit.of("kiwi")), page.picked);
 		assertFalse(page.find.hasRawInput());
-		tester.assertContains("\"chosen\":\\[\\]");
+		tester.assertContains("<component id=\"" + page.find.getMarkupId() + "-autocomplete\"");
+		tester.assertContainsNot("data-id=\"[^\"]");
 	}
 
 	@Test
@@ -106,7 +114,7 @@ class FindAutocompleteTest extends WicketTestCase
 			Class<?> containerClass)
 		{
 			return new StringResourceStream("<html><head></head><body><form wicket:id='form'>" +
-				"<input type='hidden' wicket:id='find'/></form></body></html>");
+				"<input wicket:id='find'/></form></body></html>");
 		}
 	}
 }

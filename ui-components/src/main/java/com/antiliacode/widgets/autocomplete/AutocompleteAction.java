@@ -21,8 +21,7 @@ import com.github.openjson.JSONObject;
 
 /**
  * A button at the end of every row of the suggestions of an {@link AbstractAutocomplete}, such as
- * an (i) telling more about the value. Its content is a template evaluated against the value's
- * JSON as the row is, by the same engine: an icon, for example
+ * an (i) telling more about the value. Its content is a template as the row's: an icon, for example
  * {@code <i class="fa-solid fa-circle-info"></i>}.
  * <p>
  * With a {@link #setTooltip(String) tooltip}, a template too, the button shows it while hovered or
@@ -30,8 +29,7 @@ import com.github.openjson.JSONObject;
  * {@link AbstractAutocomplete#onAction(org.apache.wicket.ajax.AjaxRequestTarget, String, Object)}
  * via Ajax, the row not being chosen.
  * <p>
- * The templates are the developer's and written into the page as they are; the values are escaped
- * by {@code {{ }}}.
+ * The templates are the developer's and written into the page as they are; the values are text.
  *
  * @since 11.0.0
  */

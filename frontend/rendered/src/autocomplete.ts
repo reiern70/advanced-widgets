@@ -29,6 +29,9 @@
  * data-max-values. The <input> is kept out of sight and out of the keyboard's way, and a <label> that names it gives
  * the box its name and the focus.
  *
+ * Optional: rows of data-antilia-field, actions and their tooltips, find bars (data-pick), search boxes (data-text)
+ * and data-submit.
+ *
  * It writes no markup: it sets attributes and classes, text with textContent, the labels of the choices among them,
  * the list's place through the CSSOM, and copies the template's parts. A MutationObserver on each auto-complete
  * restores, idempotently, what an update takes away: the list open, its choices and its active one, what was typed,
@@ -47,6 +50,7 @@ import {
 	changed,
 	chipped,
 	copied,
+	fill,
 	fold,
 	follow,
 	marked,
@@ -56,6 +60,7 @@ import {
 	settled,
 	shown,
 	stepped,
+	style,
 	viewOf
 } from './shared/listbox.js';
 
@@ -94,6 +99,32 @@ const MULTIPLE = 'data-multiple';
 
 /** The flag of the wrapper whose list marks the parts of the labels that match what was typed. */
 const HIGHLIGHT = 'data-highlight';
+
+const FIND_BAR = 'data-pick';
+const SEARCH_BOX = 'data-text';
+const SUBMIT = 'data-submit';
+
+const FIELD_ATTRIBUTE = 'data-antilia-field';
+const LABEL_FIELD = '@label';
+const LABEL_MATCH_FIELD = '@labelMatch';
+
+const MAX_FIELDS = 32;
+const MAX_FIELD = 1000;
+
+const CONTENT = 'antilia-autocomplete-content';
+
+const ACTION = 'antilia-autocomplete-action';
+const ACTION_NAME = 'data-action';
+const ACTION_LABEL = 'data-label';
+
+const TOOLTIP = 'antilia-autocomplete-tooltip';
+const TOOLTIP_BELOW = 'antilia-autocomplete-tooltip-below';
+
+const TOOLTIP_GAP = 6;
+
+const ACTION_EVENT = 'action';
+const ACTION_DOM_EVENT = 'antilia-autocomplete-action';
+const CHOOSE_EVENT = 'antilia-autocomplete-choose';
 
 /** The class of the wrapper while its list is open. */
 const OPEN = 'antilia-autocomplete-open';
@@ -168,10 +199,18 @@ const WATCHED = [
 /** A timer this module set, if any. */
 type Timer = ReturnType<typeof setTimeout> | undefined;
 
-/** A choice: its key, which the form sends, and its label, which the user sees. */
+/** A choice: its key, its label and the fields its row shows. */
 interface Choice {
 	id: string;
 	label: string;
+	fields?: Readonly<Record<string, string>>;
+}
+
+/** The tooltip shown: its choice, its action, and whether it is kept. */
+interface Tipped {
+	at: number;
+	action: string;
+	pinned: boolean;
 }
 
 /** The parts of an auto-complete. */
@@ -183,6 +222,7 @@ interface Parts {
 	menu: HTMLElement;
 	list: HTMLElement;
 	status: HTMLElement | null;
+	tooltip: HTMLElement | null;
 	template: HTMLTemplateElement | null;
 }
 
@@ -209,6 +249,11 @@ interface Memory extends Changes {
 	/** The value of the <input> as the server wrote it, and its chips. */
 	renderedValue: string | null;
 	rendered: Choice[];
+	tipped: Tipped | null;
+	/** Of a search box: the text typed, the text last told, and whether a key reached the active choice. */
+	typed: string;
+	told: string;
+	keyed: boolean;
 }
 
 /** What this module keeps of the auto-completes of a page. */
@@ -227,8 +272,9 @@ const pages = new WeakMap<Document, Autocompletes>();
 /** The documents started, with what stops each. */
 const started = new WeakMap<Document, Unsubscribe>();
 
-/** The listboxes this module drew, each with what it drew. */
+/** The listboxes this module drew, each with what it drew; and the tooltips. */
 const drawn = new WeakMap<HTMLElement, string>();
+const tips = new WeakMap<HTMLElement, string>();
 
 /** What this module keeps of the auto-completes of the element's page. */
 function stateOf(element: Element): Autocompletes {
@@ -277,6 +323,7 @@ function partsOf(host: HTMLElement): Parts | null {
 		menu,
 		list,
 		status: menu.querySelector<HTMLElement>(`:scope > .${STATUS}`),
+		tooltip: menu.querySelector<HTMLElement>(`:scope > .${TOOLTIP}[role="tooltip"]`),
 		template: host.querySelector<HTMLTemplateElement>(':scope > template')
 	};
 }
@@ -300,7 +347,11 @@ function memoryOf(host: HTMLElement): Memory {
 			controller: null,
 			renderedValue: null,
 			rendered: [],
-			accepted: parts ? values(parts) : [],
+			tipped: null,
+			typed: '',
+			told: '',
+			keyed: false,
+			accepted: parts ? values(host, parts) : [],
 			pending: 0,
 			refused: false
 		};
@@ -321,8 +372,11 @@ function chosen(parts: Parts): Choice[] {
 	return choices;
 }
 
-/** The values a change of the auto-complete sends, one for each choice: its key and its label, as JSON. */
-function values(parts: Parts): string[] {
+/** The values a change sends: each choice as JSON, or a search box's text. */
+function values(host: HTMLElement, parts: Parts): string[] {
+	if (host.hasAttribute(SEARCH_BOX)) {
+		return [parts.input.value];
+	}
 	return chosen(parts).map((choice) => JSON.stringify([choice.id, choice.label]));
 }
 
@@ -402,11 +456,11 @@ function length(text: string): number {
 	return Array.from(text).length;
 }
 
-/** The fewest characters typed the list shows choices from: at least 1 for a resource, 0 for choices written. */
+/** The fewest characters typed that search: data-min-length, else 0 for written choices and 1 for a resource. */
 function minLength(host: HTMLElement): number {
-	const least = host.hasAttribute(WRITTEN) ? 0 : 1;
-	const min = Number(host.getAttribute(MIN_LENGTH));
-	return Number.isInteger(min) && min > least ? min : least;
+	const said = host.getAttribute(MIN_LENGTH)?.trim() ?? '';
+	const min = said === '' ? Number.NaN : Number(said);
+	return Number.isInteger(min) && min >= 0 ? min : host.hasAttribute(WRITTEN) ? 0 : 1;
 }
 
 /** Whether the auto-complete holds as many choices as it takes. */
@@ -433,16 +487,37 @@ function parsed(data: unknown, max: number): Choice[] | null {
 		if (typeof each !== 'object' || each === null) {
 			continue;
 		}
-		const { id, label } = each as Record<string, unknown>;
+		const { id, label, fields } = each as Record<string, unknown>;
 		const key = typeof id === 'number' && Number.isFinite(id) ? String(id) : id;
 		if (typeof key !== 'string' || key === '' || typeof label !== 'string') {
 			continue;
 		}
 		if (!choices.some((choice) => choice.id === key)) {
-			choices.push({ id: key, label });
+			const texts = textsOf(fields);
+			choices.push(texts ? { id: key, label, fields: texts } : { id: key, label });
 		}
 	}
 	return choices;
+}
+
+/** The fields of an answer's choice, at most MAX_FIELDS, each cut to MAX_FIELD. */
+function textsOf(fields: unknown): Record<string, string> | null {
+	if (typeof fields !== 'object' || fields === null || Array.isArray(fields)) {
+		return null;
+	}
+	const texts = Object.create(null) as Record<string, string>;
+	let count = 0;
+	for (const [name, value] of Object.entries(fields)) {
+		if (count >= MAX_FIELDS) {
+			break;
+		}
+		const text = typeof value === 'number' && Number.isFinite(value) ? String(value) : value;
+		if (typeof text === 'string') {
+			texts[name] = text.length > MAX_FIELD ? Array.from(text).slice(0, MAX_FIELD).join('') : text;
+			count += 1;
+		}
+	}
+	return count > 0 ? texts : null;
 }
 
 /** The URL that asks the server for the choices of `term` that the auto-complete shows; null when it has none. */
@@ -574,15 +649,45 @@ function items(parts: Parts): HTMLElement[] {
 	return Array.from(parts.list.querySelectorAll<HTMLElement>(OPTIONS));
 }
 
-/** Shows the choices the module keeps in the listbox, unless it shows them already. */
+function wordsOf(host: HTMLElement, memory: Memory): string[] {
+	return host.hasAttribute(HIGHLIGHT) ? folded(memory.term).split(/\s+/).filter((word) => word !== '') : [];
+}
+
+/** Puts the texts of `choice` in place of the field elements of `copy`, joined into one text node. */
+function fillFields(page: Document, template: HTMLTemplateElement | null, copy: Element, choice: Choice,
+	words: string[]): void {
+	for (const field of Array.from(copy.querySelectorAll(`[${FIELD_ATTRIBUTE}]`))) {
+		const name = field.getAttribute(FIELD_ATTRIBUTE) ?? '';
+		const fields = choice.fields;
+		if (name === LABEL_FIELD) {
+			field.replaceWith(page.createTextNode(choice.label));
+		} else if (name === LABEL_MATCH_FIELD) {
+			field.replaceWith(...highlighted(page, template, choice.label, words));
+		} else {
+			field.replaceWith(page.createTextNode(fields && Object.hasOwn(fields, name) ? fields[name] : ''));
+		}
+	}
+	copy.normalize();
+}
+
+function labelActions(item: Element, label: string): void {
+	for (const button of Array.from(item.querySelectorAll(`.${ACTION}[${ACTION_LABEL}]`))) {
+		const said = fill(button.getAttribute(ACTION_LABEL) ?? '', label);
+		button.removeAttribute(ACTION_LABEL);
+		button.setAttribute('aria-label', said);
+		button.setAttribute('title', said);
+	}
+}
+
+/** Shows the choices the module keeps in the listbox, unless it shows them already; a redraw hides the tooltip. */
 function drawList(host: HTMLElement, parts: Parts, memory: Memory): void {
-	const highlight = host.hasAttribute(HIGHLIGHT);
-	const words = highlight ? folded(memory.term).split(/\s+/).filter((word) => word !== '') : [];
+	const words = wordsOf(host, memory);
 	const key = JSON.stringify([words, memory.choices]);
 	const { list } = parts;
 	if (drawn.get(list) === key && list.childElementCount === memory.choices.length) {
 		return;
 	}
+	const page = host.ownerDocument;
 	const base = list.id.replace(/-list$/, '');
 	const options: HTMLElement[] = [];
 	for (const [at, choice] of memory.choices.entries()) {
@@ -594,11 +699,115 @@ function drawList(host: HTMLElement, parts: Parts, memory: Memory): void {
 		item.setAttribute('data-index', String(at));
 		item.setAttribute('data-id', choice.id);
 		item.setAttribute('aria-selected', 'false');
-		item.append(...highlighted(host.ownerDocument, parts.template, choice.label, words));
+		if (item.querySelector(`[${FIELD_ATTRIBUTE}]`)) {
+			fillFields(page, parts.template, item, choice, words);
+		} else {
+			(item.querySelector(`:scope > .${CONTENT}`) ?? item).append(...highlighted(page, parts.template, choice.label,
+				words));
+		}
+		labelActions(item, choice.label);
 		options.push(item);
 	}
 	list.replaceChildren(...options);
 	drawn.set(list, key);
+	memory.tipped = null;
+}
+
+function tipOf(parts: Parts, name: string): Element | null {
+	for (const each of parts.template?.content.children ?? []) {
+		if (name !== '' && each.classList.contains(TOOLTIP) && each.getAttribute(ACTION_NAME) === name) {
+			return each;
+		}
+	}
+	return null;
+}
+
+function firstTip(parts: Parts, item: Element | undefined): string | null {
+	for (const button of item?.querySelectorAll(`.${ACTION}[${ACTION_NAME}]`) ?? []) {
+		const name = button.getAttribute(ACTION_NAME) ?? '';
+		if (tipOf(parts, name)) {
+			return name;
+		}
+	}
+	return null;
+}
+
+/** Puts the tooltip right of the list's box, else left of it, else below `item`. */
+function placeTip(menu: HTMLElement, tooltip: HTMLElement, item: HTMLElement): void {
+	if (tooltip.classList.contains(TOOLTIP_BELOW)) {
+		tooltip.classList.remove(TOOLTIP_BELOW);
+	}
+	const box = menu.getBoundingClientRect();
+	const row = item.getBoundingClientRect();
+	const width = tooltip.offsetWidth;
+	const after = box.right + TOOLTIP_GAP + width <= menu.ownerDocument.documentElement.clientWidth;
+	const before = !after && box.left - TOOLTIP_GAP - width >= 0;
+	const beside = `${box.width + TOOLTIP_GAP}px`;
+	style(tooltip, 'left', after ? beside : null);
+	style(tooltip, 'right', before ? beside : null);
+	style(tooltip, 'top', `${after || before ? Math.max(0, row.top - box.top) : row.bottom - box.top + TOOLTIP_GAP}px`);
+	if (!after && !before) {
+		tooltip.classList.add(TOOLTIP_BELOW);
+	}
+}
+
+function hideTip(tooltip: HTMLElement): void {
+	if (!tooltip.hidden) {
+		tooltip.hidden = true;
+	}
+	if (tooltip.hasChildNodes()) {
+		tooltip.replaceChildren();
+	}
+	tips.delete(tooltip);
+	for (const name of ['left', 'right', 'top']) {
+		style(tooltip, name, null);
+	}
+	if (tooltip.classList.contains(TOOLTIP_BELOW)) {
+		tooltip.classList.remove(TOOLTIP_BELOW);
+	}
+}
+
+/** Shows the kept tooltip beside its row while the list is open, else hides it. */
+function drawTip(host: HTMLElement, parts: Parts, memory: Memory, options: HTMLElement[], open: boolean): void {
+	const { tooltip } = parts;
+	if (!tooltip) {
+		memory.tipped = null;
+		return;
+	}
+	const tipped = memory.tipped;
+	const item = tipped && open ? options[tipped.at] : undefined;
+	const choice = tipped ? memory.choices[tipped.at] : undefined;
+	const template = tipped ? tipOf(parts, tipped.action) : null;
+	const shown = tipped && item && choice && template ? item : null;
+	for (const each of options) {
+		set(each, 'aria-describedby', each === shown && tooltip.id !== '' ? tooltip.id : null);
+	}
+	if (!tipped || !shown || !choice || !template) {
+		memory.tipped = null;
+		hideTip(tooltip);
+		return;
+	}
+	const words = wordsOf(host, memory);
+	const key = JSON.stringify([tipped.action, choice, words]);
+	if (tips.get(tooltip) !== key) {
+		const page = host.ownerDocument;
+		const copy = page.importNode(template, true);
+		fillFields(page, parts.template, copy, choice, words);
+		tooltip.replaceChildren(...Array.from(copy.childNodes));
+		tips.set(tooltip, key);
+	}
+	if (tooltip.hidden) {
+		tooltip.hidden = false;
+	}
+	placeTip(parts.menu, tooltip, shown);
+}
+
+/** A kept tooltip follows the choice made active; another hides. */
+function follows(memory: Memory, at: number): void {
+	const tipped = memory.tipped;
+	if (tipped && at >= 0 && tipped.at !== at) {
+		memory.tipped = tipped.pinned ? { ...tipped, at } : null;
+	}
 }
 
 /** Shows the auto-complete as this module keeps it: its chips, what was typed, its list open or closed, and placed. */
@@ -613,8 +822,12 @@ function restore(host: HTMLElement): void {
 		// The server wrote the auto-complete: its chips are those it took, and those a form reset gives back.
 		memory.renderedValue = input.defaultValue;
 		memory.rendered = chosen(parts);
+		if (host.hasAttribute(SEARCH_BOX)) {
+			memory.text = memory.typed = memory.told = input.defaultValue;
+			input.value = memory.text;
+		}
 		if (memory.pending === 0) {
-			memory.accepted = values(parts);
+			memory.accepted = values(host, parts);
 		}
 	}
 	set(input, 'tabindex', '-1');
@@ -631,6 +844,9 @@ function restore(host: HTMLElement): void {
 	}
 	if (text.value !== memory.text) {
 		text.value = memory.text;
+	}
+	if (host.hasAttribute(SEARCH_BOX) && input.value !== memory.text) {
+		input.value = memory.text;
 	}
 	const open = memory.open && !text.disabled && !hidden && host.isConnected;
 	if (!open && memory.open) {
@@ -667,6 +883,7 @@ function restore(host: HTMLElement): void {
 		set(item, 'aria-selected', item === active ? 'true' : 'false');
 	}
 	set(text, 'aria-activedescendant', active?.id || null);
+	drawTip(host, parts, memory, options, open);
 	settled(host);
 }
 
@@ -709,6 +926,8 @@ function close(host: HTMLElement, focus: boolean): void {
 	memory.open = false;
 	memory.active = -1;
 	memory.status = 'none';
+	memory.tipped = null;
+	memory.keyed = false;
 	const state = stateOf(host);
 	if (state.current === host) {
 		state.current = null;
@@ -738,6 +957,10 @@ function search(host: HTMLElement, term: string): void {
 	const memory = memoryOf(host);
 	const parts = partsOf(host);
 	cancel(memory);
+	if (memory.tipped) {
+		memory.tipped = null;
+		restore(host);
+	}
 	if (parts && !parts.text.disabled && host.hasAttribute(WRITTEN)) {
 		searchWritten(host, parts, term);
 		return;
@@ -790,7 +1013,9 @@ function search(host: HTMLElement, term: string): void {
 			const taken = nowParts && now.hasAttribute(MULTIPLE) ? chosen(nowParts).map((choice) => choice.id) : [];
 			memory.choices = found.filter((choice) => !taken.includes(choice.id));
 			memory.term = term;
-			memory.active = memory.choices.length > 0 ? 0 : -1;
+			// A search box has no active choice until a key reaches one.
+			memory.active = memory.choices.length > 0 && !now.hasAttribute(SEARCH_BOX) ? 0 : -1;
+			memory.keyed = false;
 			memory.status = memory.choices.length > 0 ? 'none' : 'empty';
 			opened(now);
 		})
@@ -808,6 +1033,14 @@ function search(host: HTMLElement, term: string): void {
 function typed(host: HTMLElement, parts: Parts): void {
 	const memory = memoryOf(host);
 	memory.text = parts.text.value;
+	if (host.hasAttribute(SEARCH_BOX)) {
+		memory.typed = memory.text;
+		memory.keyed = false;
+		if (parts.input.value !== memory.text) {
+			parts.input.value = memory.text;
+		}
+		parts.input.dispatchEvent(new Event('input', { bubbles: true }));
+	}
 	const term = termOf(memory.text);
 	if (length(term) < minLength(host)) {
 		close(host, false);
@@ -828,9 +1061,15 @@ function typed(host: HTMLElement, parts: Parts): void {
 	}, DELAY);
 }
 
-/** Makes the choice at `at` the active one, and shows it. */
+/** Makes the choice at `at` active; a search box shows its label, or the text typed for none. */
 function activate(host: HTMLElement, parts: Parts, at: number): void {
-	memoryOf(host).active = at;
+	const memory = memoryOf(host);
+	memory.active = at;
+	follows(memory, at);
+	if (host.hasAttribute(SEARCH_BOX)) {
+		memory.keyed = at >= 0;
+		memory.text = memory.choices[at]?.label ?? memory.typed;
+	}
 	restore(host);
 	items(parts)[at]?.scrollIntoView({ block: 'nearest' });
 }
@@ -860,10 +1099,67 @@ function takeTyped(host: HTMLElement, parts: Parts): void {
 	}
 }
 
-/** Takes `choice`: the one choice, or one more of several, unless it holds as many as it takes; the list closes. */
+/** Tells the <input> of the choice, and sends the form with data-submit. */
+function chose(host: HTMLElement, parts: Parts, choice: Choice): void {
+	parts.input.dispatchEvent(new CustomEvent(CHOOSE_EVENT, {
+		bubbles: true,
+		detail: { id: choice.id, label: choice.label }
+	}));
+	if (host.hasAttribute(SUBMIT)) {
+		submit(parts.input);
+	}
+}
+
+/** Sends the form as Enter does: by its first submit button unless disabled, else requestSubmit(). */
+function submit(input: HTMLInputElement): void {
+	const form = input.form ?? input.closest('form');
+	if (!form) {
+		return;
+	}
+	const button = Array.from(form.elements).find((field) =>
+		field.localName === 'button'
+			? (field as HTMLButtonElement).type === 'submit'
+			: field.localName === 'input' && ['submit', 'image'].includes((field as HTMLInputElement).type)
+	) as HTMLButtonElement | HTMLInputElement | undefined;
+	if (!button) {
+		form.requestSubmit();
+	} else if (!button.disabled) {
+		button.click();
+	}
+}
+
+/** Tells the change of a search box's text, once. */
+function tell(host: HTMLElement, parts: Parts): void {
+	const memory = memoryOf(host);
+	if (parts.input.value !== memory.told) {
+		memory.told = parts.input.value;
+		parts.input.dispatchEvent(new Event('change', { bubbles: true }));
+	}
+}
+
+/** Takes `choice`; a find bar is empty again, a search box takes its label. */
 function take(host: HTMLElement, parts: Parts, choice: Choice): void {
 	const memory = memoryOf(host);
 	if (parts.text.disabled) {
+		return;
+	}
+	if (host.hasAttribute(SEARCH_BOX)) {
+		memory.text = memory.typed = choice.label;
+		close(host, false);
+		memory.told = parts.input.value;
+		changed(parts.input);
+		focusField(parts);
+		chose(host, parts, choice);
+		return;
+	}
+	if (host.hasAttribute(FIND_BAR)) {
+		memory.text = '';
+		close(host, false);
+		write(host, parts, [choice]);
+		changed(parts.input);
+		focusField(parts);
+		chose(host, parts, choice);
+		parts.input.value = '';
 		return;
 	}
 	const multiple = host.hasAttribute(MULTIPLE);
@@ -878,10 +1174,47 @@ function take(host: HTMLElement, parts: Parts, choice: Choice): void {
 	drawChips(host, parts, after);
 	write(host, parts, after);
 	restore(host);
-	if (!same(before, after)) {
+	const changes = !same(before, after);
+	if (changes) {
 		changed(parts.input);
 	}
 	focusField(parts);
+	if (changes) {
+		chose(host, parts, choice);
+	}
+}
+
+/** The action button of an open list `target` is in, if any. */
+function actionOf(target: EventTarget | null): { host: HTMLElement; parts: Parts; name: string; at: number } | null {
+	const button = target instanceof Element ? target.closest(`.${ACTION}[${ACTION_NAME}]`) : null;
+	const item = button?.closest<HTMLElement>(OPTIONS);
+	const host = item ? hostOf(item) : null;
+	const parts = host && partsOf(host);
+	if (!button || !item || !host || !parts || !parts.list.contains(item) || !memoryOf(host).open) {
+		return null;
+	}
+	return { host, parts, name: button.getAttribute(ACTION_NAME) ?? '', at: Number(item.getAttribute('data-index')) };
+}
+
+/** Toggles the tooltip of the action, or tells the server and the <input> of one without a tooltip. */
+function act(host: HTMLElement, parts: Parts, name: string, at: number): void {
+	const memory = memoryOf(host);
+	const choice = memory.choices[at];
+	if (!choice) {
+		return;
+	}
+	if (tipOf(parts, name)) {
+		const tipped = memory.tipped;
+		memory.tipped =
+			tipped?.at === at && tipped.action === name && tipped.pinned ? null : { at, action: name, pinned: true };
+		restore(host);
+		return;
+	}
+	stateOf(host).adapter.fire(host, ACTION_EVENT, { action: name, id: choice.id });
+	parts.input.dispatchEvent(new CustomEvent(ACTION_DOM_EVENT, {
+		bubbles: true,
+		detail: { action: name, id: choice.id, label: choice.label }
+	}));
 }
 
 /** Leaves out the choice of key `id`, as its chip's x. */
@@ -923,6 +1256,9 @@ function textKey(event: KeyboardEvent, host: HTMLElement, parts: Parts): void {
 			}
 			if (event.altKey) {
 				close(host, false);
+			} else if (host.hasAttribute(SEARCH_BOX) && memory.active <= 0) {
+				// Above the first choice of a search box is the text typed.
+				activate(host, parts, -1);
 			} else {
 				move(host, parts, -1);
 			}
@@ -937,9 +1273,17 @@ function textKey(event: KeyboardEvent, host: HTMLElement, parts: Parts): void {
 		case 'Enter':
 			// While the list is open, Enter chooses, and sends no form; nor with what was typed into chips, which it
 			// takes where they take it.
-			if (open && memory.active >= 0) {
+			if (open && memory.active >= 0 && (memory.keyed || !host.hasAttribute(SEARCH_BOX))) {
 				choose(host, parts, memory.active);
 				break;
+			}
+			if (host.hasAttribute(SEARCH_BOX)) {
+				// Enter in a search box without a choice a key reached is the browser's.
+				tell(host, parts);
+				if (open) {
+					close(host, false);
+				}
+				return;
 			}
 			if (host.hasAttribute(WRITTEN) && termOf(parts.text.value) !== '') {
 				if (host.hasAttribute(FREE)) {
@@ -958,10 +1302,30 @@ function textKey(event: KeyboardEvent, host: HTMLElement, parts: Parts): void {
 			}
 			takeTyped(host, parts);
 			break;
+		case 'F1': {
+			// F1 toggles the tooltip of the active choice.
+			const name = open && memory.active >= 0 ? firstTip(parts, items(parts)[memory.active]) : null;
+			if (name === null) {
+				return;
+			}
+			const tipped = memory.tipped;
+			memory.tipped =
+				tipped?.at === memory.active && tipped.pinned ? null : { at: memory.active, action: name, pinned: true };
+			restore(host);
+			break;
+		}
 		case 'Escape':
-			// Escape that closes the list closes no dialog around it.
+			// Escape hides the tooltip first, then closes the list, which closes no dialog around it.
+			if (memory.tipped) {
+				memory.tipped = null;
+				restore(host);
+				break;
+			}
 			if (!open) {
 				return;
+			}
+			if (host.hasAttribute(SEARCH_BOX)) {
+				memory.text = memory.typed;
 			}
 			close(host, false);
 			break;
@@ -1021,11 +1385,19 @@ function onTextEvent(event: Event): void {
 	event.stopPropagation();
 	if (event.type === 'input') {
 		typed(host, parts);
+	} else if (host.hasAttribute(SEARCH_BOX)) {
+		tell(host, parts);
 	}
 }
 
-/** A click on a chip's x leaves out its choice, on an option chooses it, elsewhere in the field gives the box the focus. */
+/** A click removes a chip, acts, chooses an option, or gives the box the focus. */
 function onClick(event: MouseEvent): void {
+	const action = actionOf(event.target);
+	if (action) {
+		event.preventDefault();
+		act(action.host, action.parts, action.name, action.at);
+		return;
+	}
 	const target = event.target instanceof Element ? event.target : null;
 	const host = hostOf(target);
 	const parts = host && partsOf(host);
@@ -1074,10 +1446,39 @@ function onPointerMove(event: PointerEvent): void {
 		return;
 	}
 	const at = Number(item.getAttribute('data-index'));
-	if (memoryOf(host).active !== at) {
-		memoryOf(host).active = at;
+	const memory = memoryOf(host);
+	if (memory.active !== at) {
+		memory.active = at;
+		memory.keyed = false;
+		follows(memory, at);
 		restore(host);
 	}
+}
+
+/** Hovering an action shows its tooltip, unless one is kept. */
+function onMouseOver(event: MouseEvent): void {
+	const action = actionOf(event.target);
+	const memory = action && memoryOf(action.host);
+	if (!action || !memory || memory.tipped?.pinned || !tipOf(action.parts, action.name)) {
+		return;
+	}
+	if (memory.tipped?.at !== action.at || memory.tipped.action !== action.name) {
+		memory.tipped = { at: action.at, action: action.name, pinned: false };
+		restore(action.host);
+	}
+}
+
+/** Leaving an action hides the tooltip it showed, unless it is kept. */
+function onMouseOut(event: MouseEvent): void {
+	const action = actionOf(event.target);
+	const memory = action && memoryOf(action.host);
+	const button = event.target instanceof Element ? event.target.closest(`.${ACTION}`) : null;
+	const to = event.relatedTarget;
+	if (!action || !memory?.tipped || memory.tipped.pinned || (to instanceof Node && button?.contains(to))) {
+		return;
+	}
+	memory.tipped = null;
+	restore(action.host);
 }
 
 /** The focus that leaves an auto-complete closes its list; the focus a <label> gives its <input> goes to its box. */
@@ -1113,7 +1514,8 @@ function onReset(event: Event): void {
 				continue;
 			}
 			const memory = memoryOf(host);
-			memory.text = '';
+			memory.text = host.hasAttribute(SEARCH_BOX) ? parts.input.defaultValue : '';
+			memory.typed = memory.told = memory.text;
 			drawChips(host, parts, memory.rendered);
 			close(host, false);
 		}
@@ -1128,6 +1530,8 @@ const LISTENERS: ReadonlyArray<[string, (event: never) => void, boolean]> = [
 	['click', onClick, false],
 	['mousedown', onMouseDown, false],
 	['pointermove', onPointerMove, false],
+	['mouseover', onMouseOver, false],
+	['mouseout', onMouseOut, false],
 	['focusin', onFocusIn, false],
 	['reset', onReset, false]
 ];
@@ -1164,7 +1568,7 @@ export function startAutocompletes(adapter: Adapter, page: Document = document):
 					memory.pending === 0 &&
 					records.some((record) => parts.chips.contains(record.target) || record.target === parts.input)
 				) {
-					memory.accepted = values(parts);
+					memory.accepted = values(host, parts);
 				}
 			},
 			keyOf,
@@ -1185,16 +1589,27 @@ export function startAutocompletes(adapter: Adapter, page: Document = document):
 				const parts = partsOf(host);
 				if (parts) {
 					place(parts.field, parts.menu, parts.list);
+					const tipped = memoryOf(host).tipped;
+					const item = tipped ? items(parts)[tipped.at] : undefined;
+					if (parts.tooltip && !parts.tooltip.hidden && item) {
+						placeTip(parts.menu, parts.tooltip, item);
+					}
 				}
 			},
 			changes: memoryOf,
 			values: (host) => {
 				const parts = partsOf(host);
-				return parts ? values(parts) : null;
+				return parts ? values(host, parts) : null;
 			},
 			refused(host, accepted) {
 				const parts = partsOf(host);
 				if (!parts) {
+					return;
+				}
+				if (host.hasAttribute(SEARCH_BOX)) {
+					const memory = memoryOf(host);
+					memory.text = memory.typed = memory.told = accepted[0] ?? '';
+					restore(host);
 					return;
 				}
 				const choices = choicesOf(accepted);
