@@ -89,7 +89,7 @@ describe('the build of the modules', () => {
 	}, 30_000);
 
 	test('bundles the widgets\' modules and the adapters, the banner first', () => {
-		expect(MODULES).toEqual(['autocomplete', 'button', 'clipboard', 'data-table', 'date-picker', 'dialog', 'dropdown', 'menu', 'notifications', 'tabs', 'uploader', 'adapters/bails', 'adapters/wicket']);
+		expect(MODULES).toEqual(['autocomplete', 'button', 'clipboard', 'data-table', 'date-picker', 'dialog', 'dropdown', 'menu', 'notifications', 'popover', 'tabs', 'uploader', 'adapters/bails', 'adapters/wicket']);
 		expect([...bundled.keys()]).toEqual(MODULES.map((module) => `${module}.js`));
 		for (const [file, text] of bundled) {
 			expect(text.startsWith(`${BANNER}\n`), file).toBe(true);
@@ -110,6 +110,7 @@ describe('the build of the modules', () => {
 		expect(bundled.get('dropdown.js')).toMatch(/\n {2}startDropdowns\n\};\n$/);
 		expect(bundled.get('menu.js')).toMatch(/\n {2}startMenu\n\};\n$/);
 		expect(bundled.get('notifications.js')).toMatch(/\n {2}startNotifications\n\};\n$/);
+		expect(bundled.get('popover.js')).toMatch(/\n {2}startPopovers\n\};\n$/);
 		expect(bundled.get('tabs.js')).toMatch(/\n {2}startTabs\n\};\n$/);
 		expect(bundled.get('uploader.js')).toMatch(/\n {2}startUploader\n\};\n$/);
 		expect(bundled.get('adapters/bails.js')).toMatch(/\n {2}bailsAdapter\n\};\n$/);
@@ -129,7 +130,7 @@ describe('the build of the modules', () => {
 describe('the package', () => {
 	test('has the version of @antilia/core, which builds with it', () => {
 		expect(pkg.version).toBe(core.version);
-		expect(core.devDependencies['@antilia/rendered']).toBe(pkg.version);
+		expect(core.dependencies['@antilia/rendered']).toBe(pkg.version);
 	});
 
 	test('packs its style sheets, its contracts, and its scripts and their types, nothing else', () => {
@@ -145,6 +146,6 @@ describe('the package', () => {
 			expect(path).toMatch(/^(styles\/.+\.(css|svg)|contract\/.+\.(json|html)|dist\/.+\.(js|d\.ts|js\.map|css|json))$/);
 		}
 		expect(Object.keys(pkg.exports)).toEqual(['.', './adapters/bails', './adapters/wicket', './autocomplete', './button', './clipboard', './contract',
-			'./contract/*', './css/*', './data-table', './date-picker', './dialog', './dropdown', './menu', './modules/*', './notifications', './styles/*', './tabs', './uploader']);
+			'./contract/*', './css/*', './data-table', './date-picker', './dialog', './dropdown', './menu', './modules/*', './notifications', './placement', './popover', './styles/*', './tabs', './uploader']);
 	}, 30_000);
 });

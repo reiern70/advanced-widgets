@@ -97,7 +97,7 @@ class PopoversBrowserTest extends FrameworkAppsTestCase
 			}
 			screenshot("placement-" + each.getKey());
 			driver.switchTo().activeElement().sendKeys(Keys.ESCAPE);
-			wait.until(d -> d.findElements(By.cssSelector("body > .antilia-popover")).isEmpty());
+			waitClosed();
 			assertEquals(button, driver.switchTo().activeElement(), "the button gets the focus back");
 		}
 
@@ -115,7 +115,7 @@ class PopoversBrowserTest extends FrameworkAppsTestCase
 		screenshot("neon");
 		// the button again closes it
 		place("auto").click();
-		wait.until(d -> d.findElements(By.cssSelector("body > .antilia-popover")).isEmpty());
+		waitClosed();
 		assertNoErrors();
 	}
 
@@ -141,7 +141,7 @@ class PopoversBrowserTest extends FrameworkAppsTestCase
 		assertEquals("bottom", examples.get(3).findElement(By.cssSelector(".antilia-popover"))
 			.getDomAttribute("data-side"));
 		glass.click();
-		wait.until(d -> d.findElements(By.cssSelector("body > .antilia-popover")).isEmpty());
+		waitClosed();
 
 		// the gallery and what it opens where the drop-down says
 		Dropdowns.chooseByText(driver, gallery().findElement(By.tagName("select")), "Right top");
@@ -156,7 +156,7 @@ class PopoversBrowserTest extends FrameworkAppsTestCase
 		assertEquals("start", popover.getDomAttribute("data-align"));
 		screenshot("gallery-right", gallery());
 		card.click();
-		wait.until(d -> d.findElements(By.cssSelector("body > .antilia-popover")).isEmpty());
+		waitClosed();
 
 		// in the colors of the theme: the dark one
 		((JavascriptExecutor)driver).executeScript("var s = arguments[0]; s.selectedIndex = " +
@@ -184,9 +184,9 @@ class PopoversBrowserTest extends FrameworkAppsTestCase
 		WebElement button = place("bottom-center");
 		button.click();
 		WebElement popover = live();
-		// the look of its trigger, carried into the body: the header and the body Bootstrap's
-		assertTrue(popover.getDomAttribute("class").contains("antilia-look-bootstrap"));
-		assertEquals("bootstrap", popover.getDomAttribute("data-antilia-look"));
+		// in the look of its trigger: the header and the body Bootstrap's
+		assertEquals("bootstrap", ((JavascriptExecutor)driver).executeScript("return arguments[0]" +
+			".closest('.antilia-look-bootstrap').getAttribute('data-antilia-look');", popover));
 		WebElement header = popover.findElement(By.cssSelector(".antilia-popover-header"));
 		assertTrue(header.getDomAttribute("class").contains("popover-header"));
 		assertTrue(popover.findElement(By.cssSelector(".antilia-popover-close"))
@@ -200,7 +200,7 @@ class PopoversBrowserTest extends FrameworkAppsTestCase
 		assertEquals(0, arrowOffset(popover, button, true), 2, "arrow");
 		screenshot("bootstrap");
 		button.click();
-		wait.until(d -> d.findElements(By.cssSelector("body > .antilia-popover")).isEmpty());
+		waitClosed();
 
 		// the gallery as they open
 		selectCase("Nine designs");
@@ -233,11 +233,12 @@ class PopoversBrowserTest extends FrameworkAppsTestCase
 		assertEquals("bottom", popover.getDomAttribute("data-side"));
 		screenshot("status");
 		status.click();
-		wait.until(d -> d.findElements(By.cssSelector("body > .antilia-popover")).isEmpty());
-		// back in the page, hidden
+		waitClosed();
+		// out of sight
 		if (!"react".equals(framework))
 		{
-			assertTrue(!app().findElement(By.cssSelector(".popovers-demo__facts")).isDisplayed());
+			assertTrue(driver.findElements(By.cssSelector(".popovers-demo__facts")).stream()
+				.noneMatch(WebElement::isDisplayed));
 		}
 
 		WebElement rename = app().findElement(By.cssSelector(".popovers-demo__project button"));
@@ -257,7 +258,7 @@ class PopoversBrowserTest extends FrameworkAppsTestCase
 		WebElement again = live().findElement(By.cssSelector(".popovers-demo__rename input"));
 		again.sendKeys("Artemis");
 		live().findElement(By.cssSelector("button[type='submit']")).click();
-		wait.until(d -> d.findElements(By.cssSelector("body > .antilia-popover")).isEmpty());
+		waitClosed();
 		wait.until(d -> app().findElement(By.cssSelector(".popovers-demo__project strong"))
 			.getText().equals("Artemis"));
 		assertNoErrors();
@@ -283,7 +284,7 @@ class PopoversBrowserTest extends FrameworkAppsTestCase
 		screenshot("help");
 		String light = background(popover);
 		password.click();
-		wait.until(d -> d.findElements(By.cssSelector("body > .antilia-popover")).isEmpty());
+		waitClosed();
 
 		// in the colors of the theme the page is in: the dark one
 		((JavascriptExecutor)driver).executeScript("var s = arguments[0]; s.selectedIndex = " +
@@ -303,7 +304,7 @@ class PopoversBrowserTest extends FrameworkAppsTestCase
 		screenshot("help-dark");
 
 		help.click();
-		wait.until(d -> d.findElements(By.cssSelector("body > .antilia-popover")).isEmpty());
+		waitClosed();
 		selectCase("More on the rows of a table");
 		WebElement japan = app().findElements(By.cssSelector(".popovers-demo__action button")).get(2);
 		scrollToCenter(japan);
@@ -347,13 +348,24 @@ class PopoversBrowserTest extends FrameworkAppsTestCase
 			"arguments[0].scrollIntoView({block: 'center', inline: 'center'});", element);
 	}
 
+	/** The popovers: Wicket's in their panel, React's and Svelte's in the page's body. */
+	private static final By POPOVERS = By.cssSelector("body > .antilia-popover, " +
+		"[data-antilia-popover] > .antilia-popover");
+
 	/**
-	 * @return the popover open, out of the page in its body, once it shows
+	 * @return the popover open, once it shows
 	 */
 	private WebElement live()
 	{
-		return wait.until(d -> d.findElements(By.cssSelector("body > .antilia-popover")).stream()
-			.filter(WebElement::isDisplayed).findFirst().orElse(null));
+		return wait.until(d -> d.findElements(POPOVERS).stream().filter(WebElement::isDisplayed)
+			.findFirst().orElse(null));
+	}
+
+	/** Waits for the popover to close, and for Wicket's server to write it closed. */
+	private void waitClosed()
+	{
+		wait.until(d -> d.findElements(POPOVERS).stream().noneMatch(WebElement::isDisplayed) &&
+			d.findElements(By.cssSelector("[data-antilia-popover] > .antilia-popover")).isEmpty());
 	}
 
 	/**

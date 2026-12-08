@@ -43,20 +43,16 @@
  * popover takes the element of that id back then, and places itself again as its size changes.
  */
 
+import { type BubblePlacement, type BubbleSide, placeBubble } from '@antilia/rendered/placement';
+
 import { LOOK_ATTRIBUTE, lookOf, partClasses, THEME_PROPERTIES, type Look, type LookPart } from
 	'./look.js';
 
 /** A side of its trigger a popover opens on. */
-export type PopoverSide = 'top' | 'bottom' | 'left' | 'right';
+export type PopoverSide = BubbleSide;
 
-/**
- * Where a popover opens: on a side of its trigger, centered on it (top-center), or along it from
- * one of its edges: top-left starts at the left edge of the trigger and grows to the right,
- * left-top starts at its top edge and grows down; auto for the side with the most room.
- */
-export type PopoverPlacement = 'top-left' | 'top-center' | 'top-right' | 'right-top' |
-	'right-center' | 'right-bottom' | 'bottom-right' | 'bottom-center' | 'bottom-left' |
-	'left-bottom' | 'left-center' | 'left-top' | 'auto';
+/** Where a popover opens: a side of its trigger and the edge it starts at, or auto. */
+export type PopoverPlacement = BubblePlacement;
 
 /** The design of a popover; card when left out. */
 export type PopoverDesign = 'card' | 'solid' | 'outline' | 'glass' | 'inverse' | 'callout' |
@@ -137,41 +133,6 @@ const MAX_WIDTH_PROPERTY = '--antilia-popover-max-width';
 /** The custom properties of the themes, which a popover takes from its trigger. */
 export { THEME_PROPERTIES };
 
-/** How far the popover stays from its trigger, beyond its arrow, and from the edges, in pixels. */
-const GAP = 10;
-const MARGIN = 8;
-/** How close to a corner of the popover its arrow may come, in pixels. */
-const ARROW_INSET = 14;
-/**
- * How far from its corner the arrow of a popover along an edge of a small trigger is, in pixels:
- * the popover starts at that edge, or before it so that the arrow points at the middle.
- */
-const ARROW_EDGE = 20;
-
-const OPPOSITE: Record<PopoverSide, PopoverSide> = {
-	top: 'bottom', bottom: 'top', left: 'right', right: 'left'
-};
-
-/** Where along its side a popover is: from the start edge of the trigger, centered, or the end. */
-type Alignment = 'start' | 'center' | 'end';
-
-const ALIGNMENTS: Record<string, Alignment> = { left: 'start', top: 'start', right: 'end',
-	bottom: 'end' };
-
-/**
- * @returns the side and the alignment of a placement other than auto, bottom-center for one
- *          unknown
- */
-function parse(placement: string): [PopoverSide, Alignment] {
-	const [side, edge] = placement.split('-');
-	if (!(side in OPPOSITE)) {
-		return ['bottom', 'center'];
-	}
-	const vertical = side === 'top' || side === 'bottom';
-	const along = edge && (vertical ? edge === 'left' || edge === 'right' :
-		edge === 'top' || edge === 'bottom') ? ALIGNMENTS[edge] : 'center';
-	return [side as PopoverSide, along];
-}
 
 const CLOSE_ICON = 'M6 6l12 12 M18 6L6 18';
 
@@ -415,68 +376,18 @@ export class Popover {
 	 * window, its arrow pointing at the trigger.
 	 */
 	place(): void {
-		const anchor = this.trigger.getBoundingClientRect();
 		const element = this.element;
-		const width = element.offsetWidth;
-		const height = element.offsetHeight;
 		const viewport = { width: document.documentElement.clientWidth || window.innerWidth,
 			height: document.documentElement.clientHeight || window.innerHeight };
-		const room: Record<PopoverSide, number> = {
-			top: anchor.top - MARGIN,
-			bottom: viewport.height - anchor.bottom - MARGIN,
-			left: anchor.left - MARGIN,
-			right: viewport.width - anchor.right - MARGIN
-		};
-		const vertical = (side: PopoverSide) => side === 'top' || side === 'bottom';
-		const needs = (side: PopoverSide) => (vertical(side) ? height : width) + GAP;
-		// on a side, the popover fits with room beside the trigger and room along it
-		const fits = (side: PopoverSide) => room[side] >= needs(side) && (vertical(side) ?
-			width <= viewport.width - 2 * MARGIN : height <= viewport.height - 2 * MARGIN);
-		const byRoom = (sides: PopoverSide[]) => [...sides].sort((a, b) => room[b] - room[a]);
-		const asked = this.options.placement ?? 'bottom-center';
-		let candidates: PopoverSide[];
-		let along: Alignment;
-		if (asked === 'auto') {
-			candidates = byRoom(['bottom', 'top', 'right', 'left']);
-			along = 'center';
-		} else {
-			let first: PopoverSide;
-			[first, along] = parse(asked);
-			// the side asked, the opposite one, then those across
-			candidates = [first, OPPOSITE[first],
-				...byRoom(vertical(first) ? ['left', 'right'] : ['top', 'bottom'])];
-		}
-		// where it fits, else where it lacks the least room
-		const side = candidates.find(fits) ?? candidates.reduce((best, each) =>
-			room[each] - needs(each) > room[best] - needs(best) ? each : best);
-		const clamp = (value: number, min: number, max: number) =>
-			Math.min(Math.max(value, min), Math.max(min, max));
-		// where the popover starts along its side, from where the trigger does, and its length
-		const upright = vertical(side);
-		const start = upright ? anchor.left : anchor.top;
-		const length = upright ? anchor.width : anchor.height;
-		const size = upright ? width : height;
-		const limit = (upright ? viewport.width : viewport.height) - size - MARGIN;
-		const middle = start + length / 2;
-		const offset = along === 'start' ? Math.min(start, middle - ARROW_EDGE) :
-			along === 'end' ? Math.max(start + length - size, middle + ARROW_EDGE - size) :
-				middle - size / 2;
-		const position = clamp(offset, MARGIN, limit);
-		const arrow = clamp(middle - position, ARROW_INSET, size - ARROW_INSET);
-		const beside = side === 'bottom' ? anchor.bottom + GAP : side === 'top' ?
-			anchor.top - GAP - height : side === 'right' ? anchor.right + GAP :
-				anchor.left - GAP - width;
-		// without room anywhere, in the window all the same, over the trigger, without an arrow
-		const across = clamp(beside, MARGIN, (upright ? viewport.height - height :
-			viewport.width - width) - MARGIN);
-		const [x, y] = upright ? [position, across] : [across, position];
-		this.side = side;
-		element.setAttribute('data-side', side);
-		element.setAttribute('data-align', along);
-		element.toggleAttribute('data-cramped', Math.round(across) !== Math.round(beside));
-		element.style.setProperty(POPOVER_X_PROPERTY, Math.round(x) + 'px');
-		element.style.setProperty(POPOVER_Y_PROPERTY, Math.round(y) + 'px');
-		element.style.setProperty(POPOVER_ARROW_PROPERTY, Math.round(arrow) + 'px');
+		const placed = placeBubble(this.trigger.getBoundingClientRect(), element.offsetWidth,
+			element.offsetHeight, viewport, this.options.placement ?? 'bottom-center');
+		this.side = placed.side;
+		element.setAttribute('data-side', placed.side);
+		element.setAttribute('data-align', placed.align);
+		element.toggleAttribute('data-cramped', placed.cramped);
+		element.style.setProperty(POPOVER_X_PROPERTY, Math.round(placed.x) + 'px');
+		element.style.setProperty(POPOVER_Y_PROPERTY, Math.round(placed.y) + 'px');
+		element.style.setProperty(POPOVER_ARROW_PROPERTY, Math.round(placed.arrow) + 'px');
 	}
 
 	private listen<E extends Event>(target: EventTarget, type: string,

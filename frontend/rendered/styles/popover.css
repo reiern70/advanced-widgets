@@ -58,6 +58,14 @@
 	animation: antilia-popover-in 0.14s ease-out;
 }
 
+.antilia-popover[popover] {
+	right: auto;
+	bottom: auto;
+	margin: 0;
+	padding: 0;
+	overflow: visible;
+}
+
 .antilia-popover:focus {
 	outline: none;
 }

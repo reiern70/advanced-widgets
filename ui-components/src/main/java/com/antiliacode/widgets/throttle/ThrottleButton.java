@@ -46,6 +46,7 @@ import jakarta.servlet.http.HttpServletRequest;
  *
  * @since 11.0.0
  */
+@SuppressWarnings("deprecation")
 public class ThrottleButton extends Panel
 {
 	private static final long serialVersionUID = 1L;

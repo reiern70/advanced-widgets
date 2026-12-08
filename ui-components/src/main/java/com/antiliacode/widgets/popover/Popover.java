@@ -103,7 +103,9 @@ public class Popover implements Serializable
 	 * @param body
 	 *            what the popover says, a text unless {@link #setEscapeBody(boolean)} says it is
 	 *            markup
+	 * @deprecated {@link PopoverPanel}, which the server writes; a markup body here goes in through innerHTML
 	 */
+	@Deprecated(since = "11.0.0")
 	public Popover(String body)
 	{
 		this(Args.notNull(body, "body"), null);
@@ -116,7 +118,9 @@ public class Popover implements Serializable
 	 *
 	 * @param content
 	 *            the component the popover shows
+	 * @deprecated {@link PopoverPanel}, which the server writes; a markup body here goes in through innerHTML
 	 */
+	@Deprecated(since = "11.0.0")
 	public Popover(Component content)
 	{
 		this(null, Args.notNull(content, "content"));
@@ -131,7 +135,9 @@ public class Popover implements Serializable
 	 *            what the popover says, {@code null} for nothing
 	 * @param content
 	 *            the component the popover shows after it, {@code null} for none
+	 * @deprecated {@link PopoverPanel}, which the server writes; a markup body here goes in through innerHTML
 	 */
+	@Deprecated(since = "11.0.0")
 	public Popover(String body, Component content)
 	{
 		this.body = body;
@@ -148,7 +154,9 @@ public class Popover implements Serializable
 	 * @param content
 	 *            the component
 	 * @return the component
+	 * @deprecated {@link PopoverPanel}, which the server writes; a markup body here goes in through innerHTML
 	 */
+	@Deprecated(since = "11.0.0")
 	public static <T extends Component> T asContent(T content)
 	{
 		if (content.getBehaviors(ContentBehavior.class).isEmpty())
@@ -309,7 +317,9 @@ public class Popover implements Serializable
 	 * @param trigger
 	 *            the component the popover points at, which renders its markup id
 	 * @return {@code this}
+	 * @deprecated {@link PopoverPanel}, which the server writes; a markup body here goes in through innerHTML
 	 */
+	@Deprecated(since = "11.0.0")
 	public Popover show(AjaxRequestTarget target, Component trigger)
 	{
 		target.appendJavaScript("Wicket.Popover.show(" + ScriptJson.quote(trigger.getMarkupId()) +
@@ -322,7 +332,9 @@ public class Popover implements Serializable
 	 *            the component whose bundles have the title of the close button
 	 * @return the options of {@code Wicket.Popover.show}, as JSON safe in an inline script, see
 	 *         {@link ScriptJson}
+	 * @deprecated {@link PopoverPanel}, which the server writes; a markup body here goes in through innerHTML
 	 */
+	@Deprecated(since = "11.0.0")
 	public String toJson(Component context)
 	{
 		JSONObject options = new JSONObject()
@@ -361,7 +373,9 @@ public class Popover implements Serializable
 	 *
 	 * @param target
 	 *            the Ajax request target
+	 * @deprecated {@link PopoverPanel}, which the server writes; a markup body here goes in through innerHTML
 	 */
+	@Deprecated(since = "11.0.0")
 	public static void close(AjaxRequestTarget target)
 	{
 		target.appendJavaScript("Wicket.Popover.closeAll();");

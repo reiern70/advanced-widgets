@@ -896,10 +896,10 @@
  * Bootstrap's rules leave the header and the body of its designs as they are. The card, the
  * default design, takes the shape of Bootstrap's popover, in the colors of the theme: its corners,
  * its shadow, its size of text, its room, and a header on the secondary surface over a line. A
- * popover carries its look, antilia-look-bootstrap, being in the body of the page.
+ * popover carries its look, antilia-look-bootstrap, being in the body of the page, or is inside it.
  */
 
-.antilia-popover-card.antilia-look-bootstrap {
+:is(.antilia-popover-card.antilia-look-bootstrap, .antilia-look-bootstrap .antilia-popover-card) {
 	--bs-popover-border-width: var(--antilia-popover-edge-width);
 	--bs-popover-border-color: var(--antilia-popover-edge);
 	--bs-popover-inner-border-radius: calc(var(--bs-border-radius-lg) - var(--bs-border-width));
@@ -915,15 +915,15 @@
 	line-height: var(--bs-body-line-height);
 }
 
-.antilia-popover-card.antilia-look-bootstrap > .antilia-popover-header.popover-header {
+:is(.antilia-popover-card.antilia-look-bootstrap, .antilia-look-bootstrap .antilia-popover-card) > .antilia-popover-header.popover-header {
 	padding: var(--bs-popover-header-padding-y) var(--bs-popover-header-padding-x);
 }
 
-.antilia-popover-card.antilia-look-bootstrap > .antilia-popover-header > .antilia-popover-title {
+:is(.antilia-popover-card.antilia-look-bootstrap, .antilia-look-bootstrap .antilia-popover-card) > .antilia-popover-header > .antilia-popover-title {
 	font-weight: 500;
 }
 
-.antilia-popover-card.antilia-look-bootstrap > .antilia-popover-body.popover-body {
+:is(.antilia-popover-card.antilia-look-bootstrap, .antilia-look-bootstrap .antilia-popover-card) > .antilia-popover-body.popover-body {
 	padding: var(--bs-popover-body-padding-y) var(--bs-popover-body-padding-x);
 }
 

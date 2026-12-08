@@ -35,6 +35,7 @@ import com.antiliacode.widgets.theme.LookAspect;
 import com.antiliacode.widgets.theme.LookPart;
 import com.github.openjson.JSONObject;
 
+@SuppressWarnings("deprecation")
 class PopoverTest extends WicketTestCase
 {
 	@Test
