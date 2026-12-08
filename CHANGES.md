@@ -66,6 +66,7 @@ What 11.0.0-RC12 has, and:
 - `ResumableUploadField` writes the upload fields' contract markup and uploads with `@antilia/rendered`'s module, with no inline script, the field's grant on every request; `Wicket.Upload.resumable` and the timing settings stay, deprecated and unused, and the core's and Bails' copies of the uploader are gone (#213).
 - `Notifications` writes the notifications' contract markup, every notification included, and shows them with `@antilia/rendered`'s module; `Notification.setPosition` and `Wicket.Notifications` are deprecated, the contract takes a type of one's own, a notification without a close button and a call closing all (#213, #240).
 - `DatePickerBehavior` writes the date picker contract's markup, with the locale's pattern, names and first day of the week from Java's CLDR, and starts `@antilia/rendered`'s module, with no inline script; `Wicket.DatePicker.attach` and `of` stay, deprecated (#213).
+- The data tables' contract and module take the parts of AW's grids, each optional with its fixtures: page links, rows per page, a prefix, actions, the selection's count and bar, a column chooser, an overlay closed by Escape, a body of a height under the headers, sized columns, filler cells and column movers; the selection shows at once, action names and URLs are the server's, and an action may send a `value` (#213, reiern70/bails#445).
 
 **Upgrading:**
 
