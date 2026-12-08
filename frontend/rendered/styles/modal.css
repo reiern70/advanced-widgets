@@ -33,6 +33,21 @@
 	background: var(--antilia-theme-veil, rgba(0, 0, 0, 0.2));
 }
 
+/* The backdrop that is a popover, in the top layer, without what browsers give popovers. */
+.dialog-theme-default .modal-dialog-overlay[popover] {
+	width: auto;
+	height: auto;
+	max-width: none;
+	max-height: none;
+	border-style: none;
+	overflow: visible;
+	color: inherit;
+}
+
+.dialog-theme-default .modal-dialog-overlay[hidden] {
+	display: none;
+}
+
 .dialog-theme-default .modal-dialog {
 	position: absolute;
 	top: 10%;
@@ -147,6 +162,7 @@
 	flex: 1 1 auto;
 	min-height: 0;
 	overflow: auto;
+	scrollbar-width: thin;
 	padding: 1em;
 }
 

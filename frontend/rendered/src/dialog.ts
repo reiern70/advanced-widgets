@@ -14,13 +14,15 @@
 
 /*
  * The dialogs whose markup a server writes (contract/dialog.json): a dialog that opens takes the focus, which the dialog
- * on top keeps and gives back as it closes; Escape, its cross and its backdrop close it at once and send `close`, which
- * the server may refuse; its header drags it and folds it; it sets its width, titles its cross and names it by its
- * title; an update keeps all that. It writes no markup and no text: it sets attributes and classes of the server's
- * elements, and the dialog's position and width through the CSSOM.
+ * on top, the last opened, keeps and gives back as it closes; Escape, its cross and its backdrop close it at once and
+ * send `close`, which the server may refuse, or, where it says so, ask the server with `closing`; its header drags it
+ * and folds it; it sets its width, titles its cross and names it by its title; a backdrop that is a popover is shown in
+ * the top layer; an update keeps all that. It writes no markup and no text: it sets attributes and classes of the
+ * server's elements, and the dialog's position and width through the CSSOM.
  */
 
 import type { Adapter, Call, CallPhase, Unsubscribe } from './adapter.js';
+import { modifiedIn } from './shared/modified.js';
 
 /** The attribute of the dialog's element: how many times it was opened. */
 const HOST = 'data-antilia-dialog';
@@ -31,12 +33,16 @@ const BACKDROP = 'data-close-on-click';
 const TRAP = 'data-trap-focus';
 const WIDTH = 'data-width';
 const CLOSE_LABEL = 'data-close-label';
+const ON_REQUEST = 'data-close-on-request';
 
 /** The attribute of an element of the dialog that closes it, as its cross does. */
 const CLOSER = 'data-modal-close';
 
 /** The event the dialog's element sends to be closed. */
 export const CLOSE = 'close';
+
+/** The event the dialog's element sends, staying open, when it asks the server to close it. */
+export const CLOSING = 'closing';
 
 /** The classes of the parts this module reads and sets, Advanced Widgets' own. */
 const OVERLAY = 'modal-dialog-overlay';
@@ -96,9 +102,10 @@ interface Memory {
 	closing: boolean;
 	/** The element of it that had the focus when it was closed, which gets it back when the server refuses that. */
 	back: HTMLElement | null;
-	/** The `close` events on their way, and whether one of them was refused. */
+	/** The `close` events on their way. */
 	pending: number;
-	refused: boolean;
+	/** When it opened, after the dialogs opened before it. */
+	order: number;
 }
 
 /** What a started document keeps. */
@@ -112,13 +119,12 @@ interface Page {
 	pressed: EventTarget | null;
 	/** The drag on its way: its dialog's element, the pointer and where it is. */
 	drag: { host: HTMLElement; pointer: number; x: number; y: number } | null;
+	/** The dialogs opened so far. */
+	openings: number;
 }
 
 /** The watchers of the dialogs' elements. */
 const observers = new WeakMap<HTMLElement, MutationObserver>();
-
-/** The `close` events the server took. */
-const taken = new WeakSet<Call>();
 
 /** The stop functions of the started documents. */
 const started = new WeakMap<Document, Unsubscribe>();
@@ -164,10 +170,50 @@ function shown(host: HTMLElement): boolean {
 	return !!parts && !parts.overlay.hidden;
 }
 
-/** The dialog on top: the last shown in the page, which is over the others, those before it and those around it. */
+/** The dialogs started and shown, in the order they opened. */
+function opened(page: Page): HTMLElement[] {
+	const order = (host: HTMLElement): number => page.memories.get(keyOf(host))?.order ?? 0;
+	return Array.from(page.document.querySelectorAll<HTMLElement>(`[${HOST}]`))
+		.filter((host) => shown(host) && page.memories.has(keyOf(host)))
+		.sort((one, other) => order(one) - order(other));
+}
+
+/** The dialog on top: the last opened of those shown, which is over the others. */
 function top(page: Page): HTMLElement | null {
-	const hosts = Array.from(page.document.querySelectorAll<HTMLElement>(`[${HOST}]`)).filter(shown);
-	return hosts.at(-1) ?? null;
+	return opened(page).at(-1) ?? null;
+}
+
+/** Whether `overlay` is a popover of a browser that shows those in the top layer. */
+function popover(overlay: HTMLElement): boolean {
+	return overlay.hasAttribute('popover') && typeof overlay.showPopover === 'function';
+}
+
+/**
+ * Shows in the top layer the backdrops that are popovers while their dialogs are shown, in the order they opened: one
+ * an update wrote again comes back under those opened after it. Hides the others.
+ */
+function raise(page: Page): void {
+	let above = false;
+	for (const host of opened(page)) {
+		const { overlay } = partsOf(host)!;
+		if (!popover(overlay)) {
+			continue;
+		}
+		const open = overlay.matches(':popover-open');
+		if (open && above) {
+			overlay.hidePopover();
+		}
+		if (!open || above) {
+			overlay.showPopover();
+			above = true;
+		}
+	}
+	for (const host of page.document.querySelectorAll<HTMLElement>(`[${HOST}]`)) {
+		const overlay = partsOf(host)?.overlay;
+		if (overlay && overlay.hidden && popover(overlay) && overlay.matches(':popover-open')) {
+			overlay.hidePopover();
+		}
+	}
 }
 
 /** The elements of `dialog` that take the focus with Tab, in their order. */
@@ -258,8 +304,9 @@ function toggle(element: Element, name: string, on: boolean): void {
 	}
 }
 
-/** Marks the dialog on top that keeps the focus, and no other. */
+/** Marks the dialog on top that keeps the focus, and no other, and shows the backdrops in the top layer. */
 function mark(page: Page): void {
+	raise(page);
 	const above = top(page);
 	for (const host of page.document.querySelectorAll<HTMLElement>(`[${HOST}]`)) {
 		const parts = partsOf(host);
@@ -364,7 +411,7 @@ function sync(page: Page, host: HTMLElement): void {
 		closing: false,
 		back: null,
 		pending: memory?.pending ?? 0,
-		refused: false
+		order: ++page.openings
 	});
 	restore(page, host);
 	mark(page);
@@ -373,11 +420,20 @@ function sync(page: Page, host: HTMLElement): void {
 	}
 }
 
-/** The user asks to close the dialog `host`: it hides at once, gives the focus back, and sends `close`. */
+/**
+ * The user asks to close the dialog `host`: it hides at once, gives the focus back, and sends `close`; one that says so
+ * stays and sends `closing`, with whether it has changes not saved.
+ */
 function requestClose(page: Page, host: HTMLElement): void {
 	const memory = page.memories.get(keyOf(host));
 	const parts = partsOf(host);
 	if (!memory || !parts || memory.closing) {
+		return;
+	}
+	if (host.hasAttribute(ON_REQUEST)) {
+		if (page.adapter.takes(host, CLOSING)) {
+			page.adapter.fire(host, CLOSING, { modified: modifiedIn(parts.dialog) });
+		}
 		return;
 	}
 	// Its own event, never one of a dialog around it: a disabled dialog has none.
@@ -401,35 +457,29 @@ function closing(call: Call): HTMLElement | null {
 		: null;
 }
 
-/** A moment of a call: notes the `close` the server took; one over, when none other is on its way, may be refused. */
+/** A moment of a call: a `close` that is over, when none other is on its way, may have been refused. */
 function onCall(page: Page, call: Call, phase: CallPhase): void {
 	const host = closing(call);
-	if (!host) {
-		return;
-	}
-	if (phase === 'success') {
-		taken.add(call);
-	} else if (phase === 'done') {
-		done(page, host, call);
+	if (host && phase === 'done') {
+		done(page, host);
 	}
 }
 
-/** A `close` is over: when none other is on its way and one was refused, the dialog shows again, as it was. */
-function done(page: Page, host: HTMLElement, call: Call): void {
-	const memory = page.memories.get(keyOf(host));
+/**
+ * A `close` is over. When none other is on its way and the dialog is still open, of the same opening, whether the
+ * answer wrote it again or not, or failed, the server refused it: the dialog shows again, as it was.
+ */
+function done(page: Page, closed: HTMLElement): void {
+	const key = keyOf(closed);
+	const memory = page.memories.get(key);
 	if (!memory) {
 		return;
 	}
 	memory.pending = Math.max(0, memory.pending - 1);
-	if (!taken.has(call)) {
-		memory.refused = true;
-	}
-	if (memory.pending > 0 || !memory.refused) {
-		return;
-	}
-	memory.refused = false;
-	const parts = partsOf(host);
-	if (!memory.closing || !parts || !host.isConnected) {
+	// The dialog's element now: an update may have written it again, with its id.
+	const host = closed.isConnected ? closed : typeof key === 'string' ? page.document.getElementById(key) : null;
+	const parts = host && partsOf(host);
+	if (memory.pending > 0 || !memory.closing || !parts || host.getAttribute(HOST) !== memory.opened) {
 		return;
 	}
 	memory.closing = false;
@@ -703,7 +753,7 @@ export function startDialogs(adapter: Adapter, document: Document = window.docum
 		return running;
 	}
 	const view = (document.defaultView ?? window) as Window & typeof globalThis;
-	const page: Page = { adapter, document, view, memories: new Map(), pressed: null, drag: null };
+	const page: Page = { adapter, document, view, memories: new Map(), pressed: null, drag: null, openings: 0 };
 	const listening = new AbortController();
 	const options = { signal: listening.signal };
 	view.addEventListener('keydown', (event) => onKey(page, event), options);

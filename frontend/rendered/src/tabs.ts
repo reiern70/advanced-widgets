@@ -20,6 +20,7 @@
  */
 
 import type { Adapter, Call, Unsubscribe } from './adapter.js';
+import { MODIFIED_ATTRIBUTE, modifiedIn } from './shared/modified.js';
 
 /** The attribute of the tabs' element. */
 const HOST = 'data-antilia-tabs';
@@ -47,9 +48,7 @@ const CLOSER = 'antilia-tab-close';
 const MARK = 'antilia-tab-mark';
 const ENTRY_MARK = 'antilia-tabs-overflow-mark';
 const MODIFIED = 'antilia-tab-modified';
-const MODIFIED_ATTRIBUTE = 'data-modified';
 const ON_REQUEST = 'data-close-on-request';
-const FIELDS = 'input, textarea, select';
 const CONTROLS = `:scope > .${ACTIONS} :is(button, a, input, select, textarea, [tabindex]), :scope > .${CLOSER}`;
 
 /** The attribute of the menu whose value is the classes of its current entry, in the tabs' look. */
@@ -326,44 +325,6 @@ function onCall(page: Page, call: Call, phase: string): void {
 	}
 }
 
-/** What data-modified says around `node`, up to `part`. */
-function regionOf(node: Element | null, part: Element): string | null {
-	for (let at = node; at; at = at.parentElement) {
-		const said = at.getAttribute(MODIFIED_ATTRIBUTE);
-		if (said === 'false' || said === 'auto') {
-			return said;
-		}
-		if (at === part) {
-			return null;
-		}
-	}
-	return null;
-}
-
-function changed(field: Element): boolean {
-	const name = field.tagName;
-	if (name === 'INPUT') {
-		const input = field as HTMLInputElement;
-		if (input.type === 'checkbox' || input.type === 'radio') {
-			return input.checked !== input.defaultChecked;
-		}
-		const valued = !['button', 'submit', 'reset', 'image', 'hidden', 'file'].includes(input.type);
-		return valued && input.value !== input.defaultValue;
-	}
-	if (name === 'TEXTAREA') {
-		const area = field as HTMLTextAreaElement;
-		return area.value !== area.defaultValue;
-	}
-	if (name === 'SELECT') {
-		const options = Array.from((field as HTMLSelectElement).options);
-		if (!(field as HTMLSelectElement).multiple && !options.some((option) => option.defaultSelected)) {
-			return (field as HTMLSelectElement).selectedIndex > 0;
-		}
-		return options.some((option) => option.selected !== option.defaultSelected);
-	}
-	return false;
-}
-
 /** Whether the panel of the tab of `link` has changes not saved. */
 function modifiedOf(link: HTMLElement): boolean {
 	const said = link.parentElement?.getAttribute(MODIFIED_ATTRIBUTE);
@@ -374,13 +335,7 @@ function modifiedOf(link: HTMLElement): boolean {
 	if (!panel) {
 		return false;
 	}
-	const marks = [panel, ...Array.from(panel.querySelectorAll(`[${MODIFIED_ATTRIBUTE}]`))];
-	if (marks.some((mark) => ['', 'true'].includes(mark.getAttribute(MODIFIED_ATTRIBUTE) ?? 'false')
-		&& regionOf(mark === panel ? null : mark.parentElement, panel) !== 'false')) {
-		return true;
-	}
-	const fields = Array.from(panel.querySelectorAll(FIELDS));
-	return fields.some((field) => regionOf(field, panel) !== 'false' && changed(field));
+	return modifiedIn(panel);
 }
 
 /** Shows the mark of the tab of `link` while its panel has changes. */
