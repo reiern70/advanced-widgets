@@ -15,5 +15,6 @@
 <wicket:panel xmlns:wicket="http://wicket.apache.org">
 <div wicket:id="element" class="antilia-menu"><ul wicket:id="bar" class="antilia-menu-list"><li wicket:id="items"><wicket:container wicket:id="item">[item]</wicket:container></li></ul></div>
 
-<wicket:fragment wicket:id="submenu"><button type="button" wicket:id="trigger"><span wicket:id="icon" class="antilia-menu-icon">[icon]</span><span wicket:id="label" class="antilia-menu-label">[label]</span></button><ul wicket:id="list" class="antilia-menu-submenu"><li wicket:id="items"><wicket:container wicket:id="item">[item]</wicket:container></li></ul></wicket:fragment>
+<wicket:fragment wicket:id="submenu"><a wicket:id="trigger"><span wicket:id="icon" class="antilia-menu-icon">[icon]</span><span wicket:id="label" class="antilia-menu-label">[label]</span></a><ul wicket:id="list" class="antilia-menu-submenu"><li wicket:id="items"><wicket:container wicket:id="item">[item]</wicket:container></li></ul></wicket:fragment>
+<wicket:fragment wicket:id="link"><a wicket:id="link"><span wicket:id="icon" class="antilia-menu-icon">[icon]</span><span wicket:id="label" class="antilia-menu-label">[label]</span></a></wicket:fragment>
 </wicket:panel>

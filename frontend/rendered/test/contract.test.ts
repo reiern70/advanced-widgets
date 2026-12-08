@@ -241,3 +241,33 @@ describe('a contract that a fixture cannot keep', () => {
 		]);
 	});
 });
+
+describe('the tags a part may have', () => {
+	const menu = CONTRACTS['../contract/menu.json'];
+	const bar = FIXTURES['../contract/menu/bar.html'];
+
+	it('are those the contract lists: the menu\'s root a <nav>, or a <div> in a nav of the page', () => {
+		expect(bar.startsWith('<nav ')).toBe(true);
+		expect(checkFixture(menu, 'closed', bar)).toEqual([]);
+		const div = `<nav>${bar.replace(/^<nav /, '<div ').replace(/<\/nav>$/, '</div>')}</nav>`;
+		expect(checkFixture(menu, 'closed', div)).toEqual([]);
+		const span = bar.replace(/^<nav /, '<span ').replace(/<\/nav>$/, '</span>');
+		expect(checkFixture(menu, 'closed', span)).toContain('root is a <span>, not one of nav, div');
+	});
+
+	it('are any where the contract lists none', () => {
+		expect(menu.parts.find((part) => part.name === 'item')?.tags).toBeUndefined();
+		expect(checkFixture(menu, 'closed', bar.replaceAll('<li ', '<div ').replaceAll('</li>', '</div>'))
+			.filter((problem) => problem.includes(' is a <'))).toEqual([]);
+	});
+});
+
+describe('a value a server chooses', () => {
+	const menu = CONTRACTS['../contract/menu.json'];
+	const bar = FIXTURES['../contract/menu/bar.html'];
+
+	it('is any: Wicket writes the place of each item in data-menu-item', () => {
+		expect(checkFixture(menu, 'closed', bar.replace('data-menu-item="home"', 'data-menu-item="0"')
+			.replace('data-menu-item="new"', 'data-menu-item="1-0"'))).toEqual([]);
+	});
+});

@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import org.apache.wicket.Component;
 import org.apache.wicket.MarkupContainer;
@@ -117,9 +118,16 @@ class MenuTest extends WicketTestCase
 		assertTrue(save.getValue().contains("class=\"antilia-menu-label\">Save</span>"));
 		assertNull(save.getAttribute("aria-current"));
 		assertNull(save.getAttribute("aria-disabled"));
+		assertEquals("0", save.getAttribute("tabindex"));
+		assertEquals("0", save.getAttribute("data-menu-item"));
+		assertEquals("true", TagTester.createTagByAttribute(save.getValue(), "class",
+			"antilia-menu-icon").getAttribute("aria-hidden"));
 
 		TagTester file = tagAt(bar(1) + ":trigger");
-		assertEquals("button", file.getName());
+		assertEquals("a", file.getName());
+		assertNull(file.getAttribute("href"));
+		assertEquals("-1", file.getAttribute("tabindex"));
+		assertEquals("1", file.getAttribute("data-menu-item"));
 		assertEquals("antilia-menu-link", file.getAttribute("class"));
 		assertEquals("menuitem", file.getAttribute("role"));
 		assertEquals("menu", file.getAttribute("aria-haspopup"));
@@ -130,6 +138,8 @@ class MenuTest extends WicketTestCase
 		assertEquals(menu.getMenuMarkupId() + "-menu-1", list.getAttribute("id"));
 		assertEquals(menu.getMenuMarkupId() + "-item-1-1-0",
 			tagAt(sub(sub(bar(1), 1), 0) + ":link").getAttribute("id"));
+		assertEquals("1-1-0", tagAt(sub(sub(bar(1), 1), 0) + ":link").getAttribute("data-menu-item"));
+		assertEquals("-1", tagAt(sub(sub(bar(1), 1), 0) + ":link").getAttribute("tabindex"));
 		assertEquals(list.getAttribute("id"), file.getAttribute("aria-controls"));
 		assertEquals(file.getAttribute("id"), list.getAttribute("aria-labelledby"));
 		assertEquals("antilia-menu-submenu", list.getAttribute("class"));
@@ -153,10 +163,12 @@ class MenuTest extends WicketTestCase
 
 		tester.assertContains("antilia-menu.*\\.js");
 		tester.assertContains("antilia-menu.*\\.css");
-		tester.assertContains("Wicket.Menu.attach\\(\"" + menu.getMenuMarkupId() +
-			"\", \\{\"orientation\":\"horizontal\",\"design\":\"bar\",\"inline\":false," +
-			"\"openOnHover\":false,\"label\":\"Main\"\\}\\);");
+		assertEquals("", element.getAttribute("data-antilia-menu"));
+		assertNull(element.getAttribute("data-open-on-hover"));
+		assertFalse(html.contains("Wicket.Menu"), "no script of its own");
 		assertFalse(html.contains("style="), "no inline style");
+		// no element of Wicket's between an item and its link, which the module looks for at once
+		assertFalse(Pattern.compile("role=\"none\"><wicket:").matcher(html).find(), html);
 	}
 
 	@Test
@@ -189,7 +201,9 @@ class MenuTest extends WicketTestCase
 		assertEquals("antilia-menu-list nav nav-pills bg-body-tertiary rounded",
 			tester.getTagByWicketId("bar").getAttribute("class"));
 		assertEquals("vertical", tester.getTagByWicketId("bar").getAttribute("aria-orientation"));
-		tester.assertContains("\"orientation\":\"vertical\",\"design\":\"sidebar\",\"inline\":true");
+		menu.setOpenOnHover(true);
+		tester.startPage(new TestPage(menu));
+		assertEquals("", tester.getTagByWicketId("element").getAttribute("data-open-on-hover"));
 
 		assertEquals("antilia-menu-underline", MenuDesign.UNDERLINE.getCssClass());
 		assertEquals(LookPart.MENU_LIST_BAR, MenuDesign.BAR.getListPart());
@@ -449,6 +463,32 @@ class MenuTest extends WicketTestCase
 	}
 
 	/** An item of one's own: an external link. */
+	@Test
+	void givesTheFocusToTheItemOfTheBarHoldingTheCurrentOne()
+	{
+		SubMenu file = new SubMenu(Model.of("File")).add(
+			new ExternalItem(Model.of("Help"), "/help").setSelected(true));
+		tester.startPage(new TestPage(new Menu("menu",
+			List.of(new ExternalItem(Model.of("Home"), "/"), file))));
+
+		assertEquals("-1", tagAt(bar(0) + ":link").getAttribute("tabindex"));
+		assertEquals("0", tagAt(bar(1) + ":trigger").getAttribute("tabindex"));
+		assertEquals("-1", tagAt(sub(bar(1), 0) + ":link").getAttribute("tabindex"));
+	}
+
+	@Test
+	void disablesTheItemsOfADisabledSubmenu()
+	{
+		SubMenu file = new SubMenu(Model.of("File")).setEnabled(false).add(
+			new ExternalItem(Model.of("Help"), "/help"));
+		tester.startPage(new TestPage(new Menu("menu", List.of(file))));
+
+		assertEquals("true", tagAt(bar(0) + ":trigger").getAttribute("aria-disabled"));
+		TagTester help = tagAt(sub(bar(0), 0) + ":link");
+		assertEquals("true", help.getAttribute("aria-disabled"));
+		assertNull(help.getAttribute("href"));
+	}
+
 	private static class ExternalItem extends MenuItem
 	{
 		private static final long serialVersionUID = 1L;

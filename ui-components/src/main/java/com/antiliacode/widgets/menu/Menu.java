@@ -24,7 +24,6 @@ import org.apache.wicket.markup.ComponentTag;
 import org.apache.wicket.markup.head.CssHeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.head.JavaScriptHeaderItem;
-import org.apache.wicket.markup.head.OnDomReadyHeaderItem;
 import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.list.ListItem;
 import org.apache.wicket.markup.html.list.ListView;
@@ -37,12 +36,9 @@ import org.apache.wicket.request.resource.CssResourceReference;
 import org.apache.wicket.request.resource.JavaScriptResourceReference;
 import org.apache.wicket.request.resource.ResourceReference;
 import org.apache.wicket.resource.CoreLibrariesContributor;
-import org.apache.wicket.util.string.Strings;
 
-import com.antiliacode.widgets.ScriptJson;
 import com.antiliacode.widgets.theme.LookBehavior;
 import com.antiliacode.widgets.theme.LookPart;
-import com.github.openjson.JSONObject;
 
 /**
  * A menu: a bar of {@link IMenuItem items}, {@link #setOrientation(MenuOrientation) along the top of
@@ -55,7 +51,8 @@ import com.github.openjson.JSONObject;
  * and those whose submenus hold it, and leaves out the items that do not show and the submenus none
  * of whose items do.
  * <p>
- * A WAI-ARIA menu bar, which {@code Wicket.Menu} of {@link #JS} drives in the browser: a click opens
+ * A WAI-ARIA menu bar, the markup of {@code @antilia/rendered}'s menu contract, which its module,
+ * {@link #JS}, drives in the browser: a click opens
  * a submenu, and while one of the bar is open the pointer opens the others; in a submenu the pointer
  * resting on an item opens its submenu. The keys move along the bar and through the submenus,
  * Escape closes them, a letter goes to the next item starting with it. The submenus pop up below
@@ -85,7 +82,7 @@ public class Menu extends Panel
 {
 	private static final long serialVersionUID = 1L;
 
-	/** The script of the menus, {@code Wicket.Menu}. */
+	/** The script of the menus: {@code @antilia/rendered}'s module, started with the Wicket adapter. */
 	public static final ResourceReference JS = new JavaScriptResourceReference(Menu.class,
 		"antilia-menu.js");
 
@@ -142,6 +139,8 @@ public class Menu extends Panel
 
 		element = new WebMarkupContainer("element");
 		element.setOutputMarkupId(true);
+		element.add(AttributeModifier.replace("data-antilia-menu", ""));
+		element.add(AttributeModifier.replace("data-open-on-hover", () -> openOnHover ? "" : null));
 		element.add(new LookBehavior()
 		{
 			private static final long serialVersionUID = 1L;
@@ -245,12 +244,25 @@ public class Menu extends Panel
 	}
 
 	/**
-	 * @return the link of an item, as {@link MenuLinkPanel} renders it, an item of the menu
+	 * @return the link of an item, as {@link MenuLinkPanel} renders it, an item of the menu, with no
+	 *         element around it
 	 */
 	private Component newLink(String id, IMenuItem item, boolean top, String path)
 	{
-		MenuLinkPanel panel = new MenuLinkPanel(id, item);
-		Component link = panel.getLink();
+		Fragment fragment = new Fragment(id, "link", this)
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onConfigure()
+			{
+				super.onConfigure();
+				setVisible(item.isVisible());
+				setEnabled(item.isEnabled());
+			}
+		};
+		fragment.setRenderBodyOnly(true);
+		Component link = MenuLinkPanel.addLink(fragment, item);
 		link.setMarkupId(markupIdOf("item", path));
 		link.add(new LookBehavior()
 		{
@@ -271,6 +283,8 @@ public class Menu extends Panel
 			public void onComponentTag(Component component, ComponentTag tag)
 			{
 				tag.put("role", "menuitem");
+				tag.put("tabindex", tabIndexOf(item, top));
+				tag.put("data-menu-item", path.substring(1));
 				if (item.isSelected())
 				{
 					tag.put("aria-current", "page");
@@ -281,7 +295,30 @@ public class Menu extends Panel
 				}
 			}
 		});
-		return panel;
+		return fragment;
+	}
+
+	/**
+	 * @return the tab index of an item: 0 for the item of the bar that takes the focus, the first
+	 *         holding the item of the page shown or else the first shown, -1 for the others, which
+	 *         the keys reach
+	 */
+	private String tabIndexOf(IMenuItem item, boolean top)
+	{
+		IMenuItem roving = null;
+		for (IMenuItem each : top ? getItems() : List.<IMenuItem> of())
+		{
+			if (!(each instanceof MenuSeparator) && isShown(each))
+			{
+				if (holdsSelected(each))
+				{
+					roving = each;
+					break;
+				}
+				roving = roving == null ? each : roving;
+			}
+		}
+		return item == roving ? "0" : "-1";
 	}
 
 	/**
@@ -289,7 +326,19 @@ public class Menu extends Panel
 	 */
 	private Component newSubmenu(String id, IMenu submenu, int depth, String path)
 	{
-		Fragment fragment = new Fragment(id, "submenu", this);
+		// a disabled submenu disables its items too, which it does not open to
+		Fragment fragment = new Fragment(id, "submenu", this)
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onConfigure()
+			{
+				super.onConfigure();
+				setEnabled(submenu.isEnabled());
+			}
+		};
+		fragment.setRenderBodyOnly(true);
 		WebMarkupContainer trigger = new WebMarkupContainer("trigger")
 		{
 			private static final long serialVersionUID = 1L;
@@ -299,10 +348,12 @@ public class Menu extends Panel
 			{
 				super.onComponentTag(tag);
 				tag.put("role", "menuitem");
+				tag.put("tabindex", tabIndexOf(submenu, depth == 0));
+				tag.put("data-menu-item", path.substring(1));
 				tag.put("aria-haspopup", "menu");
 				tag.put("aria-controls", fragment.get("list").getMarkupId());
-				tag.put("aria-expanded", String.valueOf(isExpanded(submenu)));
-				if (!submenu.isEnabled())
+				tag.put("aria-expanded", String.valueOf(isExpanded(submenu, this)));
+				if (!isEnabledInHierarchy())
 				{
 					tag.put("aria-disabled", "true");
 				}
@@ -339,7 +390,7 @@ public class Menu extends Panel
 				super.onComponentTag(tag);
 				tag.put("role", "menu");
 				tag.put("aria-labelledby", trigger.getMarkupId());
-				if (!isExpanded(submenu))
+				if (!isExpanded(submenu, this))
 				{
 					tag.put("hidden", "hidden");
 				}
@@ -372,12 +423,12 @@ public class Menu extends Panel
 	}
 
 	/**
-	 * @return whether a submenu is open from the start: one holding the selected item, open in
-	 *         place
+	 * @return whether a submenu is open from the start: an enabled one holding the selected item,
+	 *         open in place
 	 */
-	private boolean isExpanded(IMenu submenu)
+	private boolean isExpanded(IMenu submenu, Component component)
 	{
-		return isInline() && submenu.isEnabled() && holdsSelected(submenu);
+		return isInline() && component.isEnabledInHierarchy() && holdsSelected(submenu);
 	}
 
 	/**
@@ -498,26 +549,6 @@ public class Menu extends Panel
 	{
 		super.renderHead(response);
 		renderHeadItems(response);
-		response.render(OnDomReadyHeaderItem.forScript("Wicket.Menu.attach(" +
-			ScriptJson.quote(element.getMarkupId()) + ", " + getOptions() + ");"));
-	}
-
-	/**
-	 * @return the options of {@code Wicket.Menu.attach}, as a JavaScript object
-	 */
-	private String getOptions()
-	{
-		JSONObject options = new JSONObject()
-			.put("orientation", orientation.cssName())
-			.put("design", design.cssName())
-			.put("inline", isInline())
-			.put("openOnHover", openOnHover);
-		String text = label != null ? label.getObject() : null;
-		if (!Strings.isEmpty(text))
-		{
-			options.put("label", text);
-		}
-		return ScriptJson.of(options);
 	}
 
 	@Override

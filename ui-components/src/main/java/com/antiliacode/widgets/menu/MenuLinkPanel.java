@@ -30,8 +30,8 @@ import com.antiliacode.widgets.theme.LookPart;
  * The link of an {@link IMenuItem}, the one the item {@link IMenuItem#getLink(String) creates},
  * with the icon of the item and its label in it and its tooltip as its title. It shows while the
  * item {@link IMenuItem#isVisible() does} and is enabled while the item {@link IMenuItem#isEnabled()
- * is}. {@link Menu} renders its items with it; it serves wherever the link of an item is wanted on
- * its own, in a toolbar for example.
+ * is}. It serves wherever the link of an item is wanted on its own, in a toolbar for example;
+ * {@link Menu} writes its items the same way, with no element of a panel around them.
  *
  * @since 11.0.0
  */
@@ -53,24 +53,40 @@ public class MenuLinkPanel extends Panel
 	{
 		super(id);
 		this.item = Args.notNull(item, "item");
-		link = item.getLink("link");
+		link = addLink(this, item);
+	}
+
+	/**
+	 * Adds the link an item creates to a container, with the icon of the item and its label in it
+	 * and its tooltip as its title.
+	 *
+	 * @param container
+	 *            the container, whose markup has the link's tag, {@code link}
+	 * @param item
+	 *            the item, which has a link
+	 * @return the link
+	 */
+	static Component addLink(MarkupContainer container, IMenuItem item)
+	{
+		Component link = item.getLink("link");
 		if (link == null)
 		{
 			throw new IllegalArgumentException("The item " + item + " has no link");
 		}
-		if (!(link instanceof MarkupContainer container))
+		if (!(link instanceof MarkupContainer holder))
 		{
 			throw new IllegalArgumentException("The link of the item " + item +
 				" must be a container, to hold its icon and its label");
 		}
-		add(link);
-		container.add(newIcon("icon", item));
-		container.add(newLabel("label", item));
+		container.add(link);
+		holder.add(newIcon("icon", item));
+		holder.add(newLabel("label", item));
 		IModel<String> tooltip = item.getTooltip();
 		if (tooltip != null)
 		{
 			link.add(AttributeModifier.replace("title", assigned(tooltip, link)));
 		}
+		return link;
 	}
 
 	/**
@@ -120,7 +136,8 @@ public class MenuLinkPanel extends Panel
 				super.onConfigure();
 				setVisible(iconOf(item) != null);
 			}
-		}.setEscapeModelStrings(false).add(new LookBehavior(LookPart.MENU_ICON));
+		}.setEscapeModelStrings(false).add(new LookBehavior(LookPart.MENU_ICON))
+			.add(AttributeModifier.replace("aria-hidden", "true"));
 	}
 
 	/**

@@ -233,7 +233,8 @@ class MenusPageTest
 		tester.assertComponentOnAjaxResponse(inCase("settingsTitle", "preview"));
 		tester.assertContains("antilia-menu antilia-menu-vertical antilia-menu-sidebar " +
 			"antilia-menu-inline");
-		tester.assertContains("\"inline\":true,\"openOnHover\":true");
+		tester.assertContains("antilia-menu-inline\" id=\"[^\"]+\" data-antilia-menu=\"\" " +
+			"data-open-on-hover=\"\"");
 
 		// View › Zoom in
 		tester.executeAjaxEvent(link(SETTINGS, 2, 0), "click");

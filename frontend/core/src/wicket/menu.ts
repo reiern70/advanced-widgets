@@ -13,37 +13,34 @@
  */
 
 /*
- * antilia-menu.js: registers Wicket.Menu for the Menu of ui-components, which calls
- * Wicket.Menu.attach(id, options). The links of the items call the server themselves.
+ * antilia-menu.js: the menus of @antilia/rendered on the markup Menu writes, started with the Wicket adapter once the
+ * document is ready; and Wicket.Menu, deprecated: attach(id, options) and of(id) do nothing, as the server writes the
+ * menu and its options. The links of the items call the server themselves.
  */
 
-import { Menu, type MenuOptions } from '../menu.js';
-import { useWicketHost, wicket } from './host.js';
+import { wicketAdapter } from '@antilia/rendered/adapters/wicket';
+import { startMenu } from '@antilia/rendered/menu';
 
-const WicketMenu = {
-
-	/**
-	 * Makes a menu of an element.
-	 *
-	 * @param id the markup id of the menu
-	 * @param options the orientation, the design, how the submenus open and the accessible name
-	 * @returns the menu, null when there is no such element
-	 */
-	attach(id: string, options: MenuOptions = {}): Menu | null {
-		return Menu.attach(id, options);
-	},
-
-	/**
-	 * @param id the markup id of the menu
-	 * @returns the menu, if there is one
-	 */
-	of(id: string): Menu | null {
-		return Menu.of(id);
-	}
-};
+import { wicket } from './host.js';
 
 const Wicket = wicket();
 if (Wicket.Menu === undefined) {
-	useWicketHost();
-	Wicket.Menu = WicketMenu;
+	Wicket.Menu = {
+		/** @deprecated Menu writes the menu and its options on the server: nothing to attach. */
+		attach(): null {
+			return null;
+		},
+		/** @deprecated the menu is the markup Menu writes: there is no object of it. */
+		of(): null {
+			return null;
+		}
+	};
+	const start = (): void => {
+		startMenu(wicketAdapter());
+	};
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', start, { once: true });
+	} else {
+		start();
+	}
 }

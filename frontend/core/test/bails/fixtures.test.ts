@@ -27,14 +27,12 @@ import type { AutocompleteOptions } from '../../src/bails/widgets/autocomplete.j
 import type { ChipsOptions } from '../../src/bails/widgets/chips.js';
 import type { Rows, TableOptions } from '../../src/bails/widgets/data-table.js';
 import type { DialogSettings } from '../../src/bails/widgets/dialog.js';
-import type { MenuOptions } from '../../src/bails/widgets/menu.js';
 import type { TabsOptions } from '../../src/bails/widgets/tabs.js';
 import autocomplete from '../../src/bails/fixtures/autocomplete.json';
 import chips from '../../src/bails/fixtures/chips.json';
 import dataTableRows from '../../src/bails/fixtures/data-table-rows.json';
 import dataTable from '../../src/bails/fixtures/data-table.json';
 import dialog from '../../src/bails/fixtures/dialog.json';
-import menu from '../../src/bails/fixtures/menu.json';
 import tabs from '../../src/bails/fixtures/tabs.json';
 
 /** The keys of T it cannot do without, not those of its index signature, as Record<string, string> has. */
@@ -69,7 +67,6 @@ const FIXTURES: Record<string, Record<string, unknown>> = {
 	'data-table': dataTable satisfies Cases<TableOptions, typeof dataTable>,
 	'data-table-rows': dataTableRows satisfies Cases<Rows, typeof dataTableRows>,
 	dialog: dialog satisfies Cases<DialogSettings, typeof dialog>,
-	menu: menu satisfies Cases<MenuOptions, typeof menu>,
 	tabs: tabs satisfies Cases<TabsOptions, typeof tabs>
 };
 
@@ -132,26 +129,6 @@ const PAGES: Record<string, { markup: (attribute: string, options: never) => str
 			}
 		}
 	},
-	menu: {
-		markup: (attribute, options: MenuOptions) =>
-			`<nav id="main" class="antilia-menu antilia-menu-${options.orientation} antilia-menu-${options.design}" ` +
-			`data-antilia="menu" data-antilia-options='${attribute}'><ul class="antilia-menu-list">` +
-			'<li class="antilia-menu-item"><a class="antilia-menu-link" href="/" aria-current="page">' +
-			'<span class="antilia-menu-label">Home</span></a></li>' +
-			'<li class="antilia-menu-item"><a class="antilia-menu-link" id="main-item-file">' +
-			'<span class="antilia-menu-label">File</span></a>' +
-			'<ul class="antilia-menu-submenu" id="main-submenu-file" hidden><li class="antilia-menu-submenu-item">' +
-			'<a class="antilia-menu-submenu-link" href="/?s=1&amp;e=main.save~k" data-bails-on-click="/?s=1&amp;e=main.save" ' +
-			'data-menu-item="save"><span class="antilia-menu-label">Save</span></a></li></ul></li></ul></nav>',
-		started: (options: MenuOptions) => {
-			const bar = document.querySelector('.antilia-menu-list')!;
-			expect(bar.getAttribute('role')).toBe('menubar');
-			expect(bar.getAttribute('aria-orientation')).toBe(options.orientation);
-			expect(bar.getAttribute('aria-label')).toBe(options.label);
-			expect(document.getElementById('main')!.classList.contains('antilia-menu-inline')).toBe(!!options.inline);
-			expect(document.getElementById('main-item-file')!.getAttribute('aria-haspopup')).toBe('menu');
-		}
-	},
 	tabs: {
 		markup: (attribute) =>
 			`<div id="settings" class="antilia-tabs" data-antilia="tabs" data-antilia-options='${attribute}' ` +
@@ -188,7 +165,6 @@ async function mounter() {
 		import('../../src/bails/widgets/chips.js'),
 		import('../../src/bails/widgets/data-table.js'),
 		import('../../src/bails/widgets/dialog.js'),
-		import('../../src/bails/widgets/menu.js'),
 		import('../../src/bails/widgets/tabs.js')
 	]);
 	return (await import('../../src/bails/mount.js')).mounter;
