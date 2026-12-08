@@ -85,8 +85,7 @@ class AjaxDownloadButtonTest extends WicketTestCase
 
 		String response = tester.getLastResponseAsString();
 		int initiate = response.indexOf("Wicket.AjaxDownload.initiate(");
-		int busy = response.indexOf("Wicket.Button.busy(\"" + page.report.getMarkupId() +
-			"\",true);");
+		int busy = response.indexOf(busyScript(page.report.getMarkupId(), true));
 		assertTrue(initiate >= 0 && busy > initiate, response);
 		assertTrue(response.contains("\"method\":\"blob\""), response);
 	}
@@ -156,8 +155,8 @@ class AjaxDownloadButtonTest extends WicketTestCase
 
 		ended(page.report.getDownloadBehavior(), "success");
 		assertEquals(List.of("success", "completed"), page.ended);
-		assertTrue(tester.getLastResponseAsString().contains("Wicket.Button.busy(\"" +
-			page.report.getMarkupId() + "\",false);"));
+		assertTrue(tester.getLastResponseAsString()
+			.contains(busyScript(page.report.getMarkupId(), false)));
 
 		page.ended.clear();
 		ended(page.report.getDownloadBehavior(), "failed");
@@ -176,8 +175,7 @@ class AjaxDownloadButtonTest extends WicketTestCase
 		assertTrue(response.contains("Wicket.AjaxDownload.initiate("), response);
 		assertTrue(response.contains("year=2026"), response);
 		assertTrue(response.contains("wicket-ajaxdownload="), response);
-		assertTrue(response.contains("Wicket.Button.busy(\"" + page.mounted.getMarkupId() +
-			"\",true);"), response);
+		assertTrue(response.contains(busyScript(page.mounted.getMarkupId(), true)), response);
 	}
 
 	@Test
@@ -198,8 +196,7 @@ class AjaxDownloadButtonTest extends WicketTestCase
 
 		String response = tester.getLastResponseAsString();
 		assertTrue(response.contains("Wicket.AjaxDownload.initiate("), response);
-		assertTrue(response.contains("Wicket.Button.busy(\"" + page.export.getMarkupId() +
-			"\",true);"), response);
+		assertTrue(response.contains(busyScript(page.export.getMarkupId(), true)), response);
 	}
 
 	private void ended(AjaxDownloadBehavior download, String result)
@@ -341,5 +338,12 @@ class AjaxDownloadButtonTest extends WicketTestCase
 				}
 			};
 		}
+	}
+
+	/** The script marking the button of the id busy, or done. */
+	private static String busyScript(String id, boolean busy)
+	{
+		return "Wicket.Event.publish(\"/antilia/call/antilia.button.busy\", {\"id\":\"" + id +
+			"\",\"busy\":" + busy + "});";
 	}
 }

@@ -24,6 +24,10 @@
 			"types": "./dist/autocomplete.d.ts",
 			"import": "./dist/autocomplete.js"
 		},
+		"./button": {
+			"types": "./dist/button.d.ts",
+			"import": "./dist/button.js"
+		},
 		"./clipboard": {
 			"types": "./dist/clipboard.d.ts",
 			"import": "./dist/clipboard.js"

@@ -12,23 +12,29 @@
  * limitations under the License.
  */
 
-/*
- * antilia-button.js: registers Wicket.Button for ButtonDownloadBehavior, which marks its button
- * busy while the download it started runs, Wicket.Button.busy(id, true), and done once the
- * browser told the server how it ended, Wicket.Button.busy(id, false). A busy button ignores
- * clicks.
- */
+/* antilia-button.js: @antilia/rendered's buttons with the Wicket adapter; Wicket.Button.busy(id, busy) is deprecated. */
 
-import { guardBusyButtons, setButtonBusy } from '../button.js';
-import { useWicketHost, wicket } from './host.js';
+import { WICKET_CALL_TOPIC, wicketAdapter } from '@antilia/rendered/adapters/wicket';
+import { BUSY_CALL, startButtons } from '@antilia/rendered/button';
+
+import { wicket } from './host.js';
+
+type Publish = (topic: string, ...payload: unknown[]) => void;
 
 const Wicket = wicket();
 if (Wicket.Button === undefined) {
-	useWicketHost();
 	Wicket.Button = {
+		/** @deprecated ButtonDownloadBehavior.busy(component, busy) on the server. */
 		busy(id: string, busy: boolean): void {
-			setButtonBusy(document.getElementById(id), busy);
+			(Wicket.Event as { publish?: Publish } | undefined)?.publish?.(WICKET_CALL_TOPIC + BUSY_CALL, { id, busy });
 		}
 	};
-	guardBusyButtons();
+	const start = (): void => {
+		startButtons(wicketAdapter());
+	};
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', start, { once: true });
+	} else {
+		start();
+	}
 }

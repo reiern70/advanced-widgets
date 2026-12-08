@@ -120,6 +120,17 @@ public abstract class AjaxActionButton extends AjaxLink<Void>
 	}
 
 	/**
+	 * @param busyWhileCalling
+	 *            whether the button is busy while its calls run
+	 * @return this
+	 */
+	public AjaxActionButton setBusyWhileCalling(boolean busyWhileCalling)
+	{
+		button.setBusyWhileCalling(busyWhileCalling);
+		return this;
+	}
+
+	/**
 	 * @return the behavior drawing the button, holding its variant and size
 	 */
 	public ButtonBehavior getButtonBehavior()

@@ -15,6 +15,7 @@
 export { type Adapter, type Call, CALL_NAME, type CallPhase, type Field, type Fields, type FieldValue, fieldsOf,
 	noServer, routeOf, sameOrigin, type Unsubscribe } from './adapter.js';
 export { startAutocompletes } from './autocomplete.js';
+export { startButtons } from './button.js';
 export { startClipboard } from './clipboard.js';
 export { startDataTable } from './data-table.js';
 export { startDatePickers } from './date-picker.js';

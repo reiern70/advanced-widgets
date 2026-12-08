@@ -18,6 +18,7 @@ import org.apache.wicket.behavior.Behavior;
 import org.apache.wicket.markup.ComponentTag;
 import org.apache.wicket.markup.head.CssHeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
+import org.apache.wicket.markup.head.JavaScriptHeaderItem;
 import org.apache.wicket.markup.html.form.IFormSubmittingComponent;
 import org.apache.wicket.request.resource.CssResourceReference;
 import org.apache.wicket.request.resource.JavaScriptResourceReference;
@@ -53,16 +54,15 @@ public class ButtonBehavior extends Behavior
 	public static final ResourceReference CSS = new CssResourceReference(ButtonBehavior.class,
 		"antilia-button.css");
 
-	/**
-	 * The script marking a button busy, {@code Wicket.Button}; a busy button ignores clicks.
-	 *
-	 * @see ButtonDownloadBehavior
-	 */
+	/** The script of @antilia/rendered's buttons: a busy button ignores clicks. */
 	public static final ResourceReference JS = new JavaScriptResourceReference(
 		ButtonBehavior.class, "antilia-button.js");
 
 	/** The CSS class of every button. */
 	public static final String CSS_CLASS = "ant-button";
+
+	/** The topic of Wicket's events of the function an answer calls to mark a button busy. */
+	static final String BUSY_CALL = "/antilia/call/antilia.button.busy";
 
 	/**
 	 * What a button stands for, which sets its colors.
@@ -129,6 +129,8 @@ public class ButtonBehavior extends Behavior
 	private Size size;
 
 	private boolean iconOnly;
+
+	private boolean busyWhileCalling;
 
 	/**
 	 * A secondary button of medium size.
@@ -208,6 +210,25 @@ public class ButtonBehavior extends Behavior
 	}
 
 	/**
+	 * @return whether the button is busy while its calls run
+	 */
+	public boolean isBusyWhileCalling()
+	{
+		return busyWhileCalling;
+	}
+
+	/**
+	 * @param busyWhileCalling
+	 *            whether the button is busy while its calls run
+	 * @return this
+	 */
+	public ButtonBehavior setBusyWhileCalling(boolean busyWhileCalling)
+	{
+		this.busyWhileCalling = busyWhileCalling;
+		return this;
+	}
+
+	/**
 	 * @return the CSS classes of the button: the base class, the variant's, the size's and, for
 	 *         an icon only, {@code ant-button--icon-only}
 	 */
@@ -275,6 +296,10 @@ public class ButtonBehavior extends Behavior
 		{
 			tag.put("aria-disabled", "true");
 		}
+		if (busyWhileCalling)
+		{
+			tag.put("data-antilia-busy", "call");
+		}
 	}
 
 	@Override
@@ -282,6 +307,10 @@ public class ButtonBehavior extends Behavior
 	{
 		super.renderHead(component, response);
 		response.render(CssHeaderItem.forReference(CSS));
+		if (busyWhileCalling)
+		{
+			response.render(JavaScriptHeaderItem.forReference(JS));
+		}
 		Looks.of(component).renderHead(response);
 	}
 }

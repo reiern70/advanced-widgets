@@ -151,8 +151,7 @@ class DownloadsPageTest
 
 			String response = tester.getLastResponseAsString();
 			assertTrue(response.contains("\"method\":\"" + LOCATIONS[i] + "\""), response);
-			assertTrue(response.contains("Wicket.Button.busy(\"" + button(i).getMarkupId() +
-				"\",true);"), response);
+			assertTrue(response.contains(busyScript(button(i).getMarkupId(), true)), response);
 		}
 	}
 
@@ -186,8 +185,7 @@ class DownloadsPageTest
 		String response = tester.getLastResponseAsString();
 		assertEquals(List.of("success Downloaded countries.csv: Through a hidden iframe."),
 			Shown.textsIn(response), response);
-		assertTrue(response.contains("Wicket.Button.busy(\"" + button(1).getMarkupId() +
-			"\",false);"), response);
+		assertTrue(response.contains(busyScript(button(1).getMarkupId(), false)), response);
 
 		ended(button(1), "failed");
 		assertEquals(List.of("error Download failed The server could not send countries.csv: " +
@@ -356,5 +354,12 @@ class DownloadsPageTest
 	void namesTheReportAfterItsTitle()
 	{
 		assertEquals("countries-of-the-world", page.reportName());
+	}
+
+	/** The script marking the button of the id busy, or done. */
+	private static String busyScript(String id, boolean busy)
+	{
+		return "Wicket.Event.publish(\"/antilia/call/antilia.button.busy\", {\"id\":\"" + id +
+			"\",\"busy\":" + busy + "});";
 	}
 }
