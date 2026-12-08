@@ -22,8 +22,13 @@ const TRIGGER = 'data-trigger';
 const PLACEMENT = 'data-placement';
 const MAX_WIDTH = 'data-max-width';
 
-/** The event the popover's element sends once the user closed it. */
+/** The event the popover's element sends once the user closed it, with the field OPENING. */
 export const CLOSE = 'close';
+
+/** The field of CLOSE naming the opening closed, the host's count, so a server leaves a later one open. */
+export const OPENING = 'opening';
+
+const COUNT = /^\d{1,9}$/;
 
 const BUBBLE = 'antilia-popover';
 const CROSS = 'antilia-popover-close';
@@ -200,8 +205,9 @@ function requestClose(page: Page, host: HTMLElement, refocus: boolean): void {
 	if ((refocus || hadFocus) && trigger) {
 		trigger.focus({ preventScroll: true });
 	}
-	if (page.adapter.takes(host, CLOSE)) {
-		page.adapter.fire(host, CLOSE);
+	const opening = host.getAttribute(HOST) ?? '';
+	if (page.adapter.takes(host, CLOSE) && COUNT.test(opening)) {
+		page.adapter.fire(host, CLOSE, { [OPENING]: opening });
 	}
 }
 

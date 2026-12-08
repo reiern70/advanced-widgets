@@ -50,6 +50,9 @@ public class PopoverPanel extends Panel
 	public static final ResourceReference SERVER_CSS = new CssResourceReference(PopoverPanel.class,
 		"antilia-popover-server.css");
 
+	/** The field of a close naming the opening it closes: a close of an earlier one is left out. */
+	private static final String OPENING_PARAMETER = "opening";
+
 	/** The widths a popover takes: a number and a unit of these. */
 	private static final Pattern LENGTH = Pattern
 		.compile("^\\d{1,5}(?:\\.\\d{1,4})?(?:px|%|rem|em|vw|ch)$");
@@ -87,7 +90,10 @@ public class PopoverPanel extends Panel
 		@Override
 		protected void respond(AjaxRequestTarget target)
 		{
-			if (open)
+			int opening = getRequest().getRequestParameters()
+				.getParameterValue(OPENING_PARAMETER)
+				.toInt(-1);
+			if (open && opening == opened)
 			{
 				open = false;
 				target.add(PopoverPanel.this);

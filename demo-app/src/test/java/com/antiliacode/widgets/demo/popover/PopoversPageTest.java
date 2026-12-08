@@ -17,6 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.apache.wicket.ajax.AbstractDefaultAjaxBehavior;
 import org.apache.wicket.util.tester.FormTester;
@@ -138,7 +140,11 @@ class PopoversPageTest
 		assertTrue(shown.is("neon"));
 		assertTrue(shown.is("success"));
 
-		// closed as the browser says
+		// closed as the browser says, which names the opening
+		Matcher opening = Pattern.compile("data-antilia-popover=\"(\\d+)\"")
+			.matcher(tester.getLastResponseAsString());
+		assertTrue(opening.find());
+		tester.getRequest().setParameter("opening", opening.group(1));
 		tester.executeBehavior(page.get("popover").getBehaviors(AbstractDefaultAjaxBehavior.class)
 			.get(0));
 		tester.assertComponentOnAjaxResponse("popover");

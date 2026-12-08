@@ -66,12 +66,33 @@ class PopoverContractTest extends WicketTestCase
 	void closesAsTheBrowserSaysAndWritesItClosed()
 	{
 		PopoverPage page = tester.startPage(new PopoverPage(true, true, true, false));
-		tester.executeBehavior(page.popover.getBehaviors(AbstractDefaultAjaxBehavior.class).get(0));
+		close(page, "1");
 
 		assertFalse(page.popover.isOpen());
 		assertEquals(1, page.closed);
 		tester.assertComponentOnAjaxResponse(page.popover);
 		assertFalse(tester.getLastResponseAsString().contains("antilia-popover-body"));
+	}
+
+	@Test
+	void leavesALaterOpeningOpen()
+	{
+		PopoverPage page = tester.startPage(new PopoverPage(true, true, true, false));
+		close(page, "2");
+		close(page, "one");
+		close(page, null);
+
+		assertTrue(page.popover.isOpen());
+		assertEquals(0, page.closed);
+	}
+
+	private void close(PopoverPage page, String opening)
+	{
+		if (opening != null)
+		{
+			tester.getRequest().setParameter("opening", opening);
+		}
+		tester.executeBehavior(page.popover.getBehaviors(AbstractDefaultAjaxBehavior.class).get(0));
 	}
 
 	@Test
