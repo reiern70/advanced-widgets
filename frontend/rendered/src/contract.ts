@@ -38,6 +38,8 @@ export interface Part {
 	look?: string;
 	/** AW's classes it has in every state. */
 	classes?: string[];
+	/** The tags it may have, lower case; any when left out. */
+	tags?: string[];
 	/** Its attributes, by their names. */
 	attributes?: Record<string, Attribute>;
 }
@@ -183,6 +185,10 @@ function eventAttributes(contract: Contract, part: Part): string[] {
 /** @returns the problems of a part found in a fixture */
 function checkPart(contract: Contract, part: Part, element: Element): string[] {
 	const problems: string[] = [];
+	const tag = element.tagName.toLowerCase();
+	if (part.tags && !part.tags.includes(tag)) {
+		problems.push(`${part.name} is a <${tag}>, not one of ${part.tags.join(', ')}`);
+	}
 	for (const name of part.classes ?? []) {
 		if (!element.classList.contains(name)) {
 			problems.push(`${part.name} has no class ${name}`);

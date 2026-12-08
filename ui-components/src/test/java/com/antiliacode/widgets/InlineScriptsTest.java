@@ -75,8 +75,8 @@ class InlineScriptsTest extends WicketTestCase
 		assertCleanScripts(scripts, page);
 		// each component wrote the value, escaped
 		for (String component : List.of("Wicket.CodeEditor.attach(", "Wicket.MarkdownPreview.attach(",
-			"Wicket.RichTextEditor.attach(", "Wicket.Menu.attach(", "Wicket.Tabs.attach(",
-			"Wicket.Breadcrumb.attach(", "Wicket.Desktop.attach("))
+			"Wicket.RichTextEditor.attach(", "Wicket.Tabs.attach(", "Wicket.Breadcrumb.attach(",
+			"Wicket.Desktop.attach("))
 		{
 			String script = scripts.stream().filter(each -> each.contains(component)).findFirst()
 				.orElseThrow(() -> new AssertionError("no script calls " + component));

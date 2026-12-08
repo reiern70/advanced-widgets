@@ -110,6 +110,25 @@ class ContractFixturesTest
 	}
 
 	@Test
+	void takesAnyTagAPartListsAndNoOther()
+	{
+		JSONObject contract = new JSONObject("{\"parts\": [{\"selector\": \"[data-m]\", " +
+			"\"classes\": [\"m\"], \"tags\": [\"nav\", \"div\"]}]}");
+		String fixture = "<nav class=\"m\" data-m=\"\"><ul></ul></nav>";
+
+		assertEquals(List.of(), check(contract, fixture, "<div class=\"m\" data-m=\"\"><ul></ul></div>",
+			"x"));
+		assertEquals(List.of("x: span, not nav"), check(contract, fixture,
+			"<span class=\"m\" data-m=\"\"><ul></ul></span>", "x"));
+		assertEquals(List.of("x: ol, not ul"), check(contract, fixture,
+			"<div class=\"m\" data-m=\"\"><ol></ol></div>", "x"));
+		assertEquals(List.of("x: div, not nav"), check(contract, fixture,
+			"<div class=\"n\" data-m=\"\"><ul></ul></div>", "x"));
+		assertEquals(List.of("x: div, not nav"), problems(fixture,
+			"<div class=\"m\" data-m=\"\"><ul></ul></div>"));
+	}
+
+	@Test
 	void takesTheUrlsOfTheContractsEventsAsideAndRefusesOthers()
 	{
 		JSONObject contract = new JSONObject("{\"parts\": [{\"name\": \"root\", \"attributes\": " +

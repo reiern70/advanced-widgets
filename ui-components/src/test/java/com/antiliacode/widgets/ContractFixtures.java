@@ -58,8 +58,8 @@ import com.github.openjson.JSONObject;
 
 /**
  * Checks the markup a component writes against a widget's contract in {@code @antilia/rendered}
- * ({@code frontend/rendered/contract/<widget>.json} and its fixtures): the tags, the attributes,
- * the classes as a set and the texts at every depth, Wicket's ids aside but followed where the
+ * ({@code frontend/rendered/contract/<widget>.json} and its fixtures): the tags, any of those a
+ * part lists ({@code tags}), the attributes, the classes as a set and the texts at every depth, Wicket's ids aside but followed where the
  * markup refers to them, the URLs of the events ({@code data-antilia-on-<event>}) aside and the
  * values a server chooses ({@code server}) compared by their presence alone, a URL of the page's
  * origin; only the {@code data-antilia-*} attributes the contract names, with the values it
@@ -224,7 +224,8 @@ public final class ContractFixtures
 		Element expected = parse(fixture);
 		Map<String, String> ids = new HashMap<>();
 		ids(expected, element, ids);
-		compare(expected, element, where, problems, ids, optional(contract), served(contract));
+		compare(expected, element, where, problems, ids, optional(contract), served(contract),
+			tagged(contract));
 		problems.addAll(checkInline(element));
 		problems.addAll(checkAttributes(contract, element));
 		return problems;
@@ -450,7 +451,7 @@ public final class ContractFixtures
 	{
 		Map<String, String> ids = new HashMap<>();
 		ids(expected, written, ids);
-		compare(expected, written, where, problems, ids, List.of(), List.of());
+		compare(expected, written, where, problems, ids, List.of(), List.of(), List.of());
 	}
 
 	/**
@@ -531,6 +532,68 @@ public final class ContractFixtures
 			}
 		}
 		return served;
+	}
+
+	/**
+	 * @param contract
+	 *            the contract
+	 * @return the parts whose tags the contract lists
+	 */
+	private static List<Tagged> tagged(JSONObject contract)
+	{
+		List<Tagged> tagged = new ArrayList<>();
+		JSONArray parts = contract.getJSONArray("parts");
+		for (int i = 0; i < parts.length(); i++)
+		{
+			JSONObject part = parts.getJSONObject(i);
+			JSONArray tags = part.optJSONArray("tags");
+			if (tags == null)
+			{
+				continue;
+			}
+			Set<String> names = new HashSet<>();
+			for (int t = 0; t < tags.length(); t++)
+			{
+				names.add(tags.getString(t));
+			}
+			Set<String> classes = new HashSet<>();
+			JSONArray own = part.optJSONArray("classes");
+			for (int c = 0; own != null && c < own.length(); c++)
+			{
+				classes.add(own.getString(c));
+			}
+			String selector = part.optString("selector", "").trim();
+			String compound = selector.substring(selector.lastIndexOf(' ') + 1);
+			tagged.add(new Tagged(compound, classes, names));
+		}
+		return tagged;
+	}
+
+	/**
+	 * A part whose tags the contract lists, so that the element written may have another of them
+	 * than the fixture's.
+	 *
+	 * @param compound
+	 *            the last compound selector of the part
+	 * @param classes
+	 *            the classes it has in every state
+	 * @param tags
+	 *            the tags it may have
+	 */
+	private record Tagged(String compound, Set<String> classes, Set<String> tags)
+	{
+		boolean allows(Element expected, Element written)
+		{
+			return tags.contains(expected.getTagName()) && tags.contains(written.getTagName()) &&
+				is(expected) && is(written);
+		}
+
+		private boolean is(Element element)
+		{
+			Set<String> has = new HashSet<>(
+				Arrays.asList(element.getAttribute("class").trim().split("\\s+")));
+			return has.containsAll(classes) && new Served(compound, null, false).of(element);
+		}
 	}
 
 	/**
@@ -638,10 +701,11 @@ public final class ContractFixtures
 
 	private static void compare(Element expected, Element written, String where,
 		List<String> problems, Map<String, String> ids, List<Optional> optional,
-		List<Served> served)
+		List<Served> served, List<Tagged> tagged)
 	{
 		String name = expected.getTagName();
-		if (name.equals(written.getTagName()) == false)
+		if (name.equals(written.getTagName()) == false &&
+			tagged.stream().noneMatch(part -> part.allows(expected, written)))
 		{
 			problems.add(where + ": " + written.getTagName() + ", not " + name);
 			return;
@@ -712,7 +776,7 @@ public final class ContractFixtures
 		for (int i = 0; i < wantedChildren.size(); i++)
 		{
 			compare(wantedChildren.get(i), gotChildren.get(i), where, problems, ids, optional,
-				served);
+				served, tagged);
 		}
 	}
 

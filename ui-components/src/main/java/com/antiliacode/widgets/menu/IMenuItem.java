@@ -27,8 +27,8 @@ import com.antiliacode.widgets.icon.IIcon;
  * {@link IMenu} opens a submenu of its items instead, and a {@link MenuSeparator} is a line between
  * items.
  * <p>
- * The menu renders an item with a {@link MenuLinkPanel}: the link, with the icon and the label in
- * it and the tooltip as its title. An item of one's own returns any link of Wicket, such as a
+ * The menu renders an item as a {@link MenuLinkPanel} does: the link, with the icon and the label
+ * in it and the tooltip as its title. An item of one's own returns any link of Wicket, such as a
  * DownloadLink, or any other component on an {@code <a>}. The icon and whether the item shows, may
  * be chosen and is selected are models, read each time the menu renders, so that they may change.
  *
