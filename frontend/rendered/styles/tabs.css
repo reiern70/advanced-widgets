@@ -302,6 +302,10 @@
 	background: currentColor;
 }
 
+.antilia-tabs-overflow .antilia-tabs-overflow-mark[hidden] {
+	display: none;
+}
+
 /* a panel the page renders when its tab is first selected: room for the spinner while it comes */
 .antilia-tabs-panels > .antilia-tabs-panel[data-load] {
 	min-height: 4em;
@@ -374,6 +378,11 @@
 
 .antilia-tab[data-selected] > .antilia-tab-button {
 	font-weight: 600;
+}
+
+/* a tab a server writes is a link to the page at it, drawn as the button */
+a.antilia-tab-button {
+	text-decoration: none;
 }
 
 /* the buttons after the title take the room at its end */

@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Adapter, type Call, type CallPhase, type Fields, noServer, type Unsubscribe } from '../src/adapter.js';
 import { checkFixture, type Contract } from '../src/contract.js';
 import { startTabs as exported } from '../src/index.js';
-import { MARGIN, SELECT, startTabs } from '../src/tabs.js';
+import { CLOSE, CLOSING, MARGIN, SELECT, startTabs } from '../src/tabs.js';
 import tabs from '../contract/tabs.json';
 
 /** The fixtures, by their names. */
@@ -41,6 +41,7 @@ function fake() {
 	const stopped: string[] = [];
 	const server = {
 		takes: true,
+		events: [SELECT, CLOSE, CLOSING],
 		fires: true,
 		sent,
 		added,
@@ -54,7 +55,7 @@ function fake() {
 	};
 	server.adapter = {
 		...noServer,
-		takes: vi.fn((element: Element, event: string) => server.takes && event === SELECT && element.hasAttribute('data-antilia-tabs')),
+		takes: vi.fn((element: Element, event: string) => server.takes && server.events.includes(event) && element.hasAttribute('data-antilia-tabs')),
 		fire: vi.fn((element: Element, event: string, fields?: Fields) => {
 			sent.push({ element, event, fields });
 			return server.fires;
@@ -168,8 +169,8 @@ describe('the tabs a server writes', () => {
 		expect(exported).toBe(startTabs);
 	});
 
-	it('stay as the server wrote them while they fit: the contract\'s chosen and lazy states', () => {
-		for (const [name, state] of [['settings.html', 'chosen'], ['billing.html', 'chosen'], ['reports.html', 'lazy']]) {
+	it('stay as the server wrote them while they fit: the contract\'s chosen, lazy and editing states', () => {
+		for (const [name, state] of [['settings.html', 'chosen'], ['billing.html', 'chosen'], ['reports.html', 'lazy'], ['reports-stock.html', 'lazy'], ['editor.html', 'editing']]) {
 			stop?.();
 			page(fixture(name));
 			expect(markup()).toBe(fixture(name).trim());
@@ -708,5 +709,322 @@ describe('starting the tabs', () => {
 		click(link('billing', other));
 		expect(chosen(other)).toBe('billing');
 		stopOther();
+	});
+});
+
+function closer(key: string): HTMLButtonElement {
+	return document.querySelector<HTMLButtonElement>(`.antilia-tab[data-tab="${key}"] > .antilia-tab-close`)!;
+}
+
+function tabOf(key: string, root: ParentNode = document): HTMLElement {
+	return root.querySelector<HTMLElement>(`.antilia-tab[data-tab="${key}"]`)!;
+}
+
+function marked(key: string, root: ParentNode = document): boolean {
+	const tab = tabOf(key, root);
+	const shown = !tab.querySelector<HTMLElement>('.antilia-tab-mark')!.hidden;
+	expect(tab.classList.contains('antilia-tab-modified'), key).toBe(shown);
+	return shown;
+}
+
+function type(field: HTMLInputElement | HTMLTextAreaElement, value: string, event = 'input'): void {
+	field.value = value;
+	field.dispatchEvent(new Event(event, { bubbles: true }));
+}
+
+function middle(element: Element, button = 1): { down: MouseEvent; up: MouseEvent } {
+	const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button });
+	element.dispatchEvent(down);
+	const up = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button });
+	element.dispatchEvent(up);
+	return { down, up };
+}
+
+function closing(root: Element, tab: string): Call {
+	return Object.freeze({ element: root, event: CLOSE, fields: Object.freeze({ tab }) });
+}
+
+describe('the tabs a user closes', () => {
+	it('close a tab at once with its button, the next one chosen, and send its close: the contract\'s closed state', () => {
+		page(fixture('editor.html'));
+		const root = document.querySelector('[data-antilia-tabs]')!;
+		closer('notes').focus();
+
+		const event = click(closer('notes'));
+		expect(event.defaultPrevented).toBe(true);
+		expect(markup()).toBe(fixture('closed.html').trim());
+		expect(checkFixture(CONTRACT, 'closed', markup())).toEqual([]);
+		expect(document.activeElement).toBe(link('draft'));
+		expect(server.sent).toEqual([
+			{ element: root, event: CLOSE, fields: { tab: 'notes' } },
+			{ element: root, event: SELECT, fields: { tab: 'draft', from: 'notes' } }
+		]);
+	});
+
+	it('close a tab not shown with Delete, and with the middle button, the focus going to the tab shown', () => {
+		page(fixture('editor.html'));
+		tabOf('draft').setAttribute('data-modified', 'false');
+		link('draft').focus();
+
+		expect(press(link('draft'), 'Delete').defaultPrevented).toBe(true);
+		expect(tabOf('draft').hidden).toBe(true);
+		expect(chosen()).toBe('notes');
+		expect(document.activeElement).toBe(link('notes'));
+		expect(server.sent.map(({ event, fields }) => [event, fields])).toEqual([[CLOSE, { tab: 'draft' }]]);
+
+		const { down, up } = middle(tabOf('notes').querySelector('.antilia-tab-title')!);
+		expect(down.defaultPrevented).toBe(true);
+		expect(up.defaultPrevented).toBe(true);
+		expect(tabOf('notes').hidden).toBe(true);
+		expect(chosen()).toBe('report');
+		expect(shownPanels()).toEqual(['report']);
+		expect(server.sent.map(({ event, fields }) => [event, fields]).slice(1)).toEqual([
+			[CLOSE, { tab: 'notes' }],
+			[SELECT, { tab: 'report', from: 'notes' }]
+		]);
+	});
+
+	it('leave tabs without a close button, other keys and buttons, and closed tabs alone', () => {
+		page(fixture('editor.html'));
+
+		expect(press(link('help'), 'Delete').defaultPrevented).toBe(false);
+		expect(middle(link('help')).up.defaultPrevented).toBe(false);
+		expect(middle(link('notes'), 2).up.defaultPrevented).toBe(false);
+		expect(press(link('notes'), 'Delete', { ctrlKey: true }).defaultPrevented).toBe(false);
+		const taken = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 });
+		taken.preventDefault();
+		link('notes').dispatchEvent(taken);
+		expect(server.sent).toEqual([]);
+		expect(markup()).toBe(fixture('editor.html').trim());
+
+		click(closer('notes'));
+		click(closer('notes'));
+		press(link('notes'), 'Delete');
+		click(entry('notes'));
+		expect(server.sent.filter(({ event }) => event === CLOSE)).toHaveLength(1);
+		expect(chosen()).toBe('draft');
+	});
+
+	it('only send closing for a tab with changes, or one the server closes itself, which stay as they are', () => {
+		page(fixture('editor.html'));
+		const root = document.querySelector('[data-antilia-tabs]')!;
+
+		click(closer('draft'));
+		click(closer('report'));
+		type(document.querySelector('textarea')!, 'Buy bread');
+		press(link('notes'), 'Delete');
+		expect(server.sent).toEqual([
+			{ element: root, event: CLOSING, fields: { tab: 'draft', modified: true } },
+			{ element: root, event: CLOSING, fields: { tab: 'report', modified: false } },
+			{ element: root, event: CLOSING, fields: { tab: 'notes', modified: true } }
+		]);
+		expect(document.querySelectorAll('.antilia-tab[hidden]')).toHaveLength(0);
+		expect(chosen()).toBe('notes');
+	});
+
+	it('close nothing where the server takes no close, nor closing', () => {
+		server.events = [SELECT];
+		page(fixture('editor.html'));
+
+		click(closer('notes'));
+		click(closer('draft'));
+		click(closer('report'));
+		expect(server.sent).toEqual([]);
+		expect(markup()).toBe(fixture('editor.html').trim());
+	});
+
+	it('open a tab again whose close the server does not take, or the adapter cannot send', () => {
+		page(fixture('editor.html'));
+		const root = document.querySelector('[data-antilia-tabs]')!;
+		click(closer('notes'));
+
+		const refused = closing(root, 'notes');
+		server.moment(refused, 'start');
+		server.moment(refused, 'done');
+		expect(tabOf('notes').hidden).toBe(false);
+		expect(entry('notes').parentElement!.hidden).toBe(false);
+		expect(chosen()).toBe('draft');
+		expect(shownPanels()).toEqual(['draft']);
+
+		tabOf('draft').setAttribute('data-modified', 'false');
+		click(closer('draft'));
+		const call = closing(root, 'draft');
+		server.moment(call, 'success');
+		server.moment(call, 'done');
+		expect(tabOf('draft').hidden).toBe(true);
+		expect(chosen()).toBe('report');
+
+		server.fires = false;
+		click(closer('notes'));
+		expect(tabOf('notes').hidden).toBe(false);
+		expect(chosen()).toBe('report');
+		server.moment(closing(root, 'nowhere'), 'done');
+	});
+
+	it('keep the tab chosen since when a select ends refused and the tab shown before is closed', () => {
+		page(fixture('editor.html'));
+		const root = document.querySelector('[data-antilia-tabs]')!;
+		click(link('report'));
+		click(closer('notes'));
+
+		server.moment(select(root, 'report'), 'done');
+		expect(tabOf('notes').hidden).toBe(true);
+		expect(chosen()).toBe('report');
+	});
+
+	it('choose the next tab when an update takes out the shown one, not when it puts another in its place', async () => {
+		page(fixture('editor.html'));
+		const root = document.querySelector('[data-antilia-tabs]')!;
+		const notes = tabOf('notes');
+
+		server.removing.forEach((listener) => listener(notes));
+		notes.replaceWith(notes.cloneNode(true));
+		await Promise.resolve();
+		expect(server.sent).toEqual([]);
+
+		link('notes').focus();
+		server.removing.forEach((listener) => listener(tabOf('notes')));
+		tabOf('notes').remove();
+		await Promise.resolve();
+		expect(server.sent).toEqual([{ element: root, event: SELECT, fields: { tab: 'draft', from: 'notes' } }]);
+		expect(chosen()).toBe('draft');
+		expect(document.activeElement).toBe(link('draft'));
+		server.moment(select(root, 'draft'), 'done');
+		expect(chosen()).toBe('draft');
+
+		server.removing.forEach((listener) => listener(tabOf('help')));
+		server.removing.forEach((listener) => listener(root));
+		root.remove();
+		await Promise.resolve();
+		expect(server.sent).toHaveLength(1);
+	});
+
+	it('move the keys along the tabs that are not closed', () => {
+		page(fixture('editor.html'));
+		tabOf('draft').setAttribute('data-modified', 'false');
+		press(link('draft'), 'Delete');
+
+		press(link('notes'), 'ArrowRight');
+		expect(chosen()).toBe('report');
+		press(link('report'), 'ArrowLeft');
+		expect(chosen()).toBe('notes');
+		press(link('notes'), 'End');
+		expect(chosen()).toBe('help');
+	});
+
+	it('give the focus with Tab to the actions and the close button of the chosen tab only', () => {
+		page(fixture('editor.html'));
+		const controls = (key: string) => Array.from(tabOf(key).querySelectorAll<HTMLElement>('.antilia-tab-actions button, .antilia-tab-close'));
+
+		click(link('draft'));
+		expect(controls('draft').map((control) => control.tabIndex)).toEqual([0, 0]);
+		expect(controls('notes').map((control) => control.tabIndex)).toEqual([-1, -1]);
+		expect(controls('report').map((control) => control.tabIndex)).toEqual([-1]);
+		expect(click(tabOf('notes').querySelector('.antilia-tab-actions button')!).defaultPrevented).toBe(false);
+		expect(chosen()).toBe('draft');
+	});
+});
+
+describe('the mark of a tab', () => {
+	it('shows while the panel\'s fields have changes, and goes when they are as they were written', () => {
+		page(fixture('editor.html'));
+		const notes = document.querySelector('textarea')!;
+
+		const inMenu = entry('notes').querySelector<HTMLElement>('.antilia-tabs-overflow-mark')!;
+		type(notes, 'Buy bread');
+		expect(marked('notes')).toBe(true);
+		expect(inMenu.hidden).toBe(false);
+		type(notes, 'Buy milk', 'change');
+		expect(marked('notes')).toBe(false);
+		expect(inMenu.hidden).toBe(true);
+		expect(markup()).toBe(fixture('editor.html').trim());
+		expect(marked('draft')).toBe(true);
+		expect(marked('report')).toBe(false);
+	});
+
+	it('follows data-modified of the tab, of the panel and of the elements in it, and every kind of field', () => {
+		page(fixture('editor.html'));
+		const panel = document.getElementById('editor-report')!;
+		const total = panel.querySelector('input')!;
+
+		tabOf('report').setAttribute('data-modified', 'false');
+		type(total, '13');
+		expect(marked('report')).toBe(false);
+		tabOf('report').removeAttribute('data-modified');
+		type(total, '13');
+		expect(marked('report')).toBe(true);
+
+		panel.setAttribute('data-modified', 'false');
+		type(total, '14');
+		expect(marked('report')).toBe(false);
+		panel.innerHTML = '<div data-modified="false"><input value="1"></div><span data-modified="true"></span>';
+		type(panel.querySelector('input')!, '2');
+		expect(marked('report')).toBe(false);
+		panel.removeAttribute('data-modified');
+		type(panel.querySelector('input')!, '2');
+		expect(marked('report')).toBe(true);
+
+		panel.innerHTML = '<div data-modified="false"><span data-modified="true"></span><input value="1"></div>'
+			+ '<input type="checkbox"><input type="hidden" value="a"><select><option>a</option><option>b</option></select>'
+			+ '<select multiple><option selected>a</option><option>b</option></select><output></output>';
+		type(panel.querySelector('input')!, '2');
+		expect(marked('report')).toBe(false);
+		const checkbox = panel.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+		const hidden = panel.querySelector<HTMLInputElement>('input[type="hidden"]')!;
+		checkbox.checked = true;
+		checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(marked('report')).toBe(true);
+		checkbox.checked = false;
+		type(hidden, 'b');
+		expect(marked('report')).toBe(false);
+		const [single, multiple] = Array.from(panel.querySelectorAll('select'));
+		single.selectedIndex = 1;
+		single.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(marked('report')).toBe(true);
+		single.selectedIndex = 0;
+		multiple.options[1].selected = true;
+		multiple.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(marked('report')).toBe(true);
+		multiple.options[1].selected = false;
+		panel.querySelector('output')!.dispatchEvent(new Event('input', { bubbles: true }));
+		expect(marked('report')).toBe(false);
+	});
+
+	it('follows the fields of tabs in a panel for those tabs and the tabs around them', () => {
+		page(fixture('editor.html'));
+		const inner = fixture('editor.html').replaceAll('editor', 'inner');
+		document.getElementById('editor-report')!.insertAdjacentHTML('beforeend', inner);
+		const root = document.getElementById('inner')!;
+		server.added.forEach((listener) => listener(root));
+
+		type(root.querySelector('textarea')!, 'Buy bread');
+		expect(marked('notes', root)).toBe(true);
+		expect(marked('report')).toBe(true);
+		expect(marked('notes', document.getElementById('editor')!)).toBe(false);
+
+		document.body.insertAdjacentHTML('beforeend', '<input id="alone"><div class="antilia-tabs-panel"><input id="loose"></div>');
+		type(document.querySelector<HTMLInputElement>('#alone')!, 'x');
+		type(document.querySelector<HTMLInputElement>('#loose')!, 'x');
+		document.getElementById('editor-help')!.insertAdjacentHTML('beforeend', '<input id="unmarked">');
+		type(document.querySelector<HTMLInputElement>('#unmarked')!, 'x');
+		expect(server.sent).toEqual([]);
+	});
+});
+
+describe('an update of the tabs', () => {
+	it('shows the panel and the entry of the tab its list chooses, sending nothing', () => {
+		page(fixture('editor.html'));
+		const list = document.querySelector('.antilia-tabs-list')!;
+		tabOf('notes').removeAttribute('data-selected');
+		link('notes').setAttribute('aria-selected', 'false');
+		link('help').setAttribute('aria-selected', 'true');
+
+		server.added.forEach((listener) => listener(list));
+		expect(shownPanels()).toEqual(['help']);
+		expect(entry('help').getAttribute('aria-current')).toBe('true');
+		expect(tabOf('help').hasAttribute('data-selected')).toBe(true);
+		expect(link('help').tabIndex).toBe(0);
+		expect(closer('notes').tabIndex).toBe(-1);
+		expect(server.sent).toEqual([]);
 	});
 });

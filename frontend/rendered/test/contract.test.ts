@@ -203,8 +203,8 @@ describe('a server\'s event on a part', () => {
 	});
 
 	it('is no other event, nor on another part', () => {
-		expect(checkFixture(tabs, 'chosen', settings.replace(root, `${root} data-antilia-on-close="/settings?close"`)))
-			.toEqual(['root has data-antilia-on-close, which the contract does not name']);
+		expect(checkFixture(tabs, 'chosen', settings.replace(root, `${root} data-antilia-on-open="/settings?open"`)))
+			.toEqual(['root has data-antilia-on-open, which the contract does not name']);
 		expect(checkFixture(tabs, 'chosen', settings.replace('role="tablist"',
 			'role="tablist" data-antilia-on-select="/settings?select"')))
 			.toEqual(['list has data-antilia-on-select, which the contract does not name']);
