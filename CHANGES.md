@@ -47,6 +47,7 @@ What 11.0.0-RC12 has, and:
   any other link.
 - The style sheets, themes and looks move to `@antilia/rendered` (#213, #212), unchanged for users.
 - `@antilia/rendered` has the copy buttons' module for server-written markup, `startClipboard` (#213).
+- `@antilia/rendered`'s dialogs (#243): a close the answer leaves open is refused, `data-close-on-request` sends `closing` (`modified`), the backdrop may be a popover in the top layer, the last opened is on top, and the contract has the small and large sizes, dialogs without a title or a cross, and a form around the parts.
 - `@antilia/rendered`'s adapters tell of elements taken out and of calls, register what answers call, make modules' URLs (#217).
 - `@antilia/rendered` has the notifications' module for server-written markup, `startNotifications` (#213).
 - `@antilia/rendered` has the drop-downs' module for server-written markup, `startDropdowns`, and their contract (#213).

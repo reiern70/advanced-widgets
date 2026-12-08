@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type Adapter, type Call, type CallPhase, type Fields, noServer, type Unsubscribe } from '../src/adapter.js';
 import { checkFixture, type Contract } from '../src/contract.js';
-import { CLOSE, LENGTH, startDialogs } from '../src/dialog.js';
+import { CLOSE, CLOSING, LENGTH, startDialogs } from '../src/dialog.js';
 import { startDialogs as exported } from '../src/index.js';
 import dialog from '../contract/dialog.json';
 
@@ -54,7 +54,8 @@ function fake() {
 	};
 	server.adapter = {
 		...noServer,
-		takes: vi.fn((element: Element, event: string) => server.takes && event === CLOSE && element.hasAttribute('data-antilia-dialog')),
+		takes: vi.fn((element: Element, event: string) =>
+			server.takes && [CLOSE, CLOSING].includes(event) && element.hasAttribute('data-antilia-dialog')),
 		fire: vi.fn((element: Element, event: string, fields?: Fields) => {
 			sent.push({ element, event, fields });
 			return server.fires;
@@ -251,6 +252,17 @@ describe('the contract', () => {
 		expect(dialog.style.width).toBe('40em');
 		expect(dialog.classList.contains('modal-dialog-trap')).toBe(false);
 		expect(document.activeElement).toBe(document.body);
+	});
+
+	it('is kept by a dialog without a title, one without a cross, and one in a form, as the module leaves them', async () => {
+		for (const [state, name] of [['untitled', 'untitled.html'], ['uncrossed', 'uncrossed.html'], ['wizard', 'wizard.html']]) {
+			expect(checkFixture(CONTRACT, state, fixture(name))).toEqual([]);
+			await page(fixture(name));
+			expect(checkFixture(CONTRACT, state, markup())).toEqual([]);
+		}
+		expect(parts('wizard').dialog.getAttribute('aria-label')).toBeNull();
+		await page(fixture('untitled.html'));
+		expect(parts('confirm').dialog.getAttribute('aria-label')).toBe('Delete the contact?');
 	});
 
 	it('is kept by a dialog folded and unfolded by a double click on its header', async () => {
@@ -499,12 +511,40 @@ describe('closing', () => {
 		expect(document.activeElement).toBe(field);
 	});
 
-	it('keeps it hidden when the server took it, or while another close is on its way', async () => {
+	it('shows it again when the answer leaves it open, of the same opening, written again or not', async () => {
+		await page(fixture('open.html'));
+		const { cross, field } = parts();
+		field.focus();
+		cross.click();
+		server.moment(call(host()), 'success');
+		server.moment(call(host()), 'done');
+		expect(parts().overlay.hidden).toBe(false);
+		expect(document.activeElement).toBe(field);
+		// Written again, as Wicket does, in a new element of the same id.
+		parts().cross.click();
+		const closed = host();
+		const again = document.createElement('div');
+		again.innerHTML = fixture('open.html');
+		closed.replaceWith(again.firstElementChild!);
+		server.added.forEach((listener) => listener(host()));
+		await settle();
+		expect(parts().overlay.hidden).toBe(true);
+		server.moment(call(closed), 'done');
+		expect(parts().overlay.hidden).toBe(false);
+		expect(document.activeElement).toBe(parts().field);
+	});
+
+	it('keeps it hidden when the answer closed it or opened it anew, or while another close is on its way', async () => {
 		await page(fixture('open.html'));
 		parts().cross.click();
-		const taken = call(host());
-		server.moment(taken, 'success');
-		server.moment(taken, 'done');
+		await morph(host(), fixture('closed.html'));
+		server.moment(call(host()), 'done');
+		expect(host().innerHTML).toBe('');
+		await page(fixture('open.html'));
+		parts().cross.click();
+		const element = host();
+		element.setAttribute('data-antilia-dialog', '2');
+		server.moment(call(element), 'done');
 		expect(parts().overlay.hidden).toBe(true);
 		// Opened anew while a close is on its way, and closed again: the first refused waits for the second.
 		await page(fixture('open.html'));
@@ -538,6 +578,105 @@ describe('closing', () => {
 		element.remove();
 		server.moment(call(element), 'done');
 		expect(element.querySelector<HTMLElement>('.modal-dialog-overlay')!.hidden).toBe(true);
+	});
+});
+
+describe('asking the server to close', () => {
+	/** The dialog that asks, its body's field changed or not. */
+	async function asking(change = false): Promise<void> {
+		await page(fixture('open.html').replace('id="edit"', 'data-close-on-request="" id="edit"'));
+		if (change) {
+			parts().field.value = 'Ann';
+		}
+	}
+
+	it('stays shown and sends closing, by Escape, its cross, its closer and its backdrop, with no changes', async () => {
+		await asking();
+		const { cross, cancel, field, overlay } = parts();
+		host().setAttribute('data-close-on-click', '');
+		key(field, 'Escape');
+		cross.click();
+		cancel.click();
+		clickBackdrop(overlay);
+		expect(overlay.hidden).toBe(false);
+		expect(document.activeElement).toBe(field);
+		expect(server.sent.map(({ event, fields }) => [event, fields])).toEqual(
+			Array(4).fill([CLOSING, { modified: false }]));
+		server.moment(call(host(), CLOSING), 'done');
+		expect(overlay.hidden).toBe(false);
+	});
+
+	it('sends whether a field changed, or data-modified says so, as the tabs do', async () => {
+		await asking(true);
+		parts().cross.click();
+		expect(server.sent.at(-1)!.fields).toEqual({ modified: true });
+		parts().field.closest('label')!.setAttribute('data-modified', 'false');
+		parts().cross.click();
+		expect(server.sent.at(-1)!.fields).toEqual({ modified: false });
+		await asking();
+		parts().dialog.querySelector('.modal-dialog-footer')!.setAttribute('data-modified', '');
+		parts().cross.click();
+		expect(server.sent.at(-1)!.fields).toEqual({ modified: true });
+	});
+
+	it('sends nothing where the server takes no closing', async () => {
+		await asking();
+		server.takes = false;
+		parts().cross.click();
+		expect(server.sent).toEqual([]);
+		expect(parts().overlay.hidden).toBe(false);
+	});
+});
+
+describe('the dialog on top', () => {
+	it('is the last opened, wherever it is in the page', async () => {
+		const second = fixture('open.html').replaceAll('edit', 'second').replace('New contact', 'Second');
+		await page(fixture('open.html') + second);
+		expect(document.activeElement).toBe(parts('second').field);
+		await morph(host(), fixture('open.html').replace('data-antilia-dialog="1"', 'data-antilia-dialog="2"'));
+		expect(document.activeElement).toBe(parts().field);
+		expect(parts().dialog.classList.contains('modal-dialog-trap')).toBe(true);
+		expect(parts('second').dialog.classList.contains('modal-dialog-trap')).toBe(false);
+		key(parts().field, 'Escape');
+		expect(server.sent.map(({ element }) => element.id)).toEqual(['edit']);
+		expect(document.activeElement).toBe(parts('second').field);
+	});
+
+	it('is shown in the top layer over those opened before, a backdrop written again coming back under it', async () => {
+		const open = new WeakSet<Element>();
+		const shown: string[] = [];
+		const matches = Element.prototype.matches;
+		vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
+			return selector === ':popover-open' ? open.has(this) : matches.call(this, selector);
+		});
+		Object.assign(HTMLElement.prototype, {
+			showPopover(this: HTMLElement) {
+				open.add(this);
+				shown.push(this.parentElement!.id);
+			},
+			hidePopover(this: HTMLElement) {
+				open.delete(this);
+				shown.push(`-${this.parentElement!.id}`);
+			}
+		});
+		try {
+			const withPopover = (html: string): string => html.replace('class="modal-dialog-overlay"', 'class="modal-dialog-overlay" popover="manual"');
+			const second = withPopover(fixture('open.html').replaceAll('edit', 'second'));
+			await page(withPopover(fixture('open.html')) + second + fixture('open-options.html'));
+			expect(shown).toEqual(['edit', 'second']);
+			shown.length = 0;
+			await morph(host(), withPopover(fixture('open.html')));
+			expect(shown).toEqual(['edit', '-second', 'second']);
+			shown.length = 0;
+			parts('second').cross.click();
+			expect(shown).toEqual(['-second']);
+			server.moment(call(host('second')), 'done');
+			expect(shown).toEqual(['-second', 'second']);
+			expect(open.has(parts().overlay)).toBe(true);
+		} finally {
+			delete (HTMLElement.prototype as Partial<HTMLElement>).showPopover;
+			delete (HTMLElement.prototype as Partial<HTMLElement>).hidePopover;
+		}
 	});
 });
 
