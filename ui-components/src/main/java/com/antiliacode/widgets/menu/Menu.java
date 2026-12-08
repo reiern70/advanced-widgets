@@ -327,6 +327,7 @@ public class Menu extends Panel
 		}
 		trigger.add(MenuLinkPanel.newIcon("icon", submenu));
 		trigger.add(MenuLinkPanel.newLabel("label", submenu));
+		trigger.add(MenuLinkPanel.newBadge("badge", submenu));
 		fragment.add(trigger);
 
 		WebMarkupContainer list = new WebMarkupContainer("list")

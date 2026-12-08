@@ -144,4 +144,19 @@ describe('Menu', () => {
 		expect(byText(container, 'Markup')
 			.querySelector('.antilia-menu-icon svg[data-icon="markup"]')).not.toBeNull();
 	});
+
+	it('writes a badge after the label, and none when it is empty', () => {
+		const { container } = render(Menu, { props: { orientation: 'vertical', items: [
+			{ id: 'waiting', label: 'Requests', badge: 3, href: '#waiting' },
+			{ id: 'none', label: 'None', badge: '', href: '#none' },
+			{ id: 'plain', label: 'Plain', href: '#plain' }
+		] } });
+
+		const badge = byText(container, 'Requests').lastElementChild!;
+		expect(badge.className).toBe('antilia-menu-badge');
+		expect(badge.textContent).toBe('3');
+		expect(badge.previousElementSibling!.className).toBe('antilia-menu-label');
+		expect(byText(container, 'None').querySelector('.antilia-menu-badge')).toBeNull();
+		expect(byText(container, 'Plain').querySelector('.antilia-menu-badge')).toBeNull();
+	});
 });

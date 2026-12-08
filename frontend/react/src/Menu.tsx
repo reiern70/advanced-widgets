@@ -35,6 +35,11 @@ export interface MenuItem {
 	 * the page trusts, never text from users or data.
 	 */
 	iconMarkup?: string;
+	/**
+	 * A short mark after the label, such as how many things wait where the item leads; none when
+	 * left out or empty. It never shrinks, so a long label wraps or is cut before it is.
+	 */
+	badge?: string | number;
 	/** The tooltip of the item, its title. */
 	tooltip?: string;
 	/** Where the item leads: it is a link then. */
@@ -153,6 +158,8 @@ export const Menu = forwardRef<MenuHandle, MenuProps>(function Menu(props, ref) 
 				dangerouslySetInnerHTML={{ __html: entry.iconMarkup }} /> :
 				entry.icon && <span className={partClasses(look, 'menu-icon')}>{entry.icon}</span>}
 			<span className={partClasses(look, 'menu-label')}>{entry.label}</span>
+			{entry.badge != null && entry.badge !== '' &&
+				<span className={partClasses(look, 'menu-badge')}>{entry.badge}</span>}
 		</>;
 		const disabled = entry.disabled ? 'true' : undefined;
 		let link: ReactNode;

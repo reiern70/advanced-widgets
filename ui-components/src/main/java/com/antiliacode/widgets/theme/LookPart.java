@@ -393,6 +393,7 @@ public enum LookPart
 	MENU_LINK(LookAspect.BASE),
 	MENU_ICON(LookAspect.BASE),
 	MENU_LABEL(LookAspect.BASE),
+	MENU_BADGE(LookAspect.BASE),
 	MENU_SUBMENU(LookAspect.BASE),
 	MENU_SUBMENU_ITEM(LookAspect.BASE),
 	MENU_SUBMENU_LINK(LookAspect.BASE),

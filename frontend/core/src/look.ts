@@ -460,6 +460,7 @@ const PARTS = {
 	'menu-link': ['base', 'antilia-menu-link', 'nav-link', ''],
 	'menu-icon': ['base', 'antilia-menu-icon', '', ''],
 	'menu-label': ['base', 'antilia-menu-label', '', ''],
+	'menu-badge': ['base', 'antilia-menu-badge', '', ''],
 	'menu-submenu': ['base', 'antilia-menu-submenu', 'dropdown-menu',
 		'menu bg-base-100 rounded-box'],
 	'menu-submenu-item': ['base', 'antilia-menu-submenu-item', '', ''],

@@ -24,7 +24,8 @@
  *
  * The item of the page shown is marked aria-current and antilia-menu-current, the items whose
  * submenus hold it antilia-menu-current-parent; an item with a submenu shows an arrow, pointing
- * where the submenu opens.
+ * where the submenu opens. An item may have a badge after its label (antilia-menu-badge), such as
+ * how many things wait; a bar down the side wraps its long labels.
  */
 
 .antilia-menu {
@@ -144,6 +145,36 @@
 
 .antilia-menu-label {
 	flex: 1 1 auto;
+	min-width: 0;
+}
+
+/* a bar down the side, and the submenus opening in place in it, keep to its width: a long label
+   wraps onto more lines, breaking a word longer than the row, instead of running past its edge;
+   a bar along the top and the submenus popping up keep each item on one line */
+.antilia-menu-vertical .antilia-menu-link,
+.antilia-menu-vertical.antilia-menu-inline .antilia-menu-submenu-link {
+	white-space: normal;
+}
+
+.antilia-menu-vertical .antilia-menu-label {
+	overflow-wrap: anywhere;
+}
+
+/* the badge after the label, such as how many things wait: a small pill that never shrinks, so
+   the label wraps or is cut before it is */
+.antilia-menu-badge {
+	flex: none;
+	box-sizing: border-box;
+	min-width: 1.6em;
+	padding: 0.1em 0.5em;
+	border-radius: 999px;
+	background: var(--antilia-theme-primary, #1d4ed8);
+	color: var(--antilia-theme-on-primary, #ffffff);
+	font-size: 0.75em;
+	font-weight: 600;
+	line-height: 1.4;
+	text-align: center;
+	white-space: nowrap;
 }
 
 /* the labels of a submenu, or of a bar down the side, line up, the items without an icon keeping
@@ -284,6 +315,12 @@
 .antilia-menu-pills .antilia-menu-submenu-link.antilia-menu-current {
 	background: var(--antilia-theme-primary, #1d4ed8);
 	color: var(--antilia-theme-on-primary, #ffffff);
+}
+
+/* the badge of the current pill, filled with the primary color, the other way round */
+.antilia-menu-pills :is(.antilia-menu-current, .antilia-menu-current-parent) > .antilia-menu-badge {
+	background: var(--antilia-theme-on-primary, #ffffff);
+	color: var(--antilia-theme-primary, #1d4ed8);
 }
 
 /* underline: plain, the current one underlined in the primary color; on the left down the side */

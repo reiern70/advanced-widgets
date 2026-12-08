@@ -977,6 +977,13 @@
 	color: var(--bs-nav-pills-link-active-color);
 }
 
+/* the badge of the active pill, in Bootstrap's colors of it the other way round */
+.antilia-look-bootstrap .nav-pills > .antilia-menu-item >
+	:is(.active, .antilia-menu-current-parent).nav-link > .antilia-menu-badge {
+	background: var(--bs-nav-pills-link-active-color);
+	color: var(--bs-nav-pills-link-active-bg);
+}
+
 .antilia-look-bootstrap .nav-underline > .antilia-menu-item >
 	.antilia-menu-current-parent.nav-link:not(.active) {
 	border-bottom-color: currentcolor;

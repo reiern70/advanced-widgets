@@ -317,16 +317,24 @@ public class MenusPage extends DemoPage
 			new SubMenu(label).add(entry.items().stream().map(each -> item(each, here, leaf))
 				.toArray(IMenuItem[]::new));
 		item.setIcon(entry.icon()).setEnabled(!entry.disabled());
-		if (hasTooltip(entry.name()))
+		if (has(entry.name() + ".tooltip"))
 		{
 			item.setTooltip(new ResourceModel(entry.name() + ".tooltip"));
+		}
+		if (has(entry.name() + ".badge"))
+		{
+			item.setBadge(new ResourceModel(entry.name() + ".badge"));
 		}
 		return item;
 	}
 
-	private boolean hasTooltip(String name)
+	/**
+	 * @return whether the page has a text under the key, such as the tooltip or the badge of an
+	 *         item
+	 */
+	private boolean has(String key)
 	{
-		return !getString(name + ".tooltip", null, "").isEmpty();
+		return !getString(key, null, "").isEmpty();
 	}
 
 	/**
@@ -466,7 +474,7 @@ public class MenusPage extends DemoPage
 		for (String name : names)
 		{
 			texts.put(name, getString(name));
-			if (hasTooltip(name))
+			if (has(name + ".tooltip"))
 			{
 				texts.put(name + ".tooltip", getString(name + ".tooltip"));
 			}
@@ -600,8 +608,9 @@ public class MenusPage extends DemoPage
 
 	/**
 	 * An item of the menus of the demo, which the page and the apps make theirs of: its name, the
-	 * key of its label, and of its tooltip under name.tooltip; its icon, what it does, whether it is
-	 * disabled and the items of its submenu. A separator has no name.
+	 * key of its label, of its tooltip under name.tooltip and, in the page, of its badge under
+	 * name.badge; its icon, what it does, whether it is disabled and the items of its submenu. A
+	 * separator has no name.
 	 */
 	record Entry(String name, IIcon icon, Kind kind, boolean disabled, List<Entry> items)
 		implements Serializable

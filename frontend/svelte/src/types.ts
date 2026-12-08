@@ -99,6 +99,11 @@ export interface MenuItem {
 	 * the page trusts, never text from users or data.
 	 */
 	iconMarkup?: string;
+	/**
+	 * A short mark after the label, such as how many things wait where the item leads; none when
+	 * left out or empty. It never shrinks, so a long label wraps or is cut before it is.
+	 */
+	badge?: string | number;
 	/** The tooltip of the item, its title. */
 	tooltip?: string;
 	/** Where the item leads: it is a link then. */

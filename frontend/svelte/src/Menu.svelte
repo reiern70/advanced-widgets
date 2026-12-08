@@ -94,7 +94,8 @@
 	function follow(entries: MenuEntry[]): void {
 		entries.forEach((entry) => {
 			if (!('separator' in entry)) {
-				void [entry.id, entry.label, entry.current, entry.disabled, entry.class, entry.href];
+				void [entry.id, entry.label, entry.badge, entry.current, entry.disabled, entry.class,
+					entry.href];
 				follow(entry.items ?? []);
 			}
 		});
@@ -128,6 +129,7 @@
 	{:else if typeof item.icon === 'function'}<span class={partClasses(look, 'menu-icon')}>{@render item.icon()}</span>
 	{:else if item.icon}<span class={partClasses(look, 'menu-icon')}>{item.icon}</span>{/if}
 	<span class={partClasses(look, 'menu-label')}>{item.label}</span>
+	{#if item.badge != null && item.badge !== ''}<span class={partClasses(look, 'menu-badge')}>{item.badge}</span>{/if}
 {/snippet}
 
 {#snippet list(entries: MenuEntry[], depth: number)}

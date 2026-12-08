@@ -27,10 +27,11 @@ import com.antiliacode.widgets.icon.IIcon;
  * {@link IMenu} opens a submenu of its items instead, and a {@link MenuSeparator} is a line between
  * items.
  * <p>
- * The menu renders an item with a {@link MenuLinkPanel}: the link, with the icon and the label in
- * it and the tooltip as its title. An item of one's own returns any link of Wicket, such as a
- * DownloadLink, or any other component on an {@code <a>}. The icon and whether the item shows, may
- * be chosen and is selected are models, read each time the menu renders, so that they may change.
+ * The menu renders an item with a {@link MenuLinkPanel}: the link, with the icon, the label and
+ * the badge in it and the tooltip as its title. An item of one's own returns any link of Wicket,
+ * such as a DownloadLink, or any other component on an {@code <a>}. The icon, the badge and whether
+ * the item shows, may be chosen and is selected are models, read each time the menu renders, so
+ * that they may change.
  *
  * @since 11.0.0
  */
@@ -54,6 +55,17 @@ public interface IMenuItem extends IDetachable
 	 *         one icon or another; {@code null}, the default, or a model of {@code null} for none
 	 */
 	default IModel<IIcon> getIcon()
+	{
+		return null;
+	}
+
+	/**
+	 * @return a short mark after the label, such as how many things wait where the item leads,
+	 *         read each time the menu renders; {@code null}, the default, or a model of
+	 *         {@code null} or of an empty text for none. It never shrinks, so a long label wraps
+	 *         or is cut before it is.
+	 */
+	default IModel<String> getBadge()
 	{
 		return null;
 	}

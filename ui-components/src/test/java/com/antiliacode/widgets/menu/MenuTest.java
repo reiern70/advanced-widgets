@@ -341,6 +341,34 @@ class MenuTest extends WicketTestCase
 	}
 
 	@Test
+	void writesTheBadgeOfAnItemAfterItsLabelReadEachTimeItRenders()
+	{
+		Model<String> waiting = Model.of("3");
+		MenuItem requests = AjaxMenuItem.of(Model.of("Requests"), target -> {}).setBadge(waiting);
+		SubMenu more = new SubMenu(Model.of("More"))
+			.add(LinkMenuItem.of(Model.of("Plain"), () -> {}));
+		more.setBadge("new");
+		Menu menu = new Menu("menu", List.of(requests, more))
+			.setOrientation(MenuOrientation.VERTICAL);
+		tester.startPage(new TestPage(menu));
+
+		String link = tagAt(bar(0) + ":link").getValue();
+		assertTrue(link.contains("class=\"antilia-menu-label\">Requests</span><span"));
+		assertTrue(link.endsWith("class=\"antilia-menu-badge\">3</span>"), "after the label");
+		assertTrue(tagAt(bar(1) + ":trigger").getValue()
+			.endsWith("class=\"antilia-menu-badge\">new</span>"));
+		assertFalse(tester.getLastResponseAsString().contains(">Plain</span><span"));
+
+		waiting.setObject("");
+		tester.startPage(new TestPage(menu));
+		assertFalse(tagAt(bar(0) + ":link").getValue().contains("antilia-menu-badge"));
+
+		waiting.setObject(null);
+		tester.startPage(new TestPage(menu));
+		assertFalse(tagAt(bar(0) + ":link").getValue().contains("antilia-menu-badge"));
+	}
+
+	@Test
 	void leavesOutTheItemsThatDoNotShowAndTheSubmenusNoneOfWhoseItemsDo()
 	{
 		SubMenu empty = new SubMenu(Model.of("Empty")).add(MenuSeparator.INSTANCE,
@@ -385,12 +413,15 @@ class MenuTest extends WicketTestCase
 	{
 		CountingModel label = new CountingModel("Counted");
 		CountingModel tooltip = new CountingModel("Tip");
+		CountingModel badge = new CountingModel("2");
 		SubMenu file = new SubMenu(Model.of("File")).add(LinkMenuItem.of(label, () -> {}));
 		file.setTooltip(tooltip);
+		file.setBadge(badge);
 		tester.startPage(new TestPage(new Menu("menu", List.of(file))));
 
 		assertTrue(label.detached > 0);
 		assertTrue(tooltip.detached > 0);
+		assertTrue(badge.detached > 0);
 	}
 
 	@Test

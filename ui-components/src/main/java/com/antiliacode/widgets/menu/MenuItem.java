@@ -20,10 +20,10 @@ import org.apache.wicket.util.lang.Args;
 import com.antiliacode.widgets.icon.IIcon;
 
 /**
- * The base of the items of ui-components: the label, and the tooltip, the icon and whether the
- * item shows, may be chosen and is selected, which the setters change. The icon and the flags are
- * models, read each time the menu renders, so that they may change: an item enabled while a form
- * is valid, say, or showing one icon or another.
+ * The base of the items of ui-components: the label, and the tooltip, the icon, the badge and
+ * whether the item shows, may be chosen and is selected, which the setters change. The icon, the
+ * badge and the flags are models, read each time the menu renders, so that they may change: an
+ * item enabled while a form is valid, say, or showing one icon or another.
  *
  * @since 11.0.0
  */
@@ -36,6 +36,8 @@ public abstract class MenuItem implements IMenuItem
 	private IModel<String> tooltip;
 
 	private IModel<IIcon> icon;
+
+	private IModel<String> badge;
 
 	private IModel<Boolean> visible = ALWAYS;
 
@@ -101,6 +103,35 @@ public abstract class MenuItem implements IMenuItem
 	public MenuItem setIcon(IIcon icon)
 	{
 		return setIcon(icon == null ? null : Model.of(icon));
+	}
+
+	@Override
+	public IModel<String> getBadge()
+	{
+		return badge;
+	}
+
+	/**
+	 * @param badge
+	 *            a short mark after the label, such as how many things wait, read each time the
+	 *            menu renders; {@code null}, or a model of {@code null} or of an empty text, for
+	 *            none
+	 * @return {@code this}
+	 */
+	public MenuItem setBadge(IModel<String> badge)
+	{
+		this.badge = badge;
+		return this;
+	}
+
+	/**
+	 * @param badge
+	 *            a short mark after the label, always the same; {@code null} for none
+	 * @return {@code this}
+	 */
+	public MenuItem setBadge(String badge)
+	{
+		return setBadge(badge == null ? null : Model.of(badge));
 	}
 
 	@Override
@@ -198,6 +229,10 @@ public abstract class MenuItem implements IMenuItem
 		if (icon != null)
 		{
 			icon.detach();
+		}
+		if (badge != null)
+		{
+			badge.detach();
 		}
 		visible.detach();
 		enabled.detach();

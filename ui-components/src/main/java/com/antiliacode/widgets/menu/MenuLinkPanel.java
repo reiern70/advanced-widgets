@@ -21,6 +21,7 @@ import org.apache.wicket.markup.html.panel.Panel;
 import org.apache.wicket.model.IComponentAssignedModel;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.util.lang.Args;
+import org.apache.wicket.util.string.Strings;
 
 import com.antiliacode.widgets.icon.IIcon;
 import com.antiliacode.widgets.theme.LookBehavior;
@@ -28,7 +29,7 @@ import com.antiliacode.widgets.theme.LookPart;
 
 /**
  * The link of an {@link IMenuItem}, the one the item {@link IMenuItem#getLink(String) creates},
- * with the icon of the item and its label in it and its tooltip as its title. It shows while the
+ * with the icon of the item, its label and its badge in it and its tooltip as its title. It shows while the
  * item {@link IMenuItem#isVisible() does} and is enabled while the item {@link IMenuItem#isEnabled()
  * is}. {@link Menu} renders its items with it; it serves wherever the link of an item is wanted on
  * its own, in a toolbar for example.
@@ -66,6 +67,7 @@ public class MenuLinkPanel extends Panel
 		add(link);
 		container.add(newIcon("icon", item));
 		container.add(newLabel("label", item));
+		container.add(newBadge("badge", item));
 		IModel<String> tooltip = item.getTooltip();
 		if (tooltip != null)
 		{
@@ -142,6 +144,29 @@ public class MenuLinkPanel extends Panel
 	public static Component newLabel(String id, IMenuItem item)
 	{
 		return new Label(id, item.getLabel()).add(new LookBehavior(LookPart.MENU_LABEL));
+	}
+
+	/**
+	 * @param id
+	 *            component id
+	 * @param item
+	 *            an item
+	 * @return the badge of the item, after its label, read each time it renders; hidden when the
+	 *         item has none
+	 */
+	public static Component newBadge(String id, IMenuItem item)
+	{
+		return new Label(id, item.getBadge())
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onConfigure()
+			{
+				super.onConfigure();
+				setVisible(!Strings.isEmpty(getDefaultModelObjectAsString()));
+			}
+		}.add(new LookBehavior(LookPart.MENU_BADGE));
 	}
 
 	/**
