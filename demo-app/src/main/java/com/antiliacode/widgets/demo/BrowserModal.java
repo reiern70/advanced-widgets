@@ -27,12 +27,11 @@ import org.apache.wicket.request.resource.ResourceReference;
 import com.antiliacode.widgets.modal.Modal;
 
 /**
- * A dialog in the markup, look and behaviors of the {@link Modal} of ui-components, opened and
- * closed in the browser alone: the page renders it hidden, and a click on any element with
- * {@code data-browser-modal} naming its markup id opens it, without a request to the server, so
- * a stateless page stays stateless. The script of the {@link Modal} runs it: Escape, the × and a
- * click around it close it, its title drags it and a double click folds it, and the focus stays in
- * it while it is open.
+ * A dialog in the classes and look of the {@link Modal} of ui-components, opened and closed in the
+ * browser alone: a native {@code <dialog>}, which a click on any element with
+ * {@code data-browser-modal} naming its markup id opens, without a request to the server, so a
+ * stateless page stays stateless. Escape, the × and a click around it close it, and the focus
+ * stays in it while it is open.
  * <p>
  * Its body is {@link #newBody(String)}, its footer {@link #newFooter(String)}, none by default.
  */
@@ -62,11 +61,21 @@ public abstract class BrowserModal extends Panel
 		super(id, title);
 		this.width = width;
 		setOutputMarkupId(true);
-		WebMarkupContainer overlay = new WebMarkupContainer("overlay");
-		overlay.setOutputMarkupId(true);
-		add(overlay);
 		Label titleLabel = new Label("title", title);
 		titleLabel.setOutputMarkupId(true);
+		WebMarkupContainer overlay = new WebMarkupContainer("overlay")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onComponentTag(ComponentTag tag)
+			{
+				super.onComponentTag(tag);
+				tag.put("aria-labelledby", titleLabel.getMarkupId());
+			}
+		};
+		overlay.setOutputMarkupId(true);
+		add(overlay);
 		overlay.add(titleLabel);
 		overlay.add(new WebMarkupContainer("close")
 		{
@@ -116,7 +125,6 @@ public abstract class BrowserModal extends Panel
 	protected void onComponentTag(ComponentTag tag)
 	{
 		super.onComponentTag(tag);
-		tag.put("hidden", "hidden");
 		tag.put("data-modal-width", width);
 	}
 

@@ -250,8 +250,7 @@ class WizardPageTest
 			String.valueOf(tag.getAttribute("class")).contains("antilia-wizard-cancel"), false)
 			.size(),
 			"Cancel closes the dialog as its close button does");
-		tester.assertContains("Wicket.Modal.isModified\\(dialog\\) \\|\\| " +
-			"window.confirm\\(\"Discard what was entered so far\\?\"\\)");
+		tester.assertContains("data-close-on-request=\"\"");
 		assertTrue(TagTester.createTags(tester.getLastResponseAsString(),
 			tag -> tag.getAttribute(ModalWizard.MODIFIED_ATTRIBUTE) != null, false).isEmpty(),
 			"nothing entered yet");
@@ -262,9 +261,15 @@ class WizardPageTest
 				ModalWizard.MODIFIED_ATTRIBUTE) != null, false).get(0)
 			.getAttribute(ModalWizard.MODIFIED_ATTRIBUTE), "the answer to couplet 1 is held");
 
-		// the browser asked, and the user said to discard: Escape, the close button or Cancel
+		// Escape, the close button or Cancel with changes: the Modal asks, and the user discards
+		tester.getRequest().setParameter("event", "closing");
+		tester.getRequest().setParameter("modified", "true");
 		tester.executeBehavior(modal("key").getBehaviors(
 			org.apache.wicket.ajax.AbstractDefaultAjaxBehavior.class).get(0));
+		assertTrue(modal("key").isOpen());
+		tester.assertContains("Discard what was entered so far\\?");
+		tester.executeAjaxEvent(modal("key").getPageRelativePath() +
+			":confirm:overlay:dialog:content:footer:buttons:2", "click");
 
 		assertFalse(modal("key").isOpen());
 		assertEquals(List.of("The identification was cancelled."), tester.getMessages(

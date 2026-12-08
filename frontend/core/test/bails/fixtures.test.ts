@@ -24,10 +24,8 @@ import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import type { BailsApi } from '../../src/bails/host.js';
 import type { Rows, TableOptions } from '../../src/bails/widgets/data-table.js';
-import type { DialogSettings } from '../../src/bails/widgets/dialog.js';
 import dataTableRows from '../../src/bails/fixtures/data-table-rows.json';
 import dataTable from '../../src/bails/fixtures/data-table.json';
-import dialog from '../../src/bails/fixtures/dialog.json';
 
 /** The keys of T it cannot do without, not those of its index signature, as Record<string, string> has. */
 type RequiredKeys<T> = keyof {
@@ -57,8 +55,7 @@ type Cases<T, F> = { [C in keyof F]: Known<T, F[C]> };
 /** The fixtures, by their names, each checked against its type. */
 const FIXTURES: Record<string, Record<string, unknown>> = {
 	'data-table': dataTable satisfies Cases<TableOptions, typeof dataTable>,
-	'data-table-rows': dataTableRows satisfies Cases<Rows, typeof dataTableRows>,
-	dialog: dialog satisfies Cases<DialogSettings, typeof dialog>
+	'data-table-rows': dataTableRows satisfies Cases<Rows, typeof dataTableRows>
 };
 
 /** The options of a fixture's case as an attribute's value. */
@@ -80,23 +77,6 @@ const PAGES: Record<string, { markup: (attribute: string, options: never) => str
 		started: () => {
 			expect(document.querySelector('table')!.getAttribute('data-antilia')).toBe('data-table');
 		}
-	},
-	dialog: {
-		markup: (attribute, options: DialogSettings) =>
-			`<div id="edit" class="dialog-theme-default" data-antilia="dialog" data-antilia-options='${attribute}'>` +
-			(options.open
-				? '<div class="modal-dialog-overlay"><div class="modal-dialog" role="dialog" aria-modal="true">' +
-					'<div class="modal-dialog-content"><div class="modal-dialog-header">' +
-					'<h2 class="modal-dialog-title">Edit</h2><button type="button" class="modal-dialog-close">×</button>' +
-					'</div><div class="modal-dialog-body"><input id="edit-field"></div></div></div></div>'
-				: '') +
-			'</div>',
-		started: (options: DialogSettings) => {
-			expect(document.querySelector('.modal-dialog-overlay') !== null).toBe(options.open);
-			if (options.open && options.closeLabel) {
-				expect(document.querySelector('.modal-dialog-close')!.getAttribute('title')).toBe(options.closeLabel);
-			}
-		}
 	}
 };
 
@@ -110,10 +90,7 @@ const bails: BailsApi = {
 
 /** The mounter, once the modules of every widget defined their widgets. */
 async function mounter() {
-	await Promise.all([
-		import('../../src/bails/widgets/data-table.js'),
-		import('../../src/bails/widgets/dialog.js')
-	]);
+	await import('../../src/bails/widgets/data-table.js');
 	return (await import('../../src/bails/mount.js')).mounter;
 }
 

@@ -62,15 +62,16 @@ class BrowserModalBrowserTest extends FrameworkAppsTestCase
 		// the focus goes into the dialog
 		wait.until(d -> (Boolean)((org.openqa.selenium.JavascriptExecutor)d).executeScript(
 			"return document.getElementById(arguments[0]).contains(document.activeElement);", id));
-		// shown in the layer at the end of the body, above the whole page
-		assertFalse(driver.findElements(By.cssSelector(".antilia-layer #" + id)).isEmpty());
+		// a modal <dialog>, in the top layer, above the whole page
+		assertTrue((Boolean)((org.openqa.selenium.JavascriptExecutor)driver).executeScript(
+			"return document.querySelector('#' + arguments[0] + ' dialog').matches(':modal');", id));
 	}
 
 	private void waitClosed(String id)
 	{
 		wait.until(d -> !dialog(id).isDisplayed());
-		// closed, it is back in its place
-		assertTrue(driver.findElements(By.cssSelector(".antilia-layer #" + id)).isEmpty());
+		assertFalse((Boolean)((org.openqa.selenium.JavascriptExecutor)driver).executeScript(
+			"return document.querySelector('#' + arguments[0] + ' dialog').open;", id));
 	}
 
 	@ParameterizedTest

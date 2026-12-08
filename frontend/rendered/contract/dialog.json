@@ -193,6 +193,15 @@
 			"selector": "[data-modal-close]"
 		},
 		{
+			"name": "confirm",
+			"in": "root",
+			"selector": ":scope > [data-antilia-dialog]",
+			"required": false,
+			"attributes": {
+				"data-antilia-dialog": { "required": true }
+			}
+		},
+		{
 			"name": "form",
 			"in": "content",
 			"selector": ":scope > form.modal-dialog-form",
@@ -231,7 +240,7 @@
 	"states": {
 		"closed": { "fixtures": ["closed.html"], "parts": ["root"], "absent": ["overlay"] },
 		"open": {
-			"fixtures": ["open.html", "open-options.html"],
+			"fixtures": ["open.html", "open-options.html", "open-content.html"],
 			"parts": [
 				"root", "overlay", "dialog", "dialog-sized", "content", "title", "close", "overlay-shown",
 				"dialog-labelled"
@@ -320,9 +329,17 @@
 			"fixtures": ["uncrossed.html"],
 			"parts": [
 				"root", "overlay", "overlay-popover", "dialog", "dialog-large", "dialog-labelled", "content", "header", "title",
-				"body", "footer", "closer", "overlay-shown"
+				"body", "footer", "closer", "overlay-shown", "confirm"
 			],
 			"absent": ["close", "overlay-hidden", "form"]
+		},
+		"confirming": {
+			"fixtures": ["confirming.html"],
+			"parts": [
+				"root", "overlay", "overlay-popover", "dialog", "dialog-medium", "dialog-labelled", "content", "header", "title",
+				"close", "close-titled", "body", "overlay-shown", "confirm"
+			],
+			"absent": ["overlay-hidden", "form"]
 		},
 		"wizard": {
 			"fixtures": ["wizard.html"],

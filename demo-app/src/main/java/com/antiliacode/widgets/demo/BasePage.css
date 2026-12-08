@@ -634,3 +634,18 @@ a.brand { color: inherit; text-decoration: none; }
 .admin__sessions th,
 .admin__sessions td { padding: 6px 16px 6px 0; text-align: left; border-bottom: 1px solid var(--border-color); white-space: nowrap; }
 .admin__sessions th { color: var(--muted); font-weight: 600; }
+
+/* The native dialog of BrowserModal as the backdrop of a Modal, without what browsers give dialogs. */
+.dialog-theme-default dialog.modal-dialog-overlay {
+	width: auto;
+	height: auto;
+	max-width: none;
+	max-height: none;
+	border-style: none;
+	overflow: visible;
+	color: inherit;
+}
+
+.dialog-theme-default dialog.modal-dialog-overlay::backdrop {
+	background: transparent;
+}

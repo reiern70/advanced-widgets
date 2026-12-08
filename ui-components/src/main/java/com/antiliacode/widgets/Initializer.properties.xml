@@ -139,6 +139,9 @@
 	<entry key="Tree.loading">Loading…</entry>
 	<entry key="Tree.empty">Nothing to show</entry>
 	<entry key="Modal.close">Close</entry>
+	<entry key="Modal.keep">Keep editing</entry>
+	<entry key="Modal.discard">Discard</entry>
+	<entry key="Modal.discardTitle">Discard the changes?</entry>
 	<entry key="Notifications.close">Close</entry>
 	<entry key="Notifications.label">Notifications</entry>
 	<entry key="Notifications.success">Success</entry>

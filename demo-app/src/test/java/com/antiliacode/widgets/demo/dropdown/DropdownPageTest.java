@@ -93,7 +93,7 @@ class DropdownPageTest
 		assertTrue(dialog.isOpen());
 		String response = tester.getLastResponseAsString();
 		assertTrue(response.contains(">Unit of measure<"), response);
-		assertTrue(response.contains("\"size\":\"medium\""), response);
+		assertTrue(response.contains("modal-dialog-medium"), response);
 		assertTrue(response.contains("<span class=\"ant-button__label\">Cancel</span>"), response);
 		assertTrue(response.contains("<span class=\"ant-button__label\">Choose</span>"), response);
 

@@ -12,17 +12,17 @@
   limitations under the License.
 -->
 <wicket:panel xmlns:wicket="http://wicket.apache.org">
-	<div wicket:id="overlay" class="modal-dialog-overlay">
-		<div class="modal-dialog" role="dialog" aria-modal="true">
+	<dialog wicket:id="overlay" class="modal-dialog-overlay">
+		<div class="modal-dialog modal-dialog-sized">
 			<div class="modal-dialog-content">
 				<div class="modal-dialog-header">
-					<h1 wicket:id="title" class="modal-dialog-title">[title]</h1>
+					<h2 wicket:id="title" class="modal-dialog-title">[title]</h2>
 					<button wicket:id="close" type="button" class="modal-dialog-close">×</button>
 				</div>
-				<div class="antilia-scrollbar"><div wicket:id="body" class="modal-dialog-body">[body]</div></div>
+				<div wicket:id="body" class="modal-dialog-body">[body]</div>
 				<div wicket:id="footer" class="modal-dialog-footer">[footer]</div>
 			</div>
 		</div>
-	</div>
+	</dialog>
 	<wicket:child/>
 </wicket:panel>

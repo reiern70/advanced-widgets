@@ -16,12 +16,9 @@ package com.antiliacode.widgets.wizard;
 import org.apache.wicket.AttributeModifier;
 import org.apache.wicket.Component;
 import org.apache.wicket.ajax.AjaxRequestTarget;
-import org.apache.wicket.markup.head.IHeaderResponse;
-import org.apache.wicket.markup.head.OnDomReadyHeaderItem;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.ResourceModel;
 
-import com.antiliacode.widgets.ScriptJson;
 import com.antiliacode.widgets.button.ButtonBehavior.Size;
 import com.antiliacode.widgets.button.ButtonBehavior.Variant;
 import com.antiliacode.widgets.icon.SvgIcon;
@@ -29,7 +26,6 @@ import com.antiliacode.widgets.modal.IModalCloseRequestHandler;
 import com.antiliacode.widgets.modal.Modal;
 import com.antiliacode.widgets.modal.ModalCloseButton;
 import com.antiliacode.widgets.modal.ModalContent;
-import com.antiliacode.widgets.theme.LookContainer;
 import com.antiliacode.widgets.theme.LookPart;
 
 /**
@@ -38,15 +34,14 @@ import com.antiliacode.widgets.theme.LookPart;
  * <ul>
  * <li>the title of the step, and the trail of the steps visited, in the header of the dialog,
  * which drags and folds it, with the close button on the right;</li>
- * <li>the body of the step in the body of the dialog, the only part that scrolls, with slim
- * scroll bars;</li>
+ * <li>the body of the step in the body of the dialog, the only part that scrolls;</li>
  * <li>the bar of buttons in the footer, or between the header and the body
  * ({@link WizardButtonsPosition#TOP}).</li>
  * </ul>
  * Cancel, the close button, Escape and a click around the dialog, when it closes it, are one and
- * the same: the user asks to close the dialog. The function of {@link Modal#setCanClose(String)}
- * is asked in the browser, then {@link Modal#canClose(AjaxRequestTarget)} on the server, then
- * {@link #onCancel(AjaxRequestTarget)}, which closes the dialog. Finish submits the form and calls
+ * the same: the user asks to close the dialog. {@link Modal#confirmCloseIfModified(IModel)} asks
+ * first, then {@link Modal#canClose(AjaxRequestTarget)} on the server, then
+ * {@link #onCancel(AjaxRequestTarget)}, which closes the dialog; one left open shows again. Finish submits the form and calls
  * {@link #onFinish(AjaxRequestTarget)}, which closes the dialog too; an override that does not
  * call it keeps the dialog open, when saving failed for example.
  * <p>
@@ -111,7 +106,6 @@ public class ModalWizard<T> extends Wizard<T> implements IModalCloseRequestHandl
 		setTitleLevel(1);
 		getForm().add(AttributeModifier.replace(MODIFIED_ATTRIBUTE,
 			() -> hasPreviousStep() ? "true" : null));
-		getForm().add(new LookContainer("scroller", LookPart.SCROLLBAR));
 		getHeader().add(ModalContent.newCloseButton("close"));
 	}
 
@@ -139,8 +133,8 @@ public class ModalWizard<T> extends Wizard<T> implements IModalCloseRequestHandl
 	}
 
 	/**
-	 * Cancel closes the dialog as its close button does, through the browser, so that the function
-	 * of {@link Modal#setCanClose(String)} is asked; then {@link #onCloseRequest(Modal,
+	 * Cancel closes the dialog as its close button does, through the browser, so that
+	 * {@link Modal#confirmCloseIfModified(IModel)} asks first; then {@link #onCloseRequest(Modal,
 	 * AjaxRequestTarget)} cancels.
 	 */
 	@Override
@@ -220,17 +214,4 @@ public class ModalWizard<T> extends Wizard<T> implements IModalCloseRequestHandl
 		return findParent(Modal.class);
 	}
 
-	@Override
-	public void renderHead(IHeaderResponse response)
-	{
-		super.renderHead(response);
-		Modal modal = getModal();
-		if (modal != null && modal.isOpen())
-		{
-			// the body repainted with the wizard, at each step, gets its scroll bars again
-			Modal.renderHeadItems(response);
-			response.render(OnDomReadyHeaderItem.forScript("Wicket.Modal.refresh(" +
-				ScriptJson.quote(modal.getOverlayMarkupId()) + ");"));
-		}
-	}
 }

@@ -28,7 +28,6 @@ import org.apache.wicket.markup.IMarkupResourceStreamProvider;
 import org.apache.wicket.markup.html.WebPage;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.model.Model;
-import org.apache.wicket.model.ResourceModel;
 import org.apache.wicket.util.resource.IResourceStream;
 import org.apache.wicket.util.resource.StringResourceStream;
 import org.apache.wicket.util.tester.TagTester;
@@ -49,7 +48,10 @@ class ModalTest extends WicketTestCase
 			.contains(Modal.THEME_CLASS));
 		tester.assertContains("antilia-modal.*\\.js");
 		tester.assertContains("antilia-modal.*\\.css");
-		assertFalse(tester.getLastResponseAsString().contains("Wicket.Modal.attach"));
+		assertFalse(tester.getLastResponseAsString().contains("Wicket.Modal"));
+		TagTester modal = tester.getTagByWicketId("modal");
+		assertEquals("0", modal.getAttribute("data-antilia-dialog"));
+		assertNull(modal.getAttribute("data-antilia-on-close"));
 	}
 
 	@Test
@@ -81,17 +83,20 @@ class ModalTest extends WicketTestCase
 		assertTrue(cancelTag.getAttributeContains("class", "ant-button--small"));
 		assertTrue(response.contains("ant-button ant-button--primary ant-button--small"));
 		tester.assertContains("antilia-button.*\\.css");
-		assertFalse(response.contains("\"size\""));
-		assertFalse(response.contains("\"width\""));
+		assertFalse(response.contains("Wicket.Modal"));
 
-		assertTrue(response.contains("Wicket.Modal.attach(\"" +
-			page.modal.getOverlayMarkupId() + "\""));
-		assertTrue(response.contains("\"closeOnEscape\":true"));
-		assertTrue(response.contains("\"closeOnClick\":false"));
-		assertTrue(response.contains("\"draggable\":true"));
-		assertTrue(response.contains("\"foldable\":true"));
-		assertTrue(response.contains("\"onClose\":function(){"));
-		assertFalse(response.contains("canClose"));
+		TagTester modal = tester.getTagByWicketId("modal");
+		assertEquals("1", modal.getAttribute("data-antilia-dialog"));
+		assertEquals("", modal.getAttribute("data-close-on-escape"));
+		assertNull(modal.getAttribute("data-close-on-click"));
+		assertEquals("", modal.getAttribute("data-trap-focus"));
+		assertNull(modal.getAttribute("data-width"));
+		assertNull(modal.getAttribute("data-close-on-request"));
+		assertTrue(modal.getAttribute("data-antilia-on-close").endsWith("event=close"));
+		assertEquals("manual", tester.getTagByWicketId("overlay").getAttribute("popover"));
+		assertEquals(tester.getTagByWicketId("title").getAttribute("id"), dialog.getAttribute("aria-labelledby"));
+		assertEquals("modal-dialog modal-dialog-draggable modal-dialog-foldable", dialog.getAttribute("class"));
+		assertEquals("h2", tester.getTagByWicketId("title").getName());
 
 		tester.executeAjaxEvent(BUTTONS + "2", "click");
 		assertEquals(1, page.clicks);
@@ -109,10 +114,15 @@ class ModalTest extends WicketTestCase
 
 		tester.assertInvisible("modal:overlay:dialog:content:footer");
 		tester.assertInvisible("modal:overlay:dialog:content:header");
-		String response = tester.getLastResponseAsString();
-		assertTrue(response.contains("\"closeOnClick\":true"));
-		assertTrue(response.contains("\"draggable\":false"));
-		assertTrue(response.contains("\"foldable\":false"));
+		assertEquals("", tester.getTagByWicketId("modal").getAttribute("data-close-on-click"));
+		TagTester dialog = tester.getTagByWicketId("dialog");
+		assertEquals("modal-dialog", dialog.getAttribute("class"));
+		assertNull(dialog.getAttribute("aria-labelledby"));
+		assertNull(dialog.getAttribute("aria-label"));
+
+		page.modal.setLabel(Model.of("Notes"));
+		tester.startPage(page);
+		assertEquals("Notes", tester.getTagByWicketId("dialog").getAttribute("aria-label"));
 	}
 
 	@Test
@@ -141,10 +151,15 @@ class ModalTest extends WicketTestCase
 		page.modal.open(Model.of("Edit"), new Label(Modal.BODY_ID, "The body"), null);
 		tester.startPage(page);
 
-		String response = tester.getLastResponseAsString();
-		assertTrue(response.contains("\"size\":\"large\""));
-		assertTrue(response.contains("\"width\":\"40em\""));
+		assertTrue(tester.getTagByWicketId("dialog").getAttributeContains("class",
+			"modal-dialog-large"));
+		assertTrue(tester.getTagByWicketId("dialog").getAttributeContains("class",
+			"modal-dialog-sized"));
+		assertEquals("40em", tester.getTagByWicketId("modal").getAttribute("data-width"));
 		assertEquals(Modal.Size.LARGE, page.modal.getSize());
+		assertEquals("40em", page.modal.getWidth());
+		assertThrows(IllegalArgumentException.class, () -> page.modal.setWidth("calc(1px)"));
+		assertThrows(IllegalArgumentException.class, () -> page.modal.setWidth("40em;color:red"));
 		assertEquals("40em", page.modal.getWidth());
 	}
 
@@ -159,9 +174,8 @@ class ModalTest extends WicketTestCase
 		assertTrue(page.inner.isOpen());
 		tester.assertComponentOnAjaxResponse(page.inner);
 		String response = tester.getLastResponseAsString();
-		assertTrue(response.contains("Wicket.Modal.attach(\"" +
-			page.inner.getOverlayMarkupId() + "\""));
-		assertTrue(response.contains("\"closeOnEscape\":false"));
+		assertTrue(response.contains("data-antilia-dialog=\"1\""));
+		assertFalse(response.contains("data-close-on-escape"));
 
 		tester.executeBehavior(page.inner.getBehaviors(AbstractDefaultAjaxBehavior.class).get(0));
 		assertFalse(page.inner.isOpen());
@@ -199,25 +213,65 @@ class ModalTest extends WicketTestCase
 	}
 
 	@Test
-	void asksTheBrowserBeforeClosing()
+	void asksBeforeLosingChangesInADialogOfItsOwn()
 	{
 		TestPage page = tester.startPage(new TestPage());
 		page.modal.confirmCloseIfModified(Model.of("Discard \"it\"?"));
 		page.modal.open(Model.of("Edit"), new Label(Modal.BODY_ID, "The body"), null);
 		tester.startPage(page);
+		TagTester modal = tester.getTagByWicketId("modal");
+		assertEquals("", modal.getAttribute("data-close-on-request"));
+		assertTrue(modal.getAttribute("data-antilia-on-closing").endsWith("event=closing"));
+		AbstractDefaultAjaxBehavior request = page.modal.getBehaviors(AbstractDefaultAjaxBehavior.class).get(0);
+		Modal confirm = (Modal)page.modal.get("confirm");
 
-		String response = tester.getLastResponseAsString();
-		assertTrue(response.contains("\"canClose\":function(){"));
-		assertTrue(response.contains("Wicket.Modal.isModified(dialog) || " +
-			"window.confirm(\"Discard \\\"it\\\"?\")"));
+		// without changes, it closes
+		tester.getRequest().setParameter("event", "closing");
+		tester.getRequest().setParameter("modified", "false");
+		tester.executeBehavior(request);
+		assertFalse(page.modal.isOpen());
+		assertFalse(confirm.isOpen());
 
-		page.modal.confirmCloseIfModified(new ResourceModel("Modal.close"));
-		assertTrue(page.modal.getCanClose().contains("window.confirm(\"Close\")"));
+		// with changes, it asks; Keep closes the question alone
+		page.modal.open(Model.of("Edit"), new Label(Modal.BODY_ID, "The body"), null);
+		tester.startPage(page);
+		tester.getRequest().setParameter("event", "closing");
+		tester.getRequest().setParameter("modified", "true");
+		tester.executeBehavior(request);
+		assertTrue(page.modal.isOpen());
+		assertTrue(confirm.isOpen());
+		assertEquals(Modal.Size.SMALL, confirm.getSize());
+		tester.assertComponentOnAjaxResponse(confirm);
+		tester.assertContains("Discard &quot;it&quot;\\?");
+		TagTester keep = tester.getTagByWicketId("buttons");
+		assertEquals("keep", keep.getAttribute("data-confirm"));
+		assertEquals("", keep.getAttribute(ModalCloseButton.CLOSE_ATTRIBUTE));
+		tester.getRequest().setParameter("event", "close");
+		tester.executeBehavior(confirm.getBehaviors(AbstractDefaultAjaxBehavior.class).get(0));
+		assertFalse(confirm.isOpen());
+		assertTrue(page.modal.isOpen());
+		assertEquals(1, page.closeRequests);
 
-		page.modal.setCanClose(null);
-		assertNull(page.modal.getCanClose());
+		// Discard closes both, through the request to close
+		tester.getRequest().setParameter("event", "closing");
+		tester.getRequest().setParameter("modified", "true");
+		tester.executeBehavior(request);
+		tester.executeAjaxEvent("modal:confirm:overlay:dialog:content:footer:buttons:2", "click");
+		assertFalse(confirm.isOpen());
+		assertFalse(page.modal.isOpen());
+		assertEquals(2, page.closeRequests);
+	}
+
+	@Test
+	@SuppressWarnings("deprecation")
+	void runsNoScriptOfTheServerBeforeClosing()
+	{
+		TestPage page = tester.startPage(new TestPage());
 		page.modal.setCanClose("function() { return false; }");
-		assertEquals("function() { return false; }", page.modal.getCanClose());
+		assertNull(page.modal.getCanClose());
+		page.modal.open(Model.of("Edit"), new Label(Modal.BODY_ID, "The body"), null);
+		tester.startPage(page);
+		assertFalse(tester.getLastResponseAsString().contains("return false"));
 	}
 
 	@Test

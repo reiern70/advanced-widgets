@@ -120,12 +120,11 @@ class TabbedPanelBrowserTest extends FrameworkAppsTestCase
 		openTabs(browser, "wicket");
 		WebElement welcome = panel(documents(), "Welcome");
 		welcome.findElement(By.cssSelector(".tabs-demo__panel-dialog")).click();
-		WebElement dialog = wait.until(d -> d.findElement(By.cssSelector(
-			".antilia-layer .modal-dialog")));
+		WebElement dialog = wait.until(d -> shownDialogs().stream().findFirst().orElse(null));
 		assertEquals("A dialog of the panel", dialog.findElement(By.cssSelector(
 			".modal-dialog-title")).getText());
-		// rendered in the panel, it is shown in the layer, its overlay over the row of tabs
-		assertTrue(welcome.findElements(By.cssSelector(".modal-dialog")).isEmpty());
+		// rendered in the panel, it is shown in the top layer, its overlay over the row of tabs
+		assertEquals(1, welcome.findElements(By.cssSelector(".modal-dialog")).size());
 		WebElement list = documents().findElement(By.cssSelector(".antilia-tabs-list"));
 		assertTrue((Boolean)((JavascriptExecutor)driver).executeScript("var r = arguments[0]" +
 			".getBoundingClientRect(), at = document.elementFromPoint(r.left + 10, r.top + " +
@@ -134,15 +133,12 @@ class TabbedPanelBrowserTest extends FrameworkAppsTestCase
 
 		dialog.findElement(By.cssSelector(".modal-dialog-footer button, " +
 			".modal-dialog-footer a")).click();
-		wait.until(d -> d.findElements(By.cssSelector(
-			".antilia-layer .modal-dialog")).isEmpty());
-		// closed, the Modal is back in the panel, where the link opens it again
-		assertTrue(driver.findElements(By.cssSelector(".antilia-layer .dialog-theme-default"))
-			.isEmpty());
+		wait.until(d -> shownDialogs().isEmpty());
+		// closed, the link of the panel opens it again
+		assertTrue(welcome.findElements(By.cssSelector(".modal-dialog")).isEmpty());
 		panel(documents(), "Welcome").findElement(By.cssSelector(".tabs-demo__panel-dialog"))
 			.click();
-		wait.until(d -> d.findElement(By.cssSelector(".antilia-layer .modal-dialog"))
-			.isDisplayed());
+		wait.until(d -> !shownDialogs().isEmpty());
 		assertNoErrors();
 	}
 
@@ -640,6 +636,15 @@ class TabbedPanelBrowserTest extends FrameworkAppsTestCase
 	/**
 	 * @return the dialog shown with the title, {@code null} when there is none
 	 */
+	/**
+	 * @return the dialogs shown, whose backdrops a browser shows in the top layer
+	 */
+	private List<WebElement> shownDialogs()
+	{
+		return driver.findElements(By.cssSelector(".modal-dialog-overlay > .modal-dialog")).stream()
+			.filter(WebElement::isDisplayed).toList();
+	}
+
 	private WebElement dialogTitled(String title)
 	{
 		return driver.findElements(By.cssSelector(".modal-dialog")).stream()

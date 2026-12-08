@@ -138,16 +138,32 @@ class ModalAppsBrowserTest extends FrameworkAppsTestCase
 		close.click();
 		wait.until(d -> dialogs().isEmpty());
 
-		// a modified form asks first: dismissed it stays open, accepted it closes
+		// a modified form asks first: kept it stays open, discarded it closes; Wicket asks in a
+		// dialog of its own, the apps with the browser's
 		addMember();
 		dialog().findElement(NAME).sendKeys("Grace");
 		dialog().findElement(By.cssSelector(".modal-dialog-close")).click();
-		Alert alert = wait.until(ExpectedConditions.alertIsPresent());
-		assertEquals("Discard the changes?", alert.getText());
-		alert.dismiss();
-		assertEquals(1, dialogs().size());
-		driver.switchTo().activeElement().sendKeys(Keys.ESCAPE);
-		wait.until(ExpectedConditions.alertIsPresent()).accept();
+		if ("wicket".equals(tab))
+		{
+			WebElement question = dialogTitled("Discard the changes?");
+			assertEquals("Discard the changes?", question.findElement(By.cssSelector(
+				".modal-dialog-body")).getText().trim());
+			question.findElement(By.cssSelector("[data-confirm='keep']")).click();
+			wait.until(d -> dialogs().size() == 1);
+			assertEquals("Grace", dialog().findElement(NAME).getDomProperty("value"));
+			driver.switchTo().activeElement().sendKeys(Keys.ESCAPE);
+			dialogTitled("Discard the changes?").findElement(By.cssSelector(
+				"[data-confirm='discard']")).click();
+		}
+		else
+		{
+			Alert alert = wait.until(ExpectedConditions.alertIsPresent());
+			assertEquals("Discard the changes?", alert.getText());
+			alert.dismiss();
+			assertEquals(1, dialogs().size());
+			driver.switchTo().activeElement().sendKeys(Keys.ESCAPE);
+			wait.until(ExpectedConditions.alertIsPresent()).accept();
+		}
 		wait.until(d -> dialogs().isEmpty());
 
 		// a double click on the title folds the dialog to its header, another unfolds it

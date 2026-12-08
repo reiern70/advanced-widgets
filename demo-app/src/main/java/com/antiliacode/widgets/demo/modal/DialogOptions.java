@@ -35,7 +35,7 @@ public class DialogOptions implements IClusterable
 	public static final int MAX_LEVEL = 3;
 
 	/** The widths the form takes: a number and a CSS unit. */
-	public static final String WIDTH_PATTERN = "\\d+(\\.\\d+)?(em|rem|px|%|vw|ch)";
+	public static final String WIDTH_PATTERN = "\\d{1,5}(\\.\\d{1,4})?(em|rem|px|%|vw|ch)";
 
 	private boolean closeOnEscape = true;
 

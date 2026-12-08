@@ -71,7 +71,7 @@ class WhatRunsWhereTest
 	{
 		tester.startPage(HomePage.class);
 
-		tester.assertContains("id=\"what-runs-where\"[^>]*hidden=\"hidden\"");
+		tester.assertContains("<dialog[^>]*class=\"modal-dialog-overlay\"[^>]*aria-labelledby=");
 		tester.assertContains("data-modal-width=\"1400px\"");
 		tester.assertContains("<a class=\"footer__link\" href=\"#what-runs-where\" " +
 			"data-browser-modal=\"what-runs-where\">What runs where</a>");

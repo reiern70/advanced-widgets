@@ -59,14 +59,14 @@ const GLUE = join(root, 'src', 'bails');
  * The widgets: each its module, src/bails/widgets/<name>.ts, and the style sheets @antilia/rendered gives it; a widget
  * the server draws alone, as the wizard, or whose module is @antilia/rendered's, as the clipboard, the drop-down, the
  * upload field, the collapsible panel, the notifications, the date picker, the menu, the auto-complete, the chips,
- * the palette, the popover and the tabs, has no module (script: false).
+ * the palette, the popover, the tabs and the dialog, has no module (script: false).
  */
 export const WIDGETS = SHEETS.map(({ name, styles: sheets, own }) => ({
 	name,
 	styles: sheets,
 	...(own ? { own } : {}),
 	...(['wizard', 'clipboard', 'dropdown', 'uploader', 'notifications', 'date-picker', 'menu', 'progress-bar',
-		'autocomplete', 'chips', 'button', 'collapsible', 'palette', 'popover', 'tabs'].includes(name) ? { script: false } : {})
+		'autocomplete', 'chips', 'button', 'collapsible', 'palette', 'popover', 'tabs', 'dialog'].includes(name) ? { script: false } : {})
 }));
 
 /** The first line of every script and style sheet. */

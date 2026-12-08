@@ -139,6 +139,9 @@
 	<entry key="Tree.loading">Cargando…</entry>
 	<entry key="Tree.empty">Nada que mostrar</entry>
 	<entry key="Modal.close">Cerrar</entry>
+	<entry key="Modal.keep">Seguir editando</entry>
+	<entry key="Modal.discard">Descartar</entry>
+	<entry key="Modal.discardTitle">¿Descartar los cambios?</entry>
 	<entry key="Notifications.close">Cerrar</entry>
 	<entry key="Notifications.label">Notificaciones</entry>
 	<entry key="Notifications.success">Éxito</entry>

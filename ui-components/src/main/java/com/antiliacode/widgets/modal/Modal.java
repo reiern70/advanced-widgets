@@ -15,9 +15,12 @@ package com.antiliacode.widgets.modal;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Pattern;
 
+import org.apache.wicket.AttributeModifier;
 import org.apache.wicket.Application;
 import org.apache.wicket.Component;
+import org.apache.wicket.MarkupContainer;
 import org.apache.wicket.ajax.AbstractDefaultAjaxBehavior;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.ajax.attributes.AjaxRequestAttributes;
@@ -26,37 +29,36 @@ import org.apache.wicket.markup.ComponentTag;
 import org.apache.wicket.markup.head.CssHeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.head.JavaScriptHeaderItem;
-import org.apache.wicket.markup.head.OnDomReadyHeaderItem;
 import org.apache.wicket.markup.html.WebMarkupContainer;
-import org.apache.wicket.model.IComponentAssignedModel;
+import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.model.IModel;
+import org.apache.wicket.model.Model;
+import org.apache.wicket.request.IRequestParameters;
 import org.apache.wicket.request.resource.CssResourceReference;
 import org.apache.wicket.request.resource.JavaScriptResourceReference;
 import org.apache.wicket.request.resource.ResourceReference;
 import org.apache.wicket.resource.CoreLibrariesContributor;
 import org.apache.wicket.util.lang.Args;
+import org.apache.wicket.util.visit.IVisit;
 
-import com.antiliacode.widgets.ScriptJson;
 import com.antiliacode.widgets.button.ButtonBehavior;
-import com.antiliacode.widgets.scrollbar.ScrollbarBehavior;
 import com.antiliacode.widgets.theme.LookBehavior;
 import com.antiliacode.widgets.theme.LookPart;
 import com.antiliacode.widgets.theme.Looks;
-import com.github.openjson.JSONObject;
 
 /**
- * Wicket's {@link ModalDialog} in the markup, look and behaviors of the {@code Modal} of React and
- * Svelte, the same script of the core ({@code Wicket.Modal} from {@link #JS}) running it:
+ * Wicket's {@link ModalDialog} writing the markup of {@code @antilia/rendered}'s dialog
+ * ({@code contract/dialog.json}), run by its module through the Wicket adapter ({@link #JS}):
  * <ul>
  * <li>{@link #open(IModel, Component, AjaxRequestTarget, IModalButtonFactory...)} shows a title
  * in the header, a body, and in the footer the buttons the {@link IModalButtonFactory factories}
  * make, on the right;</li>
  * <li>a button in the header closes the dialog ({@link #setCloseButton(boolean)}), as Escape
  * does ({@link #setCloseOnEscape(boolean)}) and a click around the dialog may
- * ({@link #setCloseOnClick(boolean)}), and a {@link ModalCloseButton} of the footer;</li>
- * <li>before the user closes the dialog, a JavaScript function may keep it open
- * ({@link #setCanClose(String)}), {@link #confirmCloseIfModified(IModel) asking first} when a
- * field in it was modified for example;</li>
+ * ({@link #setCloseOnClick(boolean)}), and a {@link ModalCloseButton} of the footer: the dialog
+ * hides at once and the server closes it, or refuses that, and the dialog shows again;</li>
+ * <li>{@link #confirmCloseIfModified(IModel)} keeps the dialog shown while the server decides,
+ * and asks in a small dialog of its own before losing the changes of its fields;</li>
  * <li>dragging the header moves the dialog ({@link #setDraggable(boolean)}), and a double click
  * on it folds the dialog to the header and back ({@link #setFoldable(boolean)}), in the browser
  * alone;</li>
@@ -64,29 +66,14 @@ import com.github.openjson.JSONObject;
  * back when it closes;</li>
  * <li>the dialog fits its content, or comes in a {@link Size} ({@link #setSize(Size)}) or a width
  * of its own ({@link #setWidth(String)});</li>
- * <li>a {@link Modal} in the body of another opens over it, nested, and takes the keys and the
- * focus until it closes;</li>
- * <li>while open, the dialog is shown in a layer at the end of the body of the page, above the
- * whole page, wherever the Modal is rendered: no element around it, such as a panel of a
- * {@link com.antiliacode.widgets.tabs.TabbedPanel} making a stacking context, covers it or cuts
- * it off.</li>
+ * <li>the last dialog opened is over the others, in the browser's top layer, so no element
+ * around it, such as a panel of a {@link com.antiliacode.widgets.tabs.TabbedPanel} making a
+ * stacking context, covers it or cuts it off.</li>
  * </ul>
  * Unlike in {@link ModalDialog}, Escape, the close button, the focus trap, dragging and folding
  * are on by default; a click around the dialog closes it only when told to. The user closing the
  * dialog calls {@link #onCloseRequest(AjaxRequestTarget)}, which closes it if the server's
  * {@link #canClose(AjaxRequestTarget)} lets it too.
- * <p>
- * The element of the Modal, with its markup id, its classes and the overlay, moves into the layer
- * when the dialog opens, and comes back to its place just before an Ajax update replaces it, so
- * that the closed Modal is rendered where it was; when an update replaces an element around its
- * place, it leaves the layer with it. In the layer it takes the look and the theme of the elements
- * around its place, their language and the font of their text; other rules of the page's style
- * sheets reaching it through those elements do not reach it there. A Modal inside a form stays
- * where it is, as the fields of its dialog have to stay in the form to be posted with it: put it
- * outside the form, and give its content a form of its own. In the browser,
- * {@code Wicket.Layer.container} names the layer: an element, its id, or a function giving it; by
- * default a {@code <div class="antilia-layer">} the script makes at the end of the body; and
- * {@code null} leaves the dialogs where they are rendered, as before 11.0.0-RC12.
  * <p>
  * The dialog has the classes of {@link ModalDialog}'s default theme without its
  * {@link org.apache.wicket.extensions.ajax.markup.html.modal.theme.DefaultTheme}: its own style
@@ -100,7 +87,7 @@ public class Modal extends ModalDialog
 {
 	private static final long serialVersionUID = 1L;
 
-	/** The script of the dialog, {@code Wicket.Modal}. */
+	/** The script of the dialogs: {@code @antilia/rendered}'s module with the Wicket adapter. */
 	public static final ResourceReference JS = new JavaScriptResourceReference(Modal.class,
 		"antilia-modal.js");
 
@@ -119,6 +106,20 @@ public class Modal extends ModalDialog
 
 	/** The id of the dialog in the markup of {@link ModalDialog}. */
 	private static final String DIALOG_ID = "dialog";
+
+	private static final String CONFIRM_ID = "confirm";
+
+	private static final String EVENT_PARAMETER = "event";
+
+	private static final String MODIFIED_PARAMETER = "modified";
+
+	private static final String CLOSE = "close";
+
+	private static final String CLOSING = "closing";
+
+	/** The widths the module sets, as its {@code LENGTH} has them. */
+	private static final Pattern LENGTH = Pattern.compile(
+		"\\d{1,5}(?:\\.\\d{1,4})?(?:px|%|rem|em|vw|ch)");
 
 	/**
 	 * How wide a dialog is, never wider than the browser window.
@@ -157,9 +158,11 @@ public class Modal extends ModalDialog
 
 	private String width;
 
-	private String canClose;
-
 	private IModel<String> discardQuestion;
+
+	private IModel<String> label;
+
+	private int openings;
 
 	private final AbstractDefaultAjaxBehavior closeRequest;
 
@@ -175,22 +178,27 @@ public class Modal extends ModalDialog
 			private static final long serialVersionUID = 1L;
 
 			@Override
-			protected void updateAjaxAttributes(AjaxRequestAttributes attributes)
-			{
-				super.updateAjaxAttributes(attributes);
-				postProcessCloseBehaviorAjaxAttributes(attributes);
-			}
-
-			@Override
 			protected void respond(AjaxRequestTarget target)
 			{
-				if (isOpen())
+				if (!isOpen())
+				{
+					return;
+				}
+				IRequestParameters parameters = getRequest().getRequestParameters();
+				if (discardQuestion != null &&
+					CLOSING.equals(parameters.getParameterValue(EVENT_PARAMETER).toOptionalString()) &&
+					parameters.getParameterValue(MODIFIED_PARAMETER).toBoolean(false))
+				{
+					confirmDiscard(target);
+				}
+				else
 				{
 					onCloseRequest(target);
 				}
 			}
 		};
 		add(closeRequest);
+		add(new WebMarkupContainer(CONFIRM_ID).setVisible(false));
 	}
 
 	@Override
@@ -200,11 +208,12 @@ public class Modal extends ModalDialog
 		WebMarkupContainer overlay = super.newOverlay(overlayId);
 		overlay.setOutputMarkupId(true);
 		overlay.add(new LookBehavior(LookPart.DIALOG_OVERLAY));
+		overlay.add(AttributeModifier.replace("popover", "manual"));
 		return overlay;
 	}
 
 	/**
-	 * @return the markup id of the overlay, the element given to {@code Wicket.Modal}
+	 * @return the markup id of the overlay, the backdrop around the dialog
 	 */
 	public String getOverlayMarkupId()
 	{
@@ -224,9 +233,42 @@ public class Modal extends ModalDialog
 				super.onComponentTag(tag);
 				tag.put("role", "dialog");
 				tag.put("aria-modal", "true");
+				tag.put("tabindex", "0");
+				Modal modal = (Modal)getParent().getParent();
+				Component title = modal.findTitle();
+				if (title != null)
+				{
+					tag.put("aria-labelledby", title.getMarkupId());
+				}
+				else if (modal.label != null && modal.label.getObject() != null)
+				{
+					tag.put("aria-label", modal.label.getObject());
+				}
+				String classes = (modal.draggable ? " modal-dialog-draggable" : "") +
+					(modal.foldable ? " modal-dialog-foldable" : "") +
+					(modal.size != null || modal.width != null ? " modal-dialog-sized" : "");
+				if (!classes.isEmpty())
+				{
+					tag.append("class", classes.substring(1), " ");
+				}
 			}
 		};
-		dialog.add(new LookBehavior(LookPart.DIALOG));
+		dialog.add(new LookBehavior()
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected LookPart[] getParts(Component component)
+			{
+				Size size = ((Modal)component.getParent().getParent()).size;
+				return new LookPart[] { LookPart.DIALOG, size == null ? null : switch (size)
+				{
+					case SMALL -> LookPart.DIALOG_SMALL;
+					case MEDIUM -> LookPart.DIALOG_MEDIUM;
+					case LARGE -> LookPart.DIALOG_LARGE;
+				} };
+			}
+		});
 		return dialog;
 	}
 
@@ -284,12 +326,95 @@ public class Modal extends ModalDialog
 		return this;
 	}
 
+	@Override
+	public ModalDialog open(Component content, AjaxRequestTarget target)
+	{
+		openings++;
+		return super.open(content, target);
+	}
+
+	@Override
+	public ModalDialog open(AjaxRequestTarget target)
+	{
+		openings++;
+		return super.open(target);
+	}
+
+	/**
+	 * Names a dialog without a title, which its title names otherwise.
+	 *
+	 * @param label
+	 *            the name, {@code null} for none
+	 * @return {@code this}
+	 */
+	public Modal setLabel(IModel<String> label)
+	{
+		this.label = label == null ? null : wrap(label);
+		return this;
+	}
+
+	/**
+	 * @return the name of a dialog without a title, if any
+	 */
+	public IModel<String> getLabel()
+	{
+		return label;
+	}
+
+	/** @return the visible title of the content, as its look says, if any */
+	private Component findTitle()
+	{
+		if (!(getContent() instanceof MarkupContainer content))
+		{
+			return null;
+		}
+		return content.visitChildren(Component.class, (Component component, IVisit<Component> visit) -> {
+			if (!component.determineVisibility())
+			{
+				visit.dontGoDeeper();
+				return;
+			}
+			for (LookBehavior look : component.getBehaviors(LookBehavior.class))
+			{
+				if (look.isPart(component, LookPart.DIALOG_TITLE))
+				{
+					component.setOutputMarkupId(true);
+					visit.stop(component);
+					return;
+				}
+			}
+		});
+	}
+
+	/** Asks before losing the changes of the dialog, in a small dialog of its own. */
+	private void confirmDiscard(AjaxRequestTarget target)
+	{
+		Modal confirm = (Modal)get(CONFIRM_ID);
+		IModalButtonFactory keep = id -> new ModalCloseButton(id,
+			Model.of(getString("Modal.keep", null, "Keep editing")))
+				.add(AttributeModifier.replace("data-confirm", "keep"));
+		IModalButtonFactory discard = id -> new ModalButton(id,
+			Model.of(getString("Modal.discard", null, "Discard")))
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void onClick(AjaxRequestTarget answer)
+			{
+				confirm.close(answer);
+				onCloseRequest(answer);
+			}
+		}.setVariant(ButtonBehavior.Variant.DANGER)
+			.add(AttributeModifier.replace("data-confirm", "discard"));
+		confirm.open(Model.of(getString("Modal.discardTitle", null, "Discard the changes?")),
+			new Label(BODY_ID, discardQuestion), target, keep, discard);
+	}
+
 	/**
 	 * Called when the user asks to close the open dialog, with Escape, the close button, a click
-	 * around the dialog or a {@link ModalCloseButton}, and the function of
-	 * {@link #setCanClose(String)} let them. Closes the dialog if {@link #canClose(AjaxRequestTarget)}
-	 * lets it, or hands the request to the content when it is an
-	 * {@link IModalCloseRequestHandler}, which decides.
+	 * around the dialog or a {@link ModalCloseButton}, or discarding its changes. Closes the dialog
+	 * if {@link #canClose(AjaxRequestTarget)} lets it, or hands the request to the content when it
+	 * is an {@link IModalCloseRequestHandler}, which decides. A dialog left open shows again.
 	 *
 	 * @param target
 	 *            the Ajax target
@@ -319,9 +444,9 @@ public class Modal extends ModalDialog
 	}
 
 	/**
-	 * Asked on the server before the dialog closes at the user's request, after the function of
-	 * {@link #setCanClose(String)} in the browser; returning {@code false} keeps the dialog open,
-	 * when its data cannot be left as it is for example. It may add feedback to the target.
+	 * Asked on the server before the dialog closes at the user's request; returning {@code false}
+	 * keeps the dialog open, and shows it again, when its data cannot be left as it is for
+	 * example. It may add feedback to the target.
 	 *
 	 * @param target
 	 *            the Ajax target
@@ -509,6 +634,10 @@ public class Modal extends ModalDialog
 	 */
 	public Modal setWidth(String width)
 	{
+		if (width != null && !LENGTH.matcher(width).matches())
+		{
+			throw new IllegalArgumentException("A width of px, %, rem, em, vw or ch: " + width);
+		}
 		this.width = width;
 		return this;
 	}
@@ -522,39 +651,34 @@ public class Modal extends ModalDialog
 	}
 
 	/**
-	 * Sets the JavaScript function asked in the browser before the user closes the dialog;
-	 * returning {@code false} keeps it open. It is given the element of the dialog, and
-	 * {@code Wicket.Modal.isModified(element)} tells whether the user changed a field in it, e.g.
-	 * {@code function(dialog) { return !Wicket.Modal.isModified(dialog) || confirm('Discard?'); }}.
+	 * Did set a JavaScript function asked in the browser before the user closed the dialog.
 	 *
 	 * @param canClose
-	 *            the function, {@code null} to close the dialog always
+	 *            ignored
 	 * @return {@code this}
-	 * @see #confirmCloseIfModified(IModel)
+	 * @deprecated the page runs no script of the server's; {@link #canClose(AjaxRequestTarget)}
+	 *             refuses on the server, {@link #confirmCloseIfModified(IModel)} asks first
 	 */
+	@Deprecated(since = "11.0.0")
 	public Modal setCanClose(String canClose)
 	{
-		this.canClose = canClose;
-		this.discardQuestion = null;
 		return this;
 	}
 
 	/**
-	 * @return the JavaScript function asked before the user closes the dialog, if any
+	 * @return {@code null}
+	 * @deprecated see {@link #setCanClose(String)}
 	 */
+	@Deprecated(since = "11.0.0")
 	public String getCanClose()
 	{
-		if (discardQuestion != null)
-		{
-			return "function(dialog) { return !Wicket.Modal.isModified(dialog) || " +
-				"window.confirm(" + ScriptJson.quote(discardQuestion.getObject()) + "); }";
-		}
-		return canClose;
+		return null;
 	}
 
 	/**
 	 * Asks the user to confirm closing the dialog when a field in it was modified since it was
-	 * rendered.
+	 * rendered, or {@code data-modified} in it says so: the dialog stays shown while the server
+	 * decides, and the question is asked in a small dialog with Keep and Discard.
 	 *
 	 * @param question
 	 *            the question asked, such as "Discard the changes?"
@@ -562,11 +686,14 @@ public class Modal extends ModalDialog
 	 */
 	public Modal confirmCloseIfModified(IModel<String> question)
 	{
-		this.canClose = null;
 		Args.notNull(question, "question");
-		// a ResourceModel finds its text through this component
-		this.discardQuestion = question instanceof IComponentAssignedModel<String> assigned ?
-			assigned.wrapOnAssignment(this) : question;
+		this.discardQuestion = wrap(question);
+		if (!(get(CONFIRM_ID) instanceof Modal))
+		{
+			Modal confirm = new Modal(CONFIRM_ID);
+			confirm.setSize(Size.SMALL).setFoldable(false);
+			addOrReplace(confirm);
+		}
 		return this;
 	}
 
@@ -575,6 +702,35 @@ public class Modal extends ModalDialog
 	{
 		super.onComponentTag(tag);
 		Looks.addClasses(tag, Looks.of(this), LookPart.DIALOG_THEME);
+		tag.put("data-antilia-dialog", String.valueOf(isOpen() ? Math.max(openings, 1) : openings));
+		if (!isOpen())
+		{
+			return;
+		}
+		if (closeOnEscape)
+		{
+			tag.put("data-close-on-escape", "");
+		}
+		if (closeOnClick)
+		{
+			tag.put("data-close-on-click", "");
+		}
+		if (trapFocus)
+		{
+			tag.put("data-trap-focus", "");
+		}
+		if (width != null)
+		{
+			tag.put("data-width", width);
+		}
+		tag.put("data-close-label", getString("Modal.close", null, "Close"));
+		String url = closeRequest.getCallbackUrl() + "&" + EVENT_PARAMETER + "=";
+		tag.put("data-antilia-on-" + CLOSE, url + CLOSE);
+		if (discardQuestion != null)
+		{
+			tag.put("data-close-on-request", "");
+			tag.put("data-antilia-on-" + CLOSING, url + CLOSING);
+		}
 	}
 
 	@Override
@@ -582,47 +738,18 @@ public class Modal extends ModalDialog
 	{
 		super.renderHead(response);
 		renderHeadItems(response);
-		if (isOpen())
-		{
-			response.render(OnDomReadyHeaderItem.forScript("Wicket.Modal.attach(" +
-				ScriptJson.quote(getOverlayMarkupId()) + ", " + getOptions() + ");"));
-		}
 	}
 
 	/**
-	 * @return the options of {@code Wicket.Modal.attach}, as a JavaScript object
+	 * Not called: the dialog sends its close itself.
+	 *
+	 * @deprecated the attributes of the close are those of the Wicket adapter
 	 */
-	private String getOptions()
+	@Deprecated(since = "11.0.0")
+	@Override
+	protected void postProcessCloseBehaviorAjaxAttributes(AjaxRequestAttributes attributes)
 	{
-		JSONObject options = new JSONObject()
-			.put("closeOnEscape", closeOnEscape)
-			.put("closeOnClick", closeOnClick)
-			.put("trapFocus", trapFocus)
-			.put("draggable", draggable)
-			.put("foldable", foldable);
-		if (size != null)
-		{
-			options.put("size", size.key());
-		}
-		if (width != null)
-		{
-			options.put("width", width);
-		}
-		String json = ScriptJson.of(options);
-		StringBuilder script = new StringBuilder(json.substring(0, json.length() - 1));
-		script.append(",\"onClose\":function(){")
-			.append(closeRequest.getCallbackScript())
-			.append('}');
-		String function = getCanClose();
-		if (function != null)
-		{
-			script.append(",\"canClose\":function(){var dialog=document.getElementById(")
-				.append(ScriptJson.quote(getOverlayMarkupId()))
-				.append(").querySelector('.modal-dialog');return (")
-				.append(function)
-				.append(").call(dialog,dialog)!==false;}");
-		}
-		return script.append('}').toString();
+		super.postProcessCloseBehaviorAjaxAttributes(attributes);
 	}
 
 	@Override
@@ -633,12 +760,15 @@ public class Modal extends ModalDialog
 		{
 			discardQuestion.detach();
 		}
+		if (label != null)
+		{
+			label.detach();
+		}
 	}
 
 	/**
-	 * Renders what the dialog needs in the browser: {@link #JS} and {@link #CSS}, the scroll bars
-	 * of its body, those of {@link ScrollbarBehavior}, and the buttons of its footer, those of
-	 * {@link ButtonBehavior}.
+	 * Renders what the dialog needs in the browser: {@link #JS} and {@link #CSS}, and the buttons
+	 * of its footer, those of {@link ButtonBehavior}.
 	 *
 	 * @param response
 	 *            the header response
@@ -646,7 +776,6 @@ public class Modal extends ModalDialog
 	public static void renderHeadItems(IHeaderResponse response)
 	{
 		CoreLibrariesContributor.contributeAjax(Application.get(), response);
-		ScrollbarBehavior.renderHeadItems(response);
 		response.render(JavaScriptHeaderItem.forReference(JS));
 		response.render(CssHeaderItem.forReference(ButtonBehavior.CSS));
 		response.render(CssHeaderItem.forReference(CSS));
