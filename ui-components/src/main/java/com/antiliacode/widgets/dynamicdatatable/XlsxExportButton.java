@@ -23,9 +23,8 @@ import java.util.Iterator;
 import java.util.List;
 
 import org.apache.wicket.AttributeModifier;
-import org.apache.wicket.ajax.AjaxRequestTarget;
-import org.apache.wicket.ajax.markup.html.AjaxLink;
 import org.apache.wicket.extensions.ajax.AjaxDownloadBehavior;
+import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.panel.Panel;
 import org.apache.wicket.model.IDetachable;
@@ -66,22 +65,20 @@ class XlsxExportButton<T, K extends Serializable, C extends IDetachable> extends
 		add(download);
 
 		IModel<String> label = wrap(action.getLabel());
-		AjaxLink<Void> link = new AjaxLink<>("link")
-		{
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public void onClick(AjaxRequestTarget target)
-			{
-				download.initiate(target);
-			}
-		};
+		WebMarkupContainer link = ToolbarLink.of("link", table, download::initiate);
 		link.add(AttributeModifier.replace("title", label),
 			AttributeModifier.replace("aria-label", label),
 			new LookBehavior(LookPart.TABLE_ACTION, LookPart.TABLE_EXPORT_XLSX));
 		link.add(new Label("icon", () -> action.getIcon().getMarkup()).setEscapeModelStrings(false)
 			.setRenderBodyOnly(true));
 		add(link);
+	}
+
+	@Override
+	public String getVariation()
+	{
+		return table.isRenderedOnServer() ? BaseDynamicDataTable.RENDERED_VARIATION
+			: super.getVariation();
 	}
 
 	@Override

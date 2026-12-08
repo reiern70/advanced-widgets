@@ -41,4 +41,16 @@ public interface IResizableColumnsTable
 	 *            order; each is positive and finite, but sent by the browser
 	 */
 	void columnsResized(AjaxRequestTarget target, double[] widths);
+
+	/** @return the proportions of the shown columns, or {@code null} for widths by content */
+	default double[] getShownColumnProportions()
+	{
+		return null;
+	}
+
+	/** @return whether the table is as wide as its parent */
+	default boolean isAdjustedToParentWidth()
+	{
+		return false;
+	}
 }

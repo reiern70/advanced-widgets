@@ -14,7 +14,9 @@
 package com.antiliacode.widgets.dynamicdatatable;
 
 import java.io.Serializable;
+import java.util.Map;
 
+import org.apache.wicket.AttributeModifier;
 import org.apache.wicket.Component;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.ajax.form.AjaxFormComponentUpdatingBehavior;
@@ -29,6 +31,7 @@ import org.apache.wicket.markup.html.list.LoopItem;
 import org.apache.wicket.markup.html.navigation.paging.IPageableItems;
 import org.apache.wicket.markup.repeater.RepeatingView;
 import org.apache.wicket.model.IModel;
+import org.apache.wicket.model.Model;
 import org.apache.wicket.model.ResourceModel;
 import org.apache.wicket.util.lang.Args;
 
@@ -106,9 +109,65 @@ public class DynamicNavigationToolbar<T, K extends Serializable> extends Abstrac
 		paging.setOutputMarkupId(true);
 		span.add(paging.add(new LookBehavior(LookPart.TABLE_PAGING)));
 		paging.add(new LookContainer("labelFrame", LookPart.TABLE_NAVIGATOR_LABEL));
-		paging.add(new NavigatorLabel("navigatorLabel", new ShownRows(table)));
-		paging.add(new LookContainer("navigatorFrame", LookPart.TABLE_NAVIGATOR));
-		paging.add(new AjaxPagingNavigator("navigator", table)
+		paging.add(new LookContainer("navigatorFrame", LookPart.TABLE_NAVIGATOR)
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onConfigure()
+			{
+				super.onConfigure();
+				setVisible(table.isRenderedOnServer() == false || isNavigatorShown());
+			}
+		});
+		if (table.isRenderedOnServer())
+		{
+			paging.add(new Label("navigatorLabel", this::shownRows)
+				.add(AttributeModifier.replace("role", "status")));
+			paging.add(new PageLinks("navigator", table)
+				.add(new LookBehavior(LookPart.TABLE_PAGES)));
+		}
+		else
+		{
+			paging.add(new NavigatorLabel("navigatorLabel", new ShownRows(table)));
+			paging.add(newPagingNavigator());
+		}
+
+		actions = new RepeatingView("actions");
+		populateActions(actions);
+		WebMarkupContainer actionsContainer = new WebMarkupContainer("actionsContainer");
+		actionsContainer.setVisible(actions.size() > 0);
+		actionsContainer.add(new LookBehavior(LookPart.TABLE_ACTIONS));
+		actionsContainer.add(actions);
+		span.add(actionsContainer);
+	}
+
+	private String shownRows()
+	{
+		long count = table.getItemCount();
+		if (count == 0)
+		{
+			return getString("NoRecordsToolbar.noRecordsFound", null, "No Records Found");
+		}
+		long from = table.getCurrentPage() * table.getItemsPerPage() + 1;
+		long to = Math.min(count, from + table.getItemsPerPage() - 1);
+		return getString("NavigatorLabel", Model.ofMap(Map.of("from", from, "to", to, "of", count)),
+			"Showing ${from} to ${to} of ${of}");
+	}
+
+	private boolean isNavigatorShown()
+	{
+		if (table.isInfiniteScroll())
+		{
+			return false;
+		}
+		return table.getPageCount() > 1 ||
+			table instanceof BeanBasedDynamicDataTable<?, ?, ?> bean && bean.isNavigatorShownAlways();
+	}
+
+	private Component newPagingNavigator()
+	{
+		return new AjaxPagingNavigator("navigator", table)
 		{
 			private static final long serialVersionUID = 1L;
 
@@ -145,15 +204,7 @@ public class DynamicNavigationToolbar<T, K extends Serializable> extends Abstrac
 				table.onNavigation(target);
 				table.refresh(target);
 			}
-		}.add(new LookBehavior(LookPart.TABLE_PAGES)));
-
-		actions = new RepeatingView("actions");
-		populateActions(actions);
-		WebMarkupContainer actionsContainer = new WebMarkupContainer("actionsContainer");
-		actionsContainer.setVisible(actions.size() > 0);
-		actionsContainer.add(new LookBehavior(LookPart.TABLE_ACTIONS));
-		actionsContainer.add(actions);
-		span.add(actionsContainer);
+		}.add(new LookBehavior(LookPart.TABLE_PAGES));
 	}
 
 	/**
@@ -201,7 +252,8 @@ public class DynamicNavigationToolbar<T, K extends Serializable> extends Abstrac
 		super.onConfigure();
 		prefix.configure();
 		setVisible(table.getPageCount() > 1 || table.getItemsPerPageOptions().isEmpty() == false ||
-			prefix.isVisible() || actions.size() > 0);
+			prefix.isVisible() || actions.size() > 0 ||
+			(table.isRenderedOnServer() && isNavigatorShown()));
 	}
 
 	/**
@@ -217,7 +269,7 @@ public class DynamicNavigationToolbar<T, K extends Serializable> extends Abstrac
 		}
 		else
 		{
-			target.add(this);
+			super.refresh(target);
 		}
 	}
 
@@ -315,18 +367,27 @@ public class DynamicNavigationToolbar<T, K extends Serializable> extends Abstrac
 			}
 		}, table::getItemsPerPageOptions);
 		choice.setRequired(true);
-		choice.add(new AjaxFormComponentUpdatingBehavior("change")
+		if (table.isRenderedOnServer())
 		{
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			protected void onUpdate(AjaxRequestTarget target)
+			// the module sends the index of the option chosen
+			choice.add(AttributeModifier.replace("data-dt-action",
+				BaseDynamicDataTable.ROWS_PER_PAGE_ACTION));
+		}
+		else
+		{
+			choice.add(new AjaxFormComponentUpdatingBehavior("change")
 			{
-				table.onNavigation(target);
-				table.itemsPerPageChosen(target);
-				table.refresh(target);
-			}
-		});
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				protected void onUpdate(AjaxRequestTarget target)
+				{
+					table.onNavigation(target);
+					table.itemsPerPageChosen(target);
+					table.refresh(target);
+				}
+			});
+		}
 		pageSize.add(choice);
 		pageSize.add(new LookBehavior(LookPart.TABLE_PAGE_SIZE));
 		pageSize.add(new Label("label", new ResourceModel("DynamicDataTable.rowsPerPage",

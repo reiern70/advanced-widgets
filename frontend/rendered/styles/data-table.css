@@ -205,6 +205,13 @@ table.antilia-resizable-columns-wider .ant-data-table-navigation {
 	vertical-align: middle;
 }
 
+:where(button.ant-data-table-action) {
+	padding: 0;
+	background: transparent;
+	font: inherit;
+	cursor: pointer;
+}
+
 table.ant-data-table .ant-data-table-action:hover,
 table.ant-data-table .ant-data-table-action:focus-visible {
 	background: var(--antilia-theme-accent, #c2410c);
@@ -246,6 +253,11 @@ table.ant-data-table .ant-data-table-action-disabled:focus-visible {
 	font-size: 0.85em;
 	font-weight: 600;
 	white-space: nowrap;
+}
+
+/* a server-rendered table keeps the count, hidden, while none is selected */
+.ant-data-table-selection-count[hidden] {
+	display: none;
 }
 
 /* the waste bin in the count, deselecting every row */

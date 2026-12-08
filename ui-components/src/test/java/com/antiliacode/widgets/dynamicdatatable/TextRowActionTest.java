@@ -125,9 +125,9 @@ class TextRowActionTest extends WicketTestCase
 	{
 		start(null);
 
-		TagTester row = TagTester.createTagByAttribute(tester.getLastResponseAsString(),
-			"data-key", "4");
-		assertEquals("{\"only\":\"Archived\"}", row.getAttribute("data-dt-disabled-actions"));
+		TagTester action = TagTester.createTagByAttribute(rowMarkup("4"), "data-dt-action", "only");
+		assertEquals("true", action.getAttribute("aria-disabled"));
+		assertEquals("Archived", action.getAttribute("aria-description"));
 		executeAction("only", "4");
 
 		assertTrue(only.done.isEmpty());

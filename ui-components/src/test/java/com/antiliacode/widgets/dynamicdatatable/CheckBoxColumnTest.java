@@ -102,10 +102,11 @@ class CheckBoxColumnTest extends WicketTestCase
 	{
 		startBean(new DoneColumn());
 
-		TagTester locked = TagTester.createTagByAttribute(tester.getLastResponseAsString(),
-			"data-key", "3");
-		assertTrue(locked.getAttribute("data-dt-disabled-actions").contains("\"done\":\"Locked\""),
-			locked.getAttribute("data-dt-disabled-actions"));
+		String row = TagTester.createTagByAttribute(tester.getLastResponseAsString(), "data-key",
+			"3").getValue();
+		TagTester locked = TagTester.createTagByAttribute(row, "data-dt-action", "done");
+		assertEquals("true", locked.getAttribute("aria-disabled"), row);
+		assertEquals("Locked", locked.getAttribute("aria-description"), row);
 
 		executeAction("done", "3");
 		executeAction("done-unchecked", "3");

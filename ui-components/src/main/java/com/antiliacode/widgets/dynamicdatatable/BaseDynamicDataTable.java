@@ -14,6 +14,8 @@
 package com.antiliacode.widgets.dynamicdatatable;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -92,7 +94,8 @@ import com.github.openjson.JSONObject;
  * an overlay, a body of a fixed height, and columns the user can resize, move, show and hide.
  * How the rows are rendered is up to the subclass: {@link JsonBasedDynamicDataTable} renders them
  * in the browser from JSON, {@link BeanBasedDynamicDataTable} on the server, with Wicket
- * components. Both look and behave the same.
+ * components, the whole table in the markup of the data table of {@code @antilia/rendered}, which
+ * its module drives ({@link #isRenderedOnServer()}). Both look and behave the same.
  * <p>
  * The rows come from an {@link IDynamicDataProvider}, which knows the key of every row. The key
  * ties a row in the browser to a row on the server: an element in a row with a
@@ -181,6 +184,18 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 
 	private static final String KEY_PARAMETER = "key";
 
+	private static final String VALUE_PARAMETER = "value";
+
+	/** The markup variation of the parts of a table rendered on the server that differ. */
+	static final String RENDERED_VARIATION = "rendered";
+
+	private static final ResourceReference RENDERED_JAVASCRIPT =
+		new AlreadyCompressedJavaScriptResourceReference(BaseDynamicDataTable.class,
+			"antilia-data-table.js");
+
+	private static final ResourceReference RENDERED_CSS = new CssResourceReference(
+		BaseDynamicDataTable.class, "antilia-data-table-server.css");
+
 	private static final ResourceReference CSS = new CssResourceReference(
 		BaseDynamicDataTable.class, "ant-data-table.css");
 
@@ -227,6 +242,37 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 	 * indexes in {@link #getColumns()}, separated by commas.
 	 */
 	public static final String SHOW_COLUMNS_ACTION = RESERVED_ACTION_PREFIX + "-show-columns";
+
+	/** The action showing the first page. */
+	public static final String FIRST_PAGE_ACTION = RESERVED_ACTION_PREFIX + "-first";
+
+	/** The action showing the previous page. */
+	public static final String PREVIOUS_PAGE_ACTION = RESERVED_ACTION_PREFIX + "-previous";
+
+	/** The action showing the next page. */
+	public static final String NEXT_PAGE_ACTION = RESERVED_ACTION_PREFIX + "-next";
+
+	/** The action showing the last page. */
+	public static final String LAST_PAGE_ACTION = RESERVED_ACTION_PREFIX + "-last";
+
+	/** The action showing a page, followed by a colon and the page's index. */
+	public static final String PAGE_ACTION = RESERVED_ACTION_PREFIX + "-page";
+
+	/** The action sorting by a column, followed by a colon and its index in the columns. */
+	public static final String SORT_ACTION = RESERVED_ACTION_PREFIX + "-sort";
+
+	/** The action choosing the rows per page, with the index of the option as its value. */
+	public static final String ROWS_PER_PAGE_ACTION = RESERVED_ACTION_PREFIX + "-rows-per-page";
+
+	/** The action selecting every row of the provider. */
+	public static final String SELECT_ALL_ACTION = RESERVED_ACTION_PREFIX + "-select-all";
+
+	/** The action clearing the selection. */
+	public static final String CLEAR_SELECTION_ACTION = RESERVED_ACTION_PREFIX +
+		"-clear-selection";
+
+	/** The action of a toolbar's button, followed by a colon and the button's markup id. */
+	public static final String TOOLBAR_ACTION = RESERVED_ACTION_PREFIX + "-toolbar";
 
 	/**
 	 * The id a component shown with {@link #showOverlay(Component, IPartialPageRequestHandler)}
@@ -448,7 +494,7 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 			protected void onConfigure()
 			{
 				super.onConfigure();
-				setVisible(overlayShown);
+				setVisible(overlayShown || isRenderedOnServer());
 			}
 
 			@Override
@@ -459,9 +505,17 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 				{
 					Looks.addClasses(tag, Looks.of(this), LookPart.TABLE_OVERLAY_OVER_ROWS);
 				}
+				if (isRenderedOnServer())
+				{
+					tag.put("data-dt-close", CLOSE_OVERLAY_ACTION);
+					if (overlayShown == false)
+					{
+						tag.put("hidden", "");
+					}
+				}
 			}
 		};
-		overlay.setOutputMarkupPlaceholderTag(true);
+		overlay.setOutputMarkupId(true);
 		overlay.add(new LookBehavior(LookPart.TABLE_OVERLAY));
 		overlay.add(new LookContainer("veil", LookPart.TABLE_OVERLAY_VEIL));
 		add(overlay);
@@ -473,16 +527,31 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 			public void renderHead(IHeaderResponse response)
 			{
 				super.renderHead(response);
-				response.render(JavaScriptHeaderItem.forReference(JAVASCRIPT));
-				response.render(OnDomReadyHeaderItem.forScript(
-					"Wicket.DynamicDataTable.placeOverlay(" + ScriptJson.quote(getMarkupId()) +
-						");"));
+				if (isRenderedOnServer() == false)
+				{
+					response.render(JavaScriptHeaderItem.forReference(JAVASCRIPT));
+					response.render(OnDomReadyHeaderItem.forScript(
+						"Wicket.DynamicDataTable.placeOverlay(" + ScriptJson.quote(getMarkupId()) +
+							");"));
+				}
 			}
 		};
 		overlayWindow.setOutputMarkupId(true);
-		overlayWindow.add(new TrapFocusBehavior(), new LookBehavior(LookPart.TABLE_OVERLAY_WINDOW));
+		overlayWindow.add(new TrapFocusBehavior()
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isEnabled(Component component)
+			{
+				// on the server the overlay traps the focus only while it shows
+				return overlayShown || isRenderedOnServer() == false;
+			}
+		}, new LookBehavior(LookPart.TABLE_OVERLAY_WINDOW));
 		overlayWindow.add(new WebMarkupContainer(OVERLAY_CONTENT_ID));
 		overlay.add(overlayWindow);
+
+		add(newColumnWidths());
 
 		headersRow = new WebMarkupContainer("headersRow");
 		headersRow.setOutputMarkupId(true);
@@ -521,7 +590,7 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 				setVisible(hasFooter());
 			}
 		};
-		footerRow.setOutputMarkupPlaceholderTag(true);
+		footerRow.setOutputMarkupId(true);
 		footerRow.add(new LookBehavior(LookPart.TABLE_FOOTER));
 		add(footerRow);
 		footerRow.add(new ListView<>("footers", this::getVisibleColumns)
@@ -548,6 +617,68 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 
 		add(actionBehavior = new ActionBehavior());
 		add(navigationBehavior = new NavigationBehavior());
+	}
+
+	/** @return the proportions of the shown columns of a table rendered on the server */
+	@Override
+	public double[] getShownColumnProportions()
+	{
+		return isRenderedOnServer() ? visibleValues(columnProportions, getVisibleColumns()) : null;
+	}
+
+	/** @return whether a table rendered on the server is as wide as its parent */
+	@Override
+	public boolean isAdjustedToParentWidth()
+	{
+		return isRenderedOnServer() && adjustToParentWidth;
+	}
+
+	private Component newColumnWidths()
+	{
+		WebMarkupContainer group = new WebMarkupContainer("columns")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onConfigure()
+			{
+				super.onConfigure();
+				setVisible(isRenderedOnServer() && columnProportions != null &&
+					isResizable() == false);
+			}
+		};
+		group.add(new ListView<>("column", this::getVisibleColumns)
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void populateItem(ListItem<C> item)
+			{
+				item.add(AttributeModifier.replace("data-dt-width",
+					() -> share(item.getModelObject())));
+			}
+		});
+		group.add(new WebMarkupContainer("filler")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onConfigure()
+			{
+				super.onConfigure();
+				setVisible(hasFiller());
+			}
+		});
+		return group;
+	}
+
+	/** @return the column's share of the width, in percent */
+	private String share(C column)
+	{
+		double total = Arrays.stream(visibleValues(columnProportions, getVisibleColumns())).sum();
+		double share = total > 0 ? columnProportions[indexOfColumn(column)] / total * 100 : 0;
+		return new BigDecimal(share).setScale(6, RoundingMode.HALF_UP).stripTrailingZeros()
+			.toPlainString() + "%";
 	}
 
 	/**
@@ -912,6 +1043,9 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 	protected void onInitialize()
 	{
 		super.onInitialize();
+		// on the server the overlay is written always, hidden while off
+		overlay.setOutputMarkupPlaceholderTag(isRenderedOnServer() == false);
+		footerRow.setOutputMarkupPlaceholderTag(isRenderedOnServer() == false);
 		rowsBody = newRowsBody(ROWS_BODY_ID);
 		Args.isTrue(ROWS_BODY_ID.equals(rowsBody.getId()),
 			"the rows body must have the id '" + ROWS_BODY_ID + "'");
@@ -2273,8 +2407,7 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 			return;
 		}
 		clearSelection();
-		target.appendJavaScript("if (" + getVarName() + ") { " + getVarName() +
-			".selectRows(false); }");
+		showSelectedRows(target, false);
 		selectionChanged(target);
 	}
 
@@ -2451,9 +2584,21 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 		}
 		allSelected = all;
 		selectedKeys.clear();
-		target.appendJavaScript("if (" + getVarName() + ") { " + getVarName() + ".selectRows(" +
-			all + "); }");
+		showSelectedRows(target, all);
 		selectionChanged(target);
+	}
+
+	private void showSelectedRows(AjaxRequestTarget target, boolean selected)
+	{
+		if (isRenderedOnServer())
+		{
+			refreshRows(target);
+		}
+		else
+		{
+			target.appendJavaScript("if (" + getVarName() + ") { " + getVarName() +
+				".selectRows(" + selected + "); }");
+		}
 	}
 
 	private void selectionChanged(AjaxRequestTarget target)
@@ -2630,6 +2775,11 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 
 	private void populateHeader(ListItem<C> item, C column)
 	{
+		if (isRenderedOnServer())
+		{
+			populateRenderedHeader(item, column);
+			return;
+		}
 		AjaxLink<Void> sort = new AjaxLink<>("sort")
 		{
 			private static final long serialVersionUID = 1L;
@@ -2653,27 +2803,7 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 		item.add(sort.add(new LookBehavior(LookPart.TABLE_SORT)));
 		sort.add(newHeader("header", column).add(new LookBehavior(LookPart.TABLE_SORT_TITLE)));
 		item.add(new LookContainer("frame", LookPart.TABLE_HEADER));
-		item.add(new WebMarkupContainer("move")
-		{
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			protected void onConfigure()
-			{
-				super.onConfigure();
-				setVisible(isMoving() && isMovable(column));
-			}
-
-			@Override
-			protected void onComponentTag(ComponentTag tag)
-			{
-				super.onComponentTag(tag);
-				String label = getString("MovableColumnsBehavior.moveColumn", null,
-					"Move the column");
-				tag.put("title", label);
-				tag.put("aria-label", label);
-			}
-		}.add(new LookBehavior(LookPart.COLUMN_MOVER)));
+		item.add(newMover(column));
 		AjaxLink<Void> arrows = new AjaxLink<>("arrows")
 		{
 			private static final long serialVersionUID = 1L;
@@ -2695,7 +2825,75 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 		arrows.add(new LookContainer("ascending", LookPart.TABLE_SORT_ASCENDING),
 			new LookContainer("descending", LookPart.TABLE_SORT_DESCENDING));
 		item.add(arrows);
+		decorateHeader(item, column);
+	}
 
+	private void populateRenderedHeader(ListItem<C> item, C column)
+	{
+		IModel<String> action = () -> SORT_ACTION + ":" + indexOfColumn(column);
+		ActionLink sort = new ActionLink("sort", this, action, true)
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onConfigure()
+			{
+				super.onConfigure();
+				setRenderBodyOnly(isSortable(column) == false);
+			}
+		};
+		item.add(sort.add(new LookBehavior(LookPart.TABLE_SORT)));
+		Component header = newHeader("header", column);
+		boolean alone = header instanceof SelectionColumn.SelectPage;
+		sort.add(header.add(new LookBehavior(LookPart.TABLE_SORT_TITLE))
+			.setRenderBodyOnly(alone));
+		item.add(new LookContainer("frame", LookPart.TABLE_HEADER).setRenderBodyOnly(alone));
+		item.add(newMover(column));
+		ActionLink arrows = new ActionLink("arrows", this, action, true)
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onConfigure()
+			{
+				super.onConfigure();
+				setVisible(isSortable(column));
+			}
+		};
+		arrows.add(new LookBehavior(LookPart.TABLE_SORT_ARROWS));
+		arrows.add(new LookContainer("ascending", LookPart.TABLE_SORT_ASCENDING),
+			new LookContainer("descending", LookPart.TABLE_SORT_DESCENDING));
+		item.add(arrows);
+		decorateHeader(item, column);
+	}
+
+	private Component newMover(C column)
+	{
+		return new WebMarkupContainer("move")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onConfigure()
+			{
+				super.onConfigure();
+				setVisible(isMoving() && isMovable(column));
+			}
+
+			@Override
+			protected void onComponentTag(ComponentTag tag)
+			{
+				super.onComponentTag(tag);
+				String label = getString("MovableColumnsBehavior.moveColumn", null,
+					"Move the column");
+				tag.put("title", label);
+				tag.put("aria-label", label);
+			}
+		}.add(new LookBehavior(LookPart.COLUMN_MOVER));
+	}
+
+	private void decorateHeader(ListItem<C> item, C column)
+	{
 		String cssClass = getColumnCssClass(column);
 		if (cssClass != null)
 		{
@@ -2711,8 +2909,8 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 				return new LookPart[] { SORT_PARTS.get(getSortOrder(column)) };
 			}
 		});
-		item.add(AttributeModifier.replace("data-resizable",
-			() -> isColumnResizable(column) ? null : "false"));
+		item.add(AttributeModifier.replace("data-resizable", () -> isColumnResizable(column) ||
+			(isRenderedOnServer() && isResizable() == false) ? null : "false"));
 		item.add(AttributeModifier.replace("data-min-width", () -> getColumnMinWidth(column)));
 		item.add(AttributeModifier.replace("data-movable",
 			() -> isMoving() && isMovable(column) ? "true" : null));
@@ -2800,9 +2998,16 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 		chosenSortAscending = order == SortOrder.ASCENDING;
 		setCurrentPage(0);
 		saveColumnState();
-		onColumnsChanged(target);
+		if (target != null)
+		{
+			onColumnsChanged(target);
+		}
 		boolean selected = getSelection().isEmpty() == false;
 		clearSelection();
+		if (target == null)
+		{
+			return;
+		}
 		target.add(headersRow);
 		refresh(target);
 		if (selected)
@@ -2878,6 +3083,65 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 		checkComponentTag(tag, "table");
 		super.onComponentTag(tag);
 		Looks.addClasses(tag, Looks.of(this), LookPart.TABLE);
+		if (isRenderedOnServer())
+		{
+			tag.put("data-antilia-table", "");
+			tag.put("data-antilia-on-action", actionBehavior.getCallbackUrl());
+			if (selectionMode == SelectionMode.ONE)
+			{
+				tag.put("data-dt-selection", "one");
+			}
+			String selected = Looks.of(this).getCssClass(LookPart.TABLE_ROW_SELECTED);
+			if (Strings.isEmpty(selected) == false && "selected".equals(selected.trim()) == false)
+			{
+				tag.put("data-dt-selected-class", selected.trim());
+			}
+			if (adjustToParentWidth && isResizable() == false)
+			{
+				tag.put("data-dt-fill", "");
+			}
+		}
+	}
+
+	/** @return whether the server writes the rows too, in {@code @antilia/rendered}'s markup */
+	public boolean isRenderedOnServer()
+	{
+		return false;
+	}
+
+	/** Refreshes a toolbar of a table rendered on the server, or the table if it comes or goes. */
+	void refreshLater(AbstractDynamicToolbar toolbar, IPartialPageRequestHandler target)
+	{
+		if (target instanceof AjaxRequestTarget ajax)
+		{
+			ajax.addListener(new AjaxRequestTarget.IListener()
+			{
+				@Override
+				public void onBeforeRespond(Map<String, Component> map, AjaxRequestTarget target)
+				{
+					boolean shown = isShown(toolbar);
+					toolbar.configure();
+					if (shown && isShown(toolbar))
+					{
+						target.add(toolbar);
+					}
+					else if (shown != isShown(toolbar))
+					{
+						target.add(BaseDynamicDataTable.this);
+					}
+				}
+			});
+		}
+		else if (isShown(toolbar))
+		{
+			target.add(toolbar);
+		}
+	}
+
+	/** @return whether the component shows, as it was last configured */
+	private static boolean isShown(Component component)
+	{
+		return component.isVisible() && component.isVisibilityAllowed();
 	}
 
 	@Override
@@ -2887,14 +3151,27 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 
 		CoreLibrariesContributor.contributeAjax(getApplication(), response);
 		ScrollbarBehavior.renderHeadItems(response);
-		response.render(JavaScriptHeaderItem.forReference(JAVASCRIPT));
-		response.render(CssHeaderItem.forReference(CSS));
+		if (isRenderedOnServer())
+		{
+			response.render(JavaScriptHeaderItem.forReference(RENDERED_JAVASCRIPT));
+			response.render(CssHeaderItem.forReference(CSS));
+			response.render(CssHeaderItem.forReference(RENDERED_CSS));
+		}
+		else
+		{
+			response.render(JavaScriptHeaderItem.forReference(JAVASCRIPT));
+			response.render(CssHeaderItem.forReference(CSS));
+		}
 		for (C column : getVisibleColumns())
 		{
 			if (column instanceof IHeaderContributor contributor)
 			{
 				contributor.renderHead(response);
 			}
+		}
+		if (isRenderedOnServer())
+		{
+			return;
 		}
 
 		JSONObject config = buildConfig();
@@ -2950,8 +3227,11 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 	protected void onRemove()
 	{
 		super.onRemove();
-		AjaxUtils.executeIfAjaxOrWebSockets(target -> target.appendJavaScript(
-			"if (" + getVarName() + ") { " + getVarName() + ".destroy(); }"));
+		if (isRenderedOnServer() == false)
+		{
+			AjaxUtils.executeIfAjaxOrWebSockets(target -> target.appendJavaScript(
+				"if (" + getVarName() + ") { " + getVarName() + ".destroy(); }"));
+		}
 	}
 
 	/**
@@ -3027,6 +3307,142 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 			contributor.detach();
 		}
 		super.onDetach();
+	}
+
+	/** @return whether the action was the table's own: pages, sort, rows, selection, toolbars */
+	private boolean respondOnServer(AjaxRequestTarget target, String action, String value)
+	{
+		if (navigate(action, target))
+		{
+			return true;
+		}
+		if (ROWS_PER_PAGE_ACTION.equals(action))
+		{
+			chooseRowsPerPage(target, value);
+		}
+		else if (SELECT_ALL_ACTION.equals(action))
+		{
+			selectAll(target, true);
+		}
+		else if (CLEAR_SELECTION_ACTION.equals(action))
+		{
+			clearSelection(target);
+		}
+		else if (action.startsWith(TOOLBAR_ACTION + ":"))
+		{
+			String id = action.substring(TOOLBAR_ACTION.length() + 1);
+			visitChildren(TableAction.class, (component, visit) -> {
+				if (id.equals(component.getMarkupId(false)) && component.isVisibleInHierarchy() &&
+					component.isEnabledInHierarchy())
+				{
+					((TableAction)component).onAction(target);
+					visit.stop();
+				}
+			});
+		}
+		else
+		{
+			return false;
+		}
+		return true;
+	}
+
+	/** Takes the action of a link where no script runs. */
+	void act(String action)
+	{
+		if (navigate(action, null))
+		{
+			return;
+		}
+		if (SELECT_ALL_ACTION.equals(action) && selectionMode == SelectionMode.MANY)
+		{
+			allSelected = true;
+			selectedKeys.clear();
+		}
+		else if (CLEAR_SELECTION_ACTION.equals(action))
+		{
+			clearSelection();
+		}
+	}
+
+	boolean navigate(String action, AjaxRequestTarget target)
+	{
+		long page;
+		if (FIRST_PAGE_ACTION.equals(action))
+		{
+			page = 0;
+		}
+		else if (PREVIOUS_PAGE_ACTION.equals(action))
+		{
+			page = getCurrentPage() - 1;
+		}
+		else if (NEXT_PAGE_ACTION.equals(action))
+		{
+			page = getCurrentPage() + 1;
+		}
+		else if (LAST_PAGE_ACTION.equals(action))
+		{
+			page = getPageCount() - 1;
+		}
+		else if (action.startsWith(PAGE_ACTION + ":"))
+		{
+			page = index(action.substring(PAGE_ACTION.length() + 1));
+		}
+		else if (action.startsWith(SORT_ACTION + ":"))
+		{
+			int index = index(action.substring(SORT_ACTION.length() + 1));
+			if (index >= 0 && index < columns.size() &&
+				getVisibleColumns().contains(columns.get(index)))
+			{
+				sort(columns.get(index), target);
+			}
+			return true;
+		}
+		else
+		{
+			return false;
+		}
+		if (page >= 0 && page < getPageCount() && page != getCurrentPage() &&
+			infiniteScroll == false)
+		{
+			setCurrentPage(page);
+			if (target != null)
+			{
+				onNavigation(target);
+				refresh(target);
+			}
+			else if (clearSelectionOnNavigation)
+			{
+				clearSelection();
+			}
+		}
+		return true;
+	}
+
+	private void chooseRowsPerPage(AjaxRequestTarget target, String value)
+	{
+		int index = index(value);
+		List<Long> options = getItemsPerPageOptions();
+		if (index < 0 || index >= options.size() || infiniteScroll)
+		{
+			return;
+		}
+		long first = getCurrentPage() * getItemsPerPage();
+		setItemsPerPage(options.get(index));
+		setCurrentPage(first / getItemsPerPage());
+		onNavigation(target);
+		itemsPerPageChosen(target);
+		refresh(target);
+	}
+
+	/** @return the index a text holds, -1 for none */
+	private static int index(String text)
+	{
+		if (text == null || text.matches("\\d{1,9}") == false)
+		{
+			return -1;
+		}
+		return Integer.parseInt(text);
 	}
 
 	private class Selection implements ISelection<T, K>
@@ -3133,7 +3549,12 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 			IRequestParameters parameters = getComponent().getRequest().getRequestParameters();
 			String action = parameters.getParameterValue(ACTION_PARAMETER).toOptionalString();
 			String key = parameters.getParameterValue(KEY_PARAMETER).toOptionalString();
+			String value = parameters.getParameterValue(VALUE_PARAMETER).toOptionalString();
 			if (action == null)
+			{
+				return;
+			}
+			if (isRenderedOnServer() && respondOnServer(target, action, value))
 			{
 				return;
 			}
@@ -3151,7 +3572,8 @@ public abstract class BaseDynamicDataTable<T, K extends Serializable, C extends 
 			}
 			if (SHOW_COLUMNS_ACTION.equals(action))
 			{
-				if (showColumns(key))
+				// on the server the module sends the columns as the value
+				if (showColumns(isRenderedOnServer() ? value : key))
 				{
 					saveColumnState();
 					onColumnsChanged(target);

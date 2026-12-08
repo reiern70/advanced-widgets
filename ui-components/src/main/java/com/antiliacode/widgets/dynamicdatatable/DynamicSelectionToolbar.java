@@ -21,6 +21,7 @@ import org.apache.wicket.markup.ComponentTag;
 import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.model.IModel;
+import org.apache.wicket.model.Model;
 import org.apache.wicket.model.ResourceModel;
 import org.apache.wicket.model.StringResourceModel;
 
@@ -76,23 +77,27 @@ public class DynamicSelectionToolbar extends AbstractDynamicToolbar
 			protected void onConfigure()
 			{
 				super.onConfigure();
-				setVisible(table.isAllSelected() == false);
+				setVisible(table.isAllSelected() == false && table.isPageSelected());
 			}
 		};
 		span.add(page);
 		page.add(new Label("message", new StringResourceModel("DynamicDataTable.pageSelected",
 			this, counts).setDefaultValue("All ${count} rows on this page are selected.")));
-		page.add(new AjaxLink<Void>("selectAll")
-		{
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public void onClick(AjaxRequestTarget target)
+		IModel<String> selectAll = new StringResourceModel("DynamicDataTable.selectAll", this,
+			counts).setDefaultValue("Select all ${total} rows");
+		page.add(table.isRenderedOnServer()
+			? new ActionLink("selectAll", table, Model.of(BaseDynamicDataTable.SELECT_ALL_ACTION),
+				true).setBody(selectAll)
+			: new AjaxLink<Void>("selectAll")
 			{
-				table.selectAll(target, true);
-			}
-		}.setBody(new StringResourceModel("DynamicDataTable.selectAll", this, counts)
-			.setDefaultValue("Select all ${total} rows")));
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void onClick(AjaxRequestTarget target)
+				{
+					table.selectAll(target, true);
+				}
+			}.setBody(selectAll));
 
 		WebMarkupContainer all = new WebMarkupContainer("all")
 		{
@@ -108,16 +113,21 @@ public class DynamicSelectionToolbar extends AbstractDynamicToolbar
 		span.add(all);
 		all.add(new Label("message", new StringResourceModel("DynamicDataTable.allSelected", this,
 			counts).setDefaultValue("All ${total} rows are selected.")));
-		all.add(new AjaxLink<Void>("clear")
-		{
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public void onClick(AjaxRequestTarget target)
+		IModel<String> clear = new ResourceModel("DynamicDataTable.clearSelection",
+			"Clear selection");
+		all.add(table.isRenderedOnServer()
+			? new ActionLink("clear", table, Model.of(BaseDynamicDataTable.CLEAR_SELECTION_ACTION),
+				true).setBody(clear)
+			: new AjaxLink<Void>("clear")
 			{
-				table.selectAll(target, false);
-			}
-		}.setBody(new ResourceModel("DynamicDataTable.clearSelection", "Clear selection")));
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void onClick(AjaxRequestTarget target)
+				{
+					table.selectAll(target, false);
+				}
+			}.setBody(clear));
 	}
 
 	@Override
@@ -125,7 +135,15 @@ public class DynamicSelectionToolbar extends AbstractDynamicToolbar
 	{
 		super.onConfigure();
 		BaseDynamicDataTable<?, ?, ?> table = getTable();
-		setVisible(table.isAllSelected() || table.isPageSelected());
+		// a table rendered on the server writes the bar always, hidden while it is off
+		setVisible(table.isRenderedOnServer() ? table.getSelectionMode() == SelectionMode.MANY
+			: isOn());
+	}
+
+	/** @return whether the bar shows: every row of the page, or every row, is selected */
+	private boolean isOn()
+	{
+		return getTable().isAllSelected() || getTable().isPageSelected();
 	}
 
 	@Override
@@ -133,5 +151,9 @@ public class DynamicSelectionToolbar extends AbstractDynamicToolbar
 	{
 		super.onComponentTag(tag);
 		Looks.addClasses(tag, Looks.of(this), LookPart.TABLE_SELECTION_TOOLBAR);
+		if (getTable().isRenderedOnServer() && isOn() == false)
+		{
+			tag.put("hidden", "");
+		}
 	}
 }

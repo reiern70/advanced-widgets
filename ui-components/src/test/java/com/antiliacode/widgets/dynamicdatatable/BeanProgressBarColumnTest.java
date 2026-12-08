@@ -151,7 +151,7 @@ class BeanProgressBarColumnTest extends WicketTestCase
 
 		start(column.setSortProperty("done"), new Task(1, "Paint", 70), new Task(2, "Plaster", 20));
 		assertTrue(column.isSortable());
-		tester.clickLink("table:headersRow:headers:1:sort");
+		TableClicks.click(tester, "table:headersRow:headers:1:sort");
 
 		assertEquals("done", provider.getSort().getProperty());
 		String rows = tester.getLastResponseAsString();

@@ -23,8 +23,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.wicket.AttributeModifier;
-import org.apache.wicket.ajax.AjaxRequestTarget;
-import org.apache.wicket.ajax.markup.html.AjaxLink;
 import org.apache.wicket.extensions.ajax.AjaxDownloadBehavior;
 import org.apache.wicket.markup.html.panel.Panel;
 import org.apache.wicket.model.IComponentAssignedModel;
@@ -66,18 +64,17 @@ class CsvExportButton<T, K extends Serializable, C extends IDetachable> extends 
 		add(download);
 
 		IModel<String> label = label();
-		add(new AjaxLink<Void>("link")
-		{
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public void onClick(AjaxRequestTarget target)
-			{
-				download.initiate(target);
-			}
-		}.add(AttributeModifier.replace("title", label),
+		add(ToolbarLink.of("link", table, download::initiate).add(
+			AttributeModifier.replace("title", label),
 			AttributeModifier.replace("aria-label", label),
 			new LookBehavior(LookPart.TABLE_ACTION, LookPart.TABLE_EXPORT)));
+	}
+
+	@Override
+	public String getVariation()
+	{
+		return table.isRenderedOnServer() ? BaseDynamicDataTable.RENDERED_VARIATION
+			: super.getVariation();
 	}
 
 	private IModel<String> label()

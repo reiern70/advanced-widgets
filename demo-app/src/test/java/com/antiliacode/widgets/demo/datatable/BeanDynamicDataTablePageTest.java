@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 
 import org.apache.wicket.ajax.AbstractDefaultAjaxBehavior;
+import com.antiliacode.widgets.dynamicdatatable.BaseDynamicDataTable;
 import com.antiliacode.widgets.dynamicdatatable.BeanBasedDynamicDataTable;
 import org.apache.wicket.extensions.markup.html.repeater.data.table.IColumn;
 import org.apache.wicket.util.tester.FormTester;
@@ -74,7 +75,7 @@ class BeanDynamicDataTablePageTest
 			String.valueOf(user.getId()));
 
 		assertEquals("tr", row.getName());
-		assertTrue(page.contains("\"serverRows\":true"), page);
+		assertTrue(page.contains("data-antilia-table"), page);
 		assertTrue(page.contains(user.getLastName()), page);
 		assertTrue(page.contains("data-dt-action=\"edit\""), page);
 	}
@@ -101,10 +102,10 @@ class BeanDynamicDataTablePageTest
 	@Test
 	void pagingRendersTheRowsAgain()
 	{
-		tester.clickLink(TABLE + ":topNavigation:span:paging:navigator:next");
+		executeAction(BaseDynamicDataTable.NEXT_PAGE_ACTION, null);
 
 		tester.assertComponentOnAjaxResponse(table.get("body"));
-		assertTrue(tester.getLastResponseAsString().contains(".rowsReplaced();"));
+		assertEquals(1, table.getCurrentPage());
 	}
 
 	@Test
