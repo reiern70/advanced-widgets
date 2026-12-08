@@ -17,6 +17,7 @@ export { type Adapter, type Call, CALL_NAME, type CallPhase, type Field, type Fi
 export { startAutocompletes } from './autocomplete.js';
 export { startButtons } from './button.js';
 export { startClipboard } from './clipboard.js';
+export { startCollapsibles } from './collapsible.js';
 export { startDataTable } from './data-table.js';
 export { startDatePickers } from './date-picker.js';
 export { startDialogs } from './dialog.js';

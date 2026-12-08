@@ -15,19 +15,19 @@ package com.antiliacode.widgets.collapsible;
 
 import org.apache.wicket.AttributeModifier;
 import org.apache.wicket.Component;
-import org.apache.wicket.ajax.AjaxEventBehavior;
+import org.apache.wicket.ajax.AbstractDefaultAjaxBehavior;
 import org.apache.wicket.ajax.AjaxRequestTarget;
-import org.apache.wicket.ajax.attributes.AjaxCallListener;
-import org.apache.wicket.ajax.attributes.AjaxRequestAttributes;
-import org.apache.wicket.extensions.ajax.veil.PageVeilBehavior;
+import org.apache.wicket.markup.ComponentTag;
 import org.apache.wicket.markup.head.CssHeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
+import org.apache.wicket.markup.head.JavaScriptHeaderItem;
 import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.panel.Panel;
 import org.apache.wicket.markup.repeater.RepeatingView;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.request.resource.CssResourceReference;
+import org.apache.wicket.request.resource.JavaScriptResourceReference;
 import org.apache.wicket.request.resource.ResourceReference;
 import org.danekja.java.util.function.serializable.SerializableConsumer;
 
@@ -53,12 +53,12 @@ import com.antiliacode.widgets.theme.LookPart;
  * it again in the state of {@link #setExpanded(boolean)}; the panel then leaves a stateless page
  * stateless. With {@link #setRememberExpanded(boolean)} every toggle is reported via Ajax, so the
  * panel keeps the user's choice when it or its page is rendered again, and its page is stateful;
- * the reports leave the page veil alone ({@link PageVeilBehavior#noVeil(AjaxRequestAttributes)}),
- * the user going on while they run. Only a state other than the one the server knows is reported:
- * the browser fires {@code toggle} also as it inserts a {@code <details open>}, when the page
- * loads and each time Ajax renders the panel again, and those are left out, as are the toggles
- * the server already knows of. The {@code <details>} carries that state in
- * {@code data-antilia-expanded}.
+ * the reports leave the page veil down, the user going on while they run. Only a state other than
+ * the one the server knows is reported: the browser fires {@code toggle} also as it inserts a
+ * {@code <details open>}, when the page loads and each time Ajax renders the panel again, and
+ * those are left out, as are the toggles the server already knows of. The {@code <details>}
+ * carries that state in {@code data-antilia-expanded}, and @antilia/rendered's collapsible module
+ * sends the reports.
  * <p>
  * The title is escaped. The body is the component returned by {@link #newBody(String)}, for
  * example a label or a panel.
@@ -84,22 +84,14 @@ public abstract class CollapsiblePanel extends Panel
 	public static final ResourceReference CSS = new CssResourceReference(CollapsiblePanel.class,
 		"antilia-collapsible.css");
 
+	/** The script reporting the toggles. */
+	public static final ResourceReference JS = new JavaScriptResourceReference(
+		CollapsiblePanel.class, "antilia-collapsible.js");
+
 	private static final String OPEN_PARAMETER = "open";
 
 	/** The attribute of the {@code <details>} holding whether the server knows it expanded. */
 	private static final String EXPANDED_ATTRIBUTE = "data-antilia-expanded";
-
-	/**
-	 * The precondition of a toggle's report: the state the server does not know yet, which the
-	 * attribute then holds. The browser fires {@code toggle} also as it inserts a
-	 * {@code <details open>}, which the server rendered so and needs not hear of again.
-	 */
-	private static final String REPORT_NEW_STATE = "var details = Wicket.$(attrs.c);" +
-		" if (!details) { return false; }" +
-		" var known = details.getAttribute('" + EXPANDED_ATTRIBUTE + "') === 'true';" +
-		" if (details.open === known) { return false; }" +
-		" details.setAttribute('" + EXPANDED_ATTRIBUTE + "', String(details.open));" +
-		" return true;";
 
 	private final WebMarkupContainer details;
 
@@ -123,13 +115,12 @@ public abstract class CollapsiblePanel extends Panel
 	{
 		super(id);
 
+		add(new LookBehavior(LookPart.COLLAPSIBLE_FRAME));
 		details = new WebMarkupContainer("details");
-		details.setOutputMarkupId(true);
-		details.add(AttributeModifier.replace("open", () -> expanded ? "open" : null));
+		details.add(AttributeModifier.replace("open", () -> expanded ? "" : null));
 		details.add(AttributeModifier.replace(EXPANDED_ATTRIBUTE,
 			() -> rememberExpanded ? String.valueOf(expanded) : null));
 		details.add(new LookBehavior(LookPart.COLLAPSIBLE));
-		add(new LookContainer("frame", LookPart.COLLAPSIBLE_FRAME));
 		add(details);
 		this.title = new Label("title", title);
 		this.title.setOutputMarkupId(true);
@@ -148,7 +139,7 @@ public abstract class CollapsiblePanel extends Panel
 				setVisible(action.size() > 0);
 			}
 		};
-		actions.setOutputMarkupPlaceholderTag(true);
+		actions.setOutputMarkupId(true);
 		actions.add(new LookBehavior(LookPart.COLLAPSIBLE_ACTIONS));
 		add(actions);
 		action = new RepeatingView("action");
@@ -232,7 +223,11 @@ public abstract class CollapsiblePanel extends Panel
 	 */
 	public void updateHeader(AjaxRequestTarget target)
 	{
-		target.add(title, actions);
+		target.add(title);
+		if (action.size() > 0)
+		{
+			target.add(actions);
+		}
 	}
 
 	/**
@@ -294,13 +289,14 @@ public abstract class CollapsiblePanel extends Panel
 		response.render(CssHeaderItem.forReference(CSS));
 	}
 
-	private class ToggleBehavior extends AjaxEventBehavior
+	private class ToggleBehavior extends AbstractDefaultAjaxBehavior
 	{
 		private static final long serialVersionUID = 1L;
 
-		ToggleBehavior()
+		/** Leaves the details without an id: the module finds it by its event. */
+		@Override
+		protected void onBind()
 		{
-			super("toggle");
 		}
 
 		@Override
@@ -319,20 +315,21 @@ public abstract class CollapsiblePanel extends Panel
 		}
 
 		@Override
-		protected void updateAjaxAttributes(AjaxRequestAttributes attributes)
+		protected void onComponentTag(ComponentTag tag)
 		{
-			super.updateAjaxAttributes(attributes);
-			attributes.getDynamicExtraParameters()
-				.add("return {'" + OPEN_PARAMETER + "': Wicket.$(attrs.c).open};");
-			attributes.getAjaxCallListeners()
-				.add(new AjaxCallListener().onPrecondition(REPORT_NEW_STATE));
-			// it reports whether the panel is open, remembered while the user goes on: a page
-			// veil leaves it alone
-			PageVeilBehavior.noVeil(attributes);
+			super.onComponentTag(tag);
+			tag.put("data-antilia-on-toggle", getCallbackUrl());
 		}
 
 		@Override
-		protected void onEvent(AjaxRequestTarget target)
+		public void renderHead(Component component, IHeaderResponse response)
+		{
+			super.renderHead(component, response);
+			response.render(JavaScriptHeaderItem.forReference(JS));
+		}
+
+		@Override
+		protected void respond(AjaxRequestTarget target)
 		{
 			boolean open = getRequest().getRequestParameters()
 				.getParameterValue(OPEN_PARAMETER)

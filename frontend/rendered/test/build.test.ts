@@ -89,7 +89,7 @@ describe('the build of the modules', () => {
 	}, 30_000);
 
 	test('bundles the widgets\' modules and the adapters, the banner first', () => {
-		expect(MODULES).toEqual(['autocomplete', 'button', 'clipboard', 'data-table', 'date-picker', 'dialog', 'dropdown', 'menu', 'notifications', 'popover', 'tabs', 'uploader', 'adapters/bails', 'adapters/wicket']);
+		expect(MODULES).toEqual(['autocomplete', 'button', 'clipboard', 'collapsible', 'data-table', 'date-picker', 'dialog', 'dropdown', 'menu', 'notifications', 'popover', 'tabs', 'uploader', 'adapters/bails', 'adapters/wicket']);
 		expect([...bundled.keys()]).toEqual(MODULES.map((module) => `${module}.js`));
 		for (const [file, text] of bundled) {
 			expect(text.startsWith(`${BANNER}\n`), file).toBe(true);
@@ -104,6 +104,7 @@ describe('the build of the modules', () => {
 		}
 		expect(bundled.get('autocomplete.js')).toMatch(/\n {2}startAutocompletes\n\};\n$/);
 		expect(bundled.get('clipboard.js')).toMatch(/\n {2}startClipboard\n\};\n$/);
+		expect(bundled.get('collapsible.js')).toMatch(/\n {2}startCollapsibles\n\};\n$/);
 		expect(bundled.get('data-table.js')).toMatch(/\n {2}startDataTable\n\};\n$/);
 		expect(bundled.get('date-picker.js')).toMatch(/\n {2}startDatePickers\n\};\n$/);
 		expect(bundled.get('dialog.js')).toMatch(/\n {2}startDialogs\n\};\n$/);
@@ -145,7 +146,7 @@ describe('the package', () => {
 		for (const path of paths.filter((each) => each !== 'package.json')) {
 			expect(path).toMatch(/^(styles\/.+\.(css|svg)|contract\/.+\.(json|html)|dist\/.+\.(js|d\.ts|js\.map|css|json))$/);
 		}
-		expect(Object.keys(pkg.exports)).toEqual(['.', './adapters/bails', './adapters/wicket', './autocomplete', './button', './clipboard', './contract',
+		expect(Object.keys(pkg.exports)).toEqual(['.', './adapters/bails', './adapters/wicket', './autocomplete', './button', './clipboard', './collapsible', './contract',
 			'./contract/*', './css/*', './data-table', './date-picker', './dialog', './dropdown', './menu', './modules/*', './notifications', './placement', './popover', './styles/*', './tabs', './uploader']);
 	}, 30_000);
 });

@@ -14,11 +14,11 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type Adapter, noServer, type Unsubscribe } from '../src/adapter.js';
+import { type Adapter, type Fields, noServer, type Unsubscribe } from '../src/adapter.js';
 import { checkFixture, type Contract } from '../src/contract.js';
 import { startPopovers as exported } from '../src/index.js';
 import { placeBubble } from '../src/placement.js';
-import { CLOSE, startPopovers } from '../src/popover.js';
+import { CLOSE, OPENING, startPopovers } from '../src/popover.js';
 import popover from '../contract/popover.json';
 
 const FIXTURES = import.meta.glob<string>('../contract/popover/*.html', { query: '?raw', import: 'default', eager: true });
@@ -42,12 +42,12 @@ function written(): string {
 
 /** An adapter whose popovers send `close`, which it records. */
 function server() {
-	const fired: Array<[Element, string]> = [];
+	const fired: Array<[Element, string, Fields | undefined]> = [];
 	const adapter: Adapter = {
 		...noServer,
 		takes: (_element: Element, event: string) => event === CLOSE,
-		fire: vi.fn((element: Element, event: string) => {
-			fired.push([element, event]);
+		fire: vi.fn((element: Element, event: string, fields?: Fields) => {
+			fired.push([element, event, fields]);
 			return true;
 		})
 	};
@@ -136,7 +136,7 @@ describe('the popovers', () => {
 		expect(trigger.getAttribute('aria-expanded')).toBe('false');
 		expect(trigger.classList.contains('antilia-popover-open')).toBe(false);
 		expect(document.activeElement).toBe(trigger);
-		expect(fired).toEqual([[host, CLOSE]]);
+		expect(fired).toEqual([[host, CLOSE, { [OPENING]: '1' }]]);
 		expect(checkFixture(CONTRACT, 'closing', written())).toEqual([]);
 	});
 
@@ -157,7 +157,7 @@ describe('the popovers', () => {
 
 		expect(bubble.hidden).toBe(true);
 		expect(document.activeElement).toBe(trigger);
-		expect(fired).toEqual([[host, CLOSE]]);
+		expect(fired).toEqual([[host, CLOSE, { [OPENING]: '1' }]]);
 	});
 
 	it('close with a press outside, without taking the focus', () => {
@@ -170,7 +170,7 @@ describe('the popovers', () => {
 
 		expect(bubble.hidden).toBe(true);
 		expect(document.activeElement).toBe(other);
-		expect(fired).toEqual([[host, CLOSE]]);
+		expect(fired).toEqual([[host, CLOSE, { [OPENING]: '1' }]]);
 	});
 
 	it('stay open with a press inside', () => {
@@ -191,7 +191,7 @@ describe('the popovers', () => {
 
 		expect(bubble.hidden).toBe(true);
 		expect(clicked).not.toHaveBeenCalled();
-		expect(fired).toEqual([[host, CLOSE]]);
+		expect(fired).toEqual([[host, CLOSE, { [OPENING]: '1' }]]);
 	});
 
 	it('stay closed, without the server, once the user closed one', async () => {
@@ -243,7 +243,7 @@ describe('the popovers', () => {
 		await settle();
 
 		expect(bubble.hidden).toBe(true);
-		expect(fired).toEqual([[host, CLOSE]]);
+		expect(fired).toEqual([[host, CLOSE, { [OPENING]: '1' }]]);
 	});
 
 	it('keep one open at a time', async () => {
@@ -256,7 +256,7 @@ describe('the popovers', () => {
 
 		expect(bubble.hidden).toBe(true);
 		expect(second.querySelector<HTMLElement>('.antilia-popover')!.hidden).toBe(false);
-		expect(fired).toEqual([[host, CLOSE]]);
+		expect(fired).toEqual([[host, CLOSE, { [OPENING]: '1' }]]);
 	});
 
 	it('take the widest a bubble gets of a length, nothing else', async () => {
