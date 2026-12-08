@@ -1277,7 +1277,7 @@ describe('a table of a row template', () => {
 		expect(Array.from(document.querySelectorAll('tr[data-key]'), (row) => row.getAttribute('data-key')))
 			.toEqual(['k0', 'k1', 'k2']);
 		expect($('tr[data-key="k0"] td.name').textContent).toBe('é'.repeat(TEXT_MOST));
-		expect($('tr[data-key="k0"] td.name').title).toBe('é'.repeat(TEXT_MOST));
+		expect($<HTMLElement>('tr[data-key="k0"] td.name span').title).toBe('é'.repeat(TEXT_MOST));
 		expect($('tr[data-key="k0"] button').getAttribute('aria-description')).toBe('é'.repeat(TEXT_MOST));
 		expect($('tr[data-key="k0"]').hasAttribute('data-number')).toBe(false);
 		expect(COUNT_MOST).toBe(1000);
@@ -1413,8 +1413,8 @@ describe('a table of a row template', () => {
 		expect(rows[1].outerHTML).toBe('<tr data-key="2" data-number="2" class="odd selected">'
 			+ '<td class="ant-data-table-selection"><input type="checkbox" class="ant-data-table-select" '
 			+ 'data-dt-action="_antilia-select" data-dt-action-unchecked="_antilia-deselect" aria-label="Select row" '
-			+ 'checked=""></td><td class="name" data-dt-field="name" data-dt-attr-title="{{name}}, row {{@number}}" '
-			+ 'title="Person 222, row 2">Person 222</td><td class="number" data-dt-field="@number">2</td><td></td></tr>');
+			+ 'checked=""></td><td class="name"><span data-dt-field="name" data-dt-attr-title="{{name}}, row {{@number}}" '
+			+ 'title="Person 222, row 2">Person 222</span></td><td class="number" data-dt-field="@number">2</td><td></td></tr>');
 
 		server.call({ id: 'people', row: { key: '2', number: 7, selected: false, data: { name: 'Person 7' } } },
 			ROWS_CALL);
@@ -1558,7 +1558,7 @@ describe('an infinite table of a row template', () => {
 		return { rows, itemCount };
 	}
 
-	it('fetches its next rows as its last row comes into sight, until all are shown', async () => {
+	it('fetches its next rows as its last row comes into sight, until all are shown, and has them counted', async () => {
 		(window as { IntersectionObserver?: unknown }).IntersectionObserver = Observer;
 		const fetched = answering(more(4, 6, 8));
 		page(infinite());
@@ -1568,7 +1568,7 @@ describe('an infinite table of a row template', () => {
 		observer.see($('tr.ant-data-table-more'));
 		await idle();
 
-		expect(server.fired).toEqual([]);
+		expect(sent()).toEqual([{ action: '_antilia-recount' }]);
 		expect(fetched).toHaveBeenCalledTimes(1);
 		expect(fetched.mock.calls[0]).toEqual(['/people/rows?first=3&count=3', expect.anything()]);
 		expect(Array.from(document.querySelectorAll('tr[data-key]'), (row) => `${row.getAttribute('data-key')} ${row.className}`))
@@ -1583,7 +1583,7 @@ describe('an infinite table of a row template', () => {
 		expect(document.querySelectorAll('tr[data-key]')).toHaveLength(8);
 		expect(last.isConnected).toBe(false);
 		expect(observer.watched.has(last)).toBe(false);
-		expect(sent()).toEqual([]);
+		expect(sent()).toEqual([{ action: '_antilia-recount' }, { action: '_antilia-recount' }]);
 
 		answering(more(1, 9, 8));
 		server.call({ id: 'people' }, ROWS_CALL);

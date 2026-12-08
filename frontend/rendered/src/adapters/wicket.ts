@@ -12,8 +12,8 @@
  * limitations under the License.
  */
 
-import { type Adapter, type Call, type CallPhase, callOf, checkCallName, type Field, type Fields, fieldsFrom, fieldsOf,
-	routeOf, sameOrigin, type Unsubscribe, withQuery } from '../adapter.js';
+import { ANSWER_MOST, type Adapter, type Call, CALL_NAME, type CallPhase, callOf, checkCallName, type Field, type Fields,
+	fieldsFrom, fieldsOf, routeOf, sameOrigin, type Unsubscribe, withQuery } from '../adapter.js';
 
 /** The attributes of a call of Wicket's Ajax the adapter sends. */
 export interface WicketCallAttributes {
@@ -54,6 +54,26 @@ const CALL_TOPICS: ReadonlyArray<[CallPhase, string, string]> = [
 
 /** The names of the functions registered through the adapter, by the Wicket they are registered with. */
 const registered = new WeakMap<WicketGlobal, Set<string>>();
+
+export const WICKET_PUSH_TOPIC = '/websocket/message';
+
+const pushes = new WeakMap<WicketGlobal, Unsubscribe>();
+
+function pushed(page: WicketGlobal, message: unknown): void {
+	if (typeof message !== 'string' || message.length > ANSWER_MOST || !message.startsWith('{')) {
+		return;
+	}
+	let sent: unknown;
+	try {
+		sent = JSON.parse(message);
+	} catch {
+		return;
+	}
+	const { call, args } = sent as { call?: unknown; args?: unknown };
+	if (typeof call === 'string' && CALL_NAME.test(call) && registered.get(page)?.has(call)) {
+		page.Event?.publish?.(WICKET_CALL_TOPIC + call, args);
+	}
+}
 
 /** The page's Wicket. */
 function pageWicket(): WicketGlobal | undefined {
@@ -158,12 +178,19 @@ export function wicketAdapter(wicket: () => WicketGlobal | undefined = pageWicke
 			}
 			names.add(name);
 			const stop = subscribed(page, WICKET_CALL_TOPIC + name, (_event, args) => fn(args))!;
+			if (!pushes.has(page)) {
+				pushes.set(page, subscribed(page, WICKET_PUSH_TOPIC, (_event, message) => pushed(page, message))!);
+			}
 			let live = true;
 			return () => {
 				if (live) {
 					live = false;
 					names.delete(name);
 					stop();
+					if (names.size === 0) {
+						pushes.get(page)?.();
+						pushes.delete(page);
+					}
 				}
 			};
 		},

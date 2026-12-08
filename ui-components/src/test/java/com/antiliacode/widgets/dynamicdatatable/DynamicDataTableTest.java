@@ -484,7 +484,7 @@ class DynamicDataTableTest extends WicketTestCase
 	@Test
 	void headerContributingColumnRendersItsHeaderItems()
 	{
-		JsonBasedDynamicDataTable<Person, String> progress = new JsonBasedDynamicDataTable<>(
+		JsonBasedDynamicDataTable<Person, String> progress = new OldScriptTable<>(
 			"table", List.of(new ProgressBarColumn<>(Model.of("Progress"), "progress")),
 			new PeopleProvider(), 10);
 		tester.startPage(new TestPage(progress));
@@ -501,7 +501,7 @@ class DynamicDataTableTest extends WicketTestCase
 		ProgressBarColumn<Person> column = new ProgressBarColumn<>(Model.of("Progress"),
 			"progress");
 		assertFalse(column.isStill());
-		JsonBasedDynamicDataTable<Person, String> progress = new JsonBasedDynamicDataTable<>(
+		JsonBasedDynamicDataTable<Person, String> progress = new OldScriptTable<>(
 			"table", List.of(column.setStill(true)), new PeopleProvider(), 10);
 		tester.startPage(new TestPage(progress));
 
@@ -773,7 +773,7 @@ class DynamicDataTableTest extends WicketTestCase
 		}
 	}
 
-	private static class TestTable extends JsonBasedDynamicDataTable<Person, String>
+	private static class TestTable extends OldScriptTable<Person, String>
 	{
 		private static final long serialVersionUID = 1L;
 

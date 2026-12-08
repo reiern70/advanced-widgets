@@ -161,8 +161,7 @@ public class DynamicNavigationToolbar<T, K extends Serializable> extends Abstrac
 		{
 			return false;
 		}
-		return table.getPageCount() > 1 ||
-			table instanceof BeanBasedDynamicDataTable<?, ?, ?> bean && bean.isNavigatorShownAlways();
+		return table.getPageCount() > 1 || table.isNavigatorShownAlways();
 	}
 
 	private Component newPagingNavigator()

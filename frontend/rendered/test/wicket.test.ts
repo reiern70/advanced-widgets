@@ -14,8 +14,8 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { Call, CallPhase } from '../src/adapter.js';
-import { WICKET_CALL_TOPIC, wicketAdapter, type WicketCallAttributes, type WicketGlobal }
+import { ANSWER_MOST, type Call, type CallPhase } from '../src/adapter.js';
+import { WICKET_CALL_TOPIC, WICKET_PUSH_TOPIC, wicketAdapter, type WicketCallAttributes, type WicketGlobal }
 	from '../src/adapters/wicket.js';
 
 type Subscriber = (event: unknown, payload: unknown) => void;
@@ -238,6 +238,34 @@ describe('the adapter of a page Wicket wrote', () => {
 		expect(subscribers.get('/antilia/call/antilia.notifications.show')).toEqual([]);
 		const again = vi.fn();
 		adapter.register('antilia.notifications.show', again)();
+	});
+
+	it('hands a message the web socket pushes to the function registered as its call, as an answer does', () => {
+		const { wicket, subscribers, publish } = fake();
+		const rows = vi.fn();
+		const other = vi.fn();
+		const adapter = wicketAdapter(() => wicket);
+		const stopRows = adapter.register('antilia-table-rows', rows);
+		const stopOther = adapter.register('antilia.other', other);
+
+		publish(WICKET_PUSH_TOPIC, JSON.stringify({ call: 'antilia-table-rows', args: { id: 'people' } }));
+		expect(rows).toHaveBeenCalledWith({ id: 'people' });
+
+		for (const message of [JSON.stringify({ call: 'antilia-unknown', args: {} }),
+			JSON.stringify({ call: 'Antilia/rows', args: {} }), JSON.stringify({ tableId: 'people', typeId: 'refresh' }),
+			'{"call":', ' {"call":"antilia-table-rows","args":{}}', { call: 'antilia-table-rows', args: {} },
+			`{"call":"antilia-table-rows","args":"${'x'.repeat(ANSWER_MOST)}"}`]) {
+			publish(WICKET_PUSH_TOPIC, message);
+		}
+		expect(rows).toHaveBeenCalledTimes(1);
+		expect(other).not.toHaveBeenCalled();
+
+		stopRows();
+		publish(WICKET_PUSH_TOPIC, JSON.stringify({ call: 'antilia-table-rows', args: {} }));
+		expect(rows).toHaveBeenCalledTimes(1);
+		expect(subscribers.get(WICKET_PUSH_TOPIC)).toHaveLength(1);
+		stopOther();
+		expect(subscribers.get(WICKET_PUSH_TOPIC)).toEqual([]);
 	});
 
 	it('refuses a name an answer could not call, and registers nothing without Wicket\'s events', () => {

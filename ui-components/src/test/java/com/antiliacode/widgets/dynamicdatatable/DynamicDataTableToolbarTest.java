@@ -170,7 +170,7 @@ class DynamicDataTableToolbarTest extends WicketTestCase
 	@Test
 	void theNavigationIsHiddenOnASinglePageWithoutPrefixOrActions()
 	{
-		JsonBasedDynamicDataTable<Row, Long> plain = new JsonBasedDynamicDataTable<>("table",
+		JsonBasedDynamicDataTable<Row, Long> plain = new OldScriptTable<>("table",
 			columns(), new RowsProvider(2), 2);
 		tester.startPage(new TablePage(plain));
 
@@ -489,7 +489,7 @@ class DynamicDataTableToolbarTest extends WicketTestCase
 		}
 	}
 
-	private static class TestTable extends JsonBasedDynamicDataTable<Row, Long>
+	private static class TestTable extends OldScriptTable<Row, Long>
 	{
 		private static final long serialVersionUID = 1L;
 

@@ -255,12 +255,14 @@ class IconBasedRowActionTest extends WicketTestCase
 	}
 
 	@Test
-	void theOverlayIsAPlaceholderUntilShown()
+	void theOverlayIsHiddenUntilShown()
 	{
 		start(null);
 
-		tester.assertInvisible("table:overlay");
-		assertFalse(tester.getLastResponseAsString().contains("ant-data-table-overlay-window"));
+		assertFalse(table.isOverlayShown());
+		TagTester overlay = TagTester.createTagByAttribute(tester.getLastResponseAsString(),
+			"data-dt-close", BaseDynamicDataTable.CLOSE_OVERLAY_ACTION);
+		assertEquals("", overlay.getAttribute("hidden"));
 	}
 
 	@Test
