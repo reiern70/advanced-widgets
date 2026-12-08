@@ -33,7 +33,7 @@ public class Autocomplete<T> extends AbstractAutocomplete<T, T>
 
 	/**
 	 * @param id
-	 *            component id, attached to an {@code <input type="hidden">}
+	 *            component id, attached to an {@code <input>}
 	 * @param model
 	 *            the chosen value
 	 * @param provider
@@ -46,7 +46,7 @@ public class Autocomplete<T> extends AbstractAutocomplete<T, T>
 
 	/**
 	 * @param id
-	 *            component id, attached to an {@code <input type="hidden">}, whose model is
+	 *            component id, attached to an {@code <input>}, whose model is
 	 *            inherited, for example from a {@code CompoundPropertyModel}
 	 * @param provider
 	 *            supplies the suggestions

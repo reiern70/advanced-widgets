@@ -90,7 +90,7 @@ export interface StyleRule {
 	declarations: Record<string, string>;
 }
 
-/** An event a module sends to the server, through its adapter. */
+/** An event a module sends to the server, through its adapter, or dispatches on a part. */
 export interface ContractEvent {
 	/** Its name. */
 	name: string;
@@ -98,6 +98,8 @@ export interface ContractEvent {
 	part: string;
 	/** The fields it carries. */
 	fields: string[];
+	/** Whether it is a DOM CustomEvent on the part. */
+	dom?: true;
 }
 
 /** A function the server's answers call by its name, with an argument of fields. */
@@ -179,7 +181,9 @@ function allowed(rule: Attribute, value: string): boolean {
 
 /** @returns the attributes of a server's events on a part: `data-antilia-on-<event>`, whose value is the event's URL */
 function eventAttributes(contract: Contract, part: Part): string[] {
-	return contract.events.filter((event) => event.part === part.name).map(({ name }) => `data-antilia-on-${name}`);
+	return contract.events
+		.filter((event) => event.part === part.name && !event.dom)
+		.map(({ name }) => `data-antilia-on-${name}`);
 }
 
 /** @returns the problems of a part found in a fixture */

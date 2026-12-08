@@ -39,6 +39,13 @@ function customers(term: string): Array<{ id: string; label: string }> {
 		.filter(({ label }) => label.toLowerCase().includes(term.toLowerCase()));
 }
 
+const CITIES = ['Panamá', 'Colón', 'David', 'Chitré', 'Santiago', 'Penonomé', 'Las Tablas'];
+
+function contacts(term: string): Array<{ id: string; label: string; fields: Record<string, string> }> {
+	return customers(term).map(({ id, label }) => ({ id, label,
+		fields: { city: CITIES[Number(id) - 1], email: `customer${id}@example.com` } }));
+}
+
 /** @returns the fixture of the name */
 function fixture(name: string): string {
 	return FIXTURES[`../contract/autocomplete/${name}`];
@@ -51,10 +58,11 @@ function serialized(html: string): string {
 	return template.innerHTML;
 }
 
-/** @returns the page's markup without the places the module gives the lists through the CSSOM */
+/** @returns the page's markup without the places the module sets through the CSSOM */
 function unplaced(): string {
 	const body = document.body.cloneNode(true) as HTMLElement;
-	for (const element of body.querySelectorAll('.antilia-autocomplete-menu, .antilia-autocomplete-list')) {
+	for (const element of body.querySelectorAll(
+		'.antilia-autocomplete-menu, .antilia-autocomplete-list, .antilia-autocomplete-tooltip')) {
 		element.removeAttribute('style');
 	}
 	return body.innerHTML;
@@ -71,8 +79,10 @@ function fake() {
 	const removing: Array<(element: Element) => void> = [];
 	const calls: Array<(call: Call, phase: CallPhase) => void> = [];
 	const stops = vi.fn();
+	const fired = vi.fn<Adapter['fire']>(() => true);
 	const adapter: Adapter = {
 		...noServer,
+		fire: fired,
 		resourceUrl: (url: string, fields: Fields = {}) => (url === '' ? null : withQuery(url, fields)),
 		onNodeAdded: (listener) => {
 			added.push(listener);
@@ -89,7 +99,7 @@ function fake() {
 	};
 	/** Tells the module of a moment of the call. */
 	const call = (made: Call, phase: CallPhase) => calls.forEach((each) => each(made, phase));
-	return { adapter, added, removing, call, stops };
+	return { adapter, added, removing, call, stops, fired };
 }
 
 /** An answer of the server. */
@@ -181,6 +191,7 @@ beforeEach(() => {
 afterEach(() => {
 	stop?.();
 	stop = undefined;
+	vi.restoreAllMocks();
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	uninstall();
@@ -192,7 +203,8 @@ describe('the auto-completes', () => {
 		expect(exported).toBe(startAutocompletes);
 		for (const [state, name] of [['empty', 'empty.html'], ['one-chosen', 'one-chosen.html'],
 			['several', 'several.html'], ['written', 'written.html'], ['disabled', 'disabled.html'],
-			['no-script', 'no-script.html']]) {
+			['no-script', 'no-script.html'], ['templated', 'templated.html'], ['pick', 'pick.html'],
+			['search', 'search.html']]) {
 			page(name);
 			expect(check(state), name).toEqual([]);
 			stop?.();
@@ -668,7 +680,6 @@ describe('a form', () => {
 });
 
 describe('the server', () => {
-	/** A call of a change of the page's auto-complete. */
 	const change = (): Call => Object.freeze({ element: native(), event: 'change', fields: {} });
 
 	it('refusing a change leaves the chips it took last', async () => {
@@ -812,5 +823,548 @@ describe('the list', () => {
 
 		key(text(), 'Escape');
 		expect(menu().getAttribute('style')).toBeNull();
+	});
+});
+
+function contactServer(): void {
+	server((url) => Promise.resolve(answer(contacts(new URL(url, 'http://localhost/').searchParams.get('term') ?? ''))));
+}
+
+const tooltip = (): HTMLElement => part('.antilia-autocomplete-tooltip[role="tooltip"]');
+const row = (at: number): HTMLElement => part(`[data-index="${at}"]`);
+const button = (at: number, name: string): HTMLElement => part(`[data-index="${at}"] [data-action="${name}"]`);
+
+function told(): string[] {
+	const heard: string[] = [];
+	for (const name of ['input', 'change', 'antilia-autocomplete-choose', 'antilia-autocomplete-action']) {
+		native().addEventListener(name, (event) => {
+			const detail = event instanceof CustomEvent ? ` ${JSON.stringify(event.detail)}` : '';
+			heard.push(`${event.type}:${(event.target as HTMLInputElement).value}${detail}`);
+		});
+	}
+	native().form?.addEventListener('submit', (event) => {
+		event.preventDefault();
+		heard.push(`submit:${native().value}`);
+	});
+	return heard;
+}
+
+function wide(width: number): void {
+	vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width);
+}
+
+/** Writes the auto-complete again, as a server update does. */
+async function rewritten(name: string): Promise<void> {
+	const old = host();
+	server_.removing.forEach((listener) => listener(old));
+	const again = document.createElement('div');
+	again.innerHTML = fixture(name);
+	old.replaceWith(again.firstElementChild!);
+	server_.added.forEach((listener) => listener(host()));
+	await observed();
+	text().focus();
+	await observed();
+}
+
+describe('a row template', () => {
+	it('draws each row from the template, the fields of its choice in place of its elements, its actions labeled', async () => {
+		contactServer();
+		page('templated.html');
+		await search('an');
+
+		expect(unplaced()).toBe(serialized(fixture('templated-open.html')));
+		expect(check('templated-open')).toEqual([]);
+		expect(document.querySelector('.antilia-autocomplete-list [data-antilia-field], .antilia-autocomplete-list [data-label]'))
+			.toBeNull();
+	});
+
+	it('keeps of the fields of an answer the texts and the numbers, at most 32, none of more than 1000 characters', async () => {
+		const many = Object.fromEntries(Array.from({ length: 40 }, (_, at) => [`f${at}`, `v${at}`]));
+		server(() => Promise.resolve(answer([
+			{ id: '1', label: 'Ana', fields: { city: 7, flag: true, none: null, nested: { a: 'b' }, list: ['x'],
+				long: '😀'.repeat(1200), ...many } },
+			{ id: '2', label: 'Ana Gil', fields: ['x'] },
+			{ id: '3', label: 'Ana Paz', fields: { city: '<img src="x" data-from="field">' } },
+			{ id: '4', label: 'Ana Ríos', fields: {} }
+		])));
+		const fields = ['city', 'flag', 'long', 'f29', 'f30', 'constructor', '__proto__']
+			.map((name) => `<span data-antilia-field="${name}"></span>`).join('|');
+		page('templated.html', fixture('templated.html')
+			.replace('<small><span data-antilia-field="city"></span></small>', `<small>${fields}</small>`));
+		await search('an');
+
+		const small = (at: number): string | null => part(`[data-index="${at}"] small`).textContent;
+		expect(small(0)).toBe(`7||${'😀'.repeat(1000)}|v29|||`);
+		expect(small(1)).toBe('||||||');
+		expect(small(2)).toBe('<img src="x" data-from="field">||||||');
+		expect(small(3)).toBe('||||||');
+		expect(document.querySelector('[data-from]')).toBeNull();
+		expect(Array.from(part('[data-index="0"] small').childNodes).map((node) => node.nodeType)).toEqual([3]);
+	});
+
+	it('writes the label into the content of a row with actions whose template has no fields', async () => {
+		contactServer();
+		page('templated.html', fixture('templated.html').replace(
+			'<span data-antilia-field="@labelMatch"></span> <small><span data-antilia-field="city"></span></small>', ''));
+		await search('an');
+
+		expect(part('[data-index="0"] .antilia-autocomplete-content').innerHTML)
+			.toBe('<mark class="antilia-autocomplete-match">An</mark>a Pérez');
+	});
+
+	it('keeps the fields of the choices when the server writes the auto-complete again', async () => {
+		contactServer();
+		page('templated.html');
+		await search('an');
+		key(text(), 'ArrowDown');
+
+		await rewritten('templated.html');
+
+		expect(Array.from(document.querySelectorAll('[data-index] small'), (small) => small.textContent))
+			.toEqual(['Panamá', 'Colón', 'David', 'Santiago', 'Penonomé']);
+		expect(active()).toContain('Andrés Gil');
+	});
+});
+
+describe('the actions of a row', () => {
+	it('tell the server and the <input> of a click, which chooses nothing and keeps the list and the focus', async () => {
+		contactServer();
+		page('templated.html');
+		const heard = told();
+		await search('an');
+		const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+		button(1, 'mail').dispatchEvent(down);
+		expect(down.defaultPrevented).toBe(true);
+
+		button(1, 'mail').click();
+
+		expect(server_.fired).toHaveBeenCalledExactlyOnceWith(host(), 'action', { action: 'mail', id: '2' });
+		expect(heard).toEqual(['antilia-autocomplete-action: {"action":"mail","id":"2","label":"Andrés Gil"}']);
+		expect(chips()).toEqual([]);
+		expect(menu().hidden).toBe(false);
+		expect(tooltip().hidden).toBe(true);
+		expect(document.activeElement).toBe(text());
+		expect(CONTRACT.events).toEqual([
+			{ name: 'action', part: 'root', fields: ['action', 'id'] },
+			{ name: 'antilia-autocomplete-action', part: 'native', fields: ['action', 'id', 'label'], dom: true },
+			{ name: 'antilia-autocomplete-choose', part: 'native', fields: ['id', 'label'], dom: true }
+		]);
+
+		key(text(), 'Escape');
+		button(1, 'mail').click();
+		expect(server_.fired).toHaveBeenCalledTimes(1);
+	});
+
+	it('tell of an action whose tooltip the template has not, as of one without', async () => {
+		contactServer();
+		page('templated.html', fixture('templated.html').replace(/<div class="antilia-autocomplete-tooltip" data-action.*<\/div>/,
+			''));
+		await search('an');
+
+		button(0, 'info').click();
+
+		expect(server_.fired).toHaveBeenCalledExactlyOnceWith(host(), 'action', { action: 'info', id: '1' });
+		expect(tooltip().hidden).toBe(true);
+		expect(key(text(), 'F1').defaultPrevented).toBe(false);
+	});
+});
+
+describe('the tooltip of an action', () => {
+	it('shows by F1 for the active choice, kept, and hides by F1, or by Escape, which closes the list then', async () => {
+		wide(1024);
+		contactServer();
+		page('templated.html');
+		await search('an');
+
+		expect(key(text(), 'F1').defaultPrevented).toBe(true);
+
+		expect(unplaced()).toBe(serialized(fixture('tooltip.html')));
+		expect(check('tooltip')).toEqual([]);
+		expect(key(text(), 'F1').defaultPrevented).toBe(true);
+		expect(tooltip().hidden).toBe(true);
+		expect(tooltip().hasChildNodes()).toBe(false);
+		expect(tooltip().getAttribute('style')).toBeNull();
+		expect(row(0).hasAttribute('aria-describedby')).toBe(false);
+		key(text(), 'F1');
+		expect(key(text(), 'Escape').defaultPrevented).toBe(true);
+		expect(tooltip().hidden).toBe(true);
+		expect(menu().hidden).toBe(false);
+		key(text(), 'Escape');
+		expect(menu().hidden).toBe(true);
+		expect(key(text(), 'F1').defaultPrevented).toBe(false);
+	});
+
+	it('follows the active choice while kept', async () => {
+		contactServer();
+		page('templated.html');
+		await search('an');
+		key(text(), 'F1');
+
+		key(text(), 'ArrowDown');
+
+		expect(tooltip().textContent).toBe('Andrés Gil customer2@example.com');
+		expect(row(0).hasAttribute('aria-describedby')).toBe(false);
+		expect(row(1).getAttribute('aria-describedby')).toBe('contact-control-tooltip');
+		row(3).dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+		expect(tooltip().textContent).toBe('Mariana Paz customer5@example.com');
+	});
+
+	it('shows while the pointer is on its button, unless one is kept, and is kept by a click', async () => {
+		contactServer();
+		page('templated.html');
+		await search('an');
+		const over = (element: Element) => element.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+		const out = (element: Element, to: Element) =>
+			element.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: to }));
+
+		over(button(2, 'info'));
+		expect(tooltip().hidden).toBe(false);
+		expect(tooltip().textContent).toBe('Juana Ríos customer3@example.com');
+		over(button(2, 'info'));
+		out(button(2, 'info'), button(2, 'info'));
+		expect(tooltip().hidden).toBe(false);
+		row(1).dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+		expect(tooltip().hidden).toBe(true);
+
+		over(button(2, 'info'));
+		out(button(2, 'info'), part('.antilia-autocomplete-list'));
+		expect(tooltip().hidden).toBe(true);
+		over(button(0, 'mail'));
+		out(button(0, 'mail'), part('.antilia-autocomplete-list'));
+		expect(tooltip().hidden).toBe(true);
+
+		over(button(2, 'info'));
+		button(2, 'info').click();
+		out(button(2, 'info'), part('.antilia-autocomplete-list'));
+		over(button(4, 'info'));
+		expect(tooltip().textContent).toBe('Juana Ríos customer3@example.com');
+		button(4, 'info').click();
+		expect(tooltip().textContent).toBe('Pedro Ana customer6@example.com');
+		button(4, 'info').click();
+		expect(tooltip().hidden).toBe(true);
+		expect(server_.fired).not.toHaveBeenCalled();
+		expect(chips()).toEqual([]);
+	});
+
+	it('hides when the list closes, a search starts, or the list is drawn again', async () => {
+		contactServer();
+		page('templated.html', `${fixture('templated.html')}<button id="out">Out</button>`);
+		await search('an');
+		key(text(), 'F1');
+
+		type('and');
+		await vi.advanceTimersByTimeAsync(200);
+		expect(tooltip().hidden).toBe(true);
+
+		key(text(), 'F1');
+		expect(tooltip().hidden).toBe(false);
+		document.getElementById('out')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		expect(tooltip().hidden).toBe(true);
+		expect(document.querySelector('[aria-describedby]')).toBeNull();
+
+		await search('an');
+		key(text(), 'F1');
+		await rewritten('templated.html');
+		expect(menu().hidden).toBe(false);
+		expect(tooltip().hidden).toBe(true);
+	});
+
+	it('is placed beside the list at the height of its row, right where there is room, else left, else below it', async () => {
+		contactServer();
+		page('templated.html');
+		await search('an');
+		const box = { top: 100, bottom: 300, left: 50, right: 250, width: 200, height: 200 };
+		const menuBox = vi.spyOn(menu(), 'getBoundingClientRect').mockReturnValue(box as DOMRect);
+		vi.spyOn(row(1), 'getBoundingClientRect')
+			.mockReturnValue({ top: 140, bottom: 170, left: 50, right: 250, width: 200, height: 30 } as DOMRect);
+		Object.defineProperty(tooltip(), 'offsetWidth', { configurable: true, get: () => 150 });
+		wide(1024);
+		key(text(), 'ArrowDown');
+
+		key(text(), 'F1');
+		expect([tooltip().style.left, tooltip().style.right, tooltip().style.top]).toEqual(['206px', '', '40px']);
+		expect(tooltip().classList.contains('antilia-autocomplete-tooltip-below')).toBe(false);
+
+		wide(300);
+		window.dispatchEvent(new Event('resize'));
+		expect([tooltip().style.left, tooltip().style.right, tooltip().style.top]).toEqual(['', '', '76px']);
+		expect(tooltip().classList.contains('antilia-autocomplete-tooltip-below')).toBe(true);
+
+		menuBox.mockReturnValue({ ...box, left: 400, right: 600 } as DOMRect);
+		wide(700);
+		part('.antilia-autocomplete-list').dispatchEvent(new Event('scroll'));
+		expect([tooltip().style.left, tooltip().style.right, tooltip().style.top]).toEqual(['', '206px', '40px']);
+		expect(tooltip().classList.contains('antilia-autocomplete-tooltip-below')).toBe(false);
+
+		key(text(), 'F1');
+		expect(tooltip().getAttribute('style')).toBeNull();
+	});
+
+	it('describes no row without the id the server wrote, and shows nowhere the server wrote none', async () => {
+		contactServer();
+		page('templated.html', fixture('templated.html').replace(' id="contact-control-tooltip"', ''));
+		await search('an');
+		key(text(), 'F1');
+		expect(tooltip().hidden).toBe(false);
+		expect(row(0).hasAttribute('aria-describedby')).toBe(false);
+
+		stop?.();
+		page('templated.html', fixture('templated.html')
+			.replace('<div class="antilia-autocomplete-tooltip" id="contact-control-tooltip" role="tooltip" hidden=""></div>', ''));
+		await search('an');
+		expect(key(text(), 'F1').defaultPrevented).toBe(true);
+		expect(row(0).hasAttribute('aria-describedby')).toBe(false);
+		expect(key(text(), 'Escape').defaultPrevented).toBe(true);
+		expect(menu().hidden).toBe(true);
+
+		stop?.();
+		page('empty.html');
+		await search('an');
+		expect(key(text(), 'F1').defaultPrevented).toBe(false);
+	});
+});
+
+describe('a choice', () => {
+	it('is told to the <input> after its change, and sends its form when the auto-complete says so', async () => {
+		page('empty.html', `<form>${fixture('empty.html')}<button type="submit" id="save">Save</button></form>`);
+		const heard = told();
+		const clicked = vi.fn();
+		document.getElementById('save')!.addEventListener('click', clicked);
+		await search('an');
+		key(text(), 'Enter');
+
+		const value = JSON.stringify([{ id: '1', label: 'Ana Pérez' }]);
+		expect(heard).toEqual([`input:${value}`, `change:${value}`,
+			`antilia-autocomplete-choose:${value} {"id":"1","label":"Ana Pérez"}`]);
+		expect(clicked).not.toHaveBeenCalled();
+
+		x('Ana Pérez').click();
+		host().setAttribute('data-submit', '');
+		await search('an');
+		key(text(), 'Enter');
+		expect(clicked).toHaveBeenCalledTimes(1);
+		expect(heard.at(-1)).toBe(`submit:${value}`);
+
+		(document.getElementById('save') as HTMLButtonElement).disabled = true;
+		x('Ana Pérez').click();
+		await search('an');
+		key(text(), 'Enter');
+		expect(clicked).toHaveBeenCalledTimes(1);
+		expect(heard.filter((each) => each.startsWith('submit:'))).toHaveLength(1);
+	});
+
+	it('sends its form by its first submit <input>, or as Enter does without one, and none without a form', async () => {
+		page('empty.html', `<form>${fixture('empty.html')}<input name="note"><input type="submit" value="Go" id="go"></form>`);
+		host().setAttribute('data-submit', '');
+		const heard = told();
+		const clicked = vi.fn();
+		document.getElementById('go')!.addEventListener('click', clicked);
+		await search('an');
+		key(text(), 'Enter');
+		expect(clicked).toHaveBeenCalledTimes(1);
+
+		stop?.();
+		page('empty.html', `<form>${fixture('empty.html')}</form>`);
+		host().setAttribute('data-submit', '');
+		const sent = told();
+		await search('an');
+		key(text(), 'Enter');
+		expect(sent.at(-1)).toBe(`submit:${JSON.stringify([{ id: '1', label: 'Ana Pérez' }])}`);
+
+		stop?.();
+		page('empty.html');
+		host().setAttribute('data-submit', '');
+		const alone = told();
+		await search('an');
+		key(text(), 'Enter');
+		expect(alone).toHaveLength(3);
+		expect(heard.filter((each) => each.startsWith('submit:'))).toHaveLength(1);
+	});
+
+	it('of one more of several, or of what was typed into chips, is told too, unless it takes no more', async () => {
+		page('several.html');
+		const heard = told();
+		host().setAttribute('data-max-values', '3');
+		await search('an');
+		key(text(), 'Enter');
+		expect(heard.at(-1)).toBe(`antilia-autocomplete-choose:${native().value} {"id":"2","label":"Andrés Gil"}`);
+		await search('ju');
+		key(text(), 'Enter');
+		expect(heard).toHaveLength(3);
+
+		stop?.();
+		page('written.html');
+		const typed = told();
+		type('go');
+		key(text(), ',');
+		expect(typed.at(-1)).toBe('antilia-autocomplete-choose:["rust","go"] {"id":"go","label":"go"}');
+	});
+});
+
+describe('a find bar', () => {
+	it('tells of each pick by its <input>, which it empties then, and keeps no chip', async () => {
+		page('pick.html', `<form>${fixture('pick.html')}</form>`);
+		host().setAttribute('data-submit', '');
+		expect(check('pick')).toEqual([]);
+		const heard = told();
+		await search('an');
+		key(text(), 'ArrowDown');
+
+		expect(key(text(), 'Enter').defaultPrevented).toBe(true);
+
+		const value = JSON.stringify([{ id: '2', label: 'Andrés Gil' }]);
+		expect(heard).toEqual([`input:${value}`, `change:${value}`,
+			`antilia-autocomplete-choose:${value} {"id":"2","label":"Andrés Gil"}`, `submit:${value}`]);
+		expect(native().value).toBe('');
+		expect(chips()).toEqual([]);
+		expect(text().hidden).toBe(false);
+		expect(text().value).toBe('');
+		expect(text().placeholder).toBe('Type to search…');
+		expect(document.activeElement).toBe(text());
+		expect(menu().hidden).toBe(true);
+
+		await search('mor');
+		row(0).click();
+		expect(heard.at(-1)).toBe(`submit:${JSON.stringify([{ id: '4', label: 'Luis Mora' }])}`);
+		expect(native().value).toBe('');
+	});
+});
+
+describe('a search box', () => {
+	/** A call of a change of the page's auto-complete. */
+	const change = (): Call => Object.freeze({ element: native(), event: 'change', fields: {} });
+
+	it('is its text, which its <input> says as the user types, and tells changed when left, or by Enter', async () => {
+		page('search.html', `<form>${fixture('search.html')}</form>`);
+		expect(check('search')).toEqual([]);
+		const heard = told();
+		expect([native().value, text().value]).toEqual(['ana', 'ana']);
+
+		type('an');
+		await vi.advanceTimersByTimeAsync(200);
+		expect(options()).toHaveLength(5);
+		expect(active()).toBeNull();
+		expect(text().hasAttribute('aria-activedescendant')).toBe(false);
+		text().dispatchEvent(new Event('change', { bubbles: true }));
+		text().dispatchEvent(new Event('change', { bubbles: true }));
+		expect(heard).toEqual(['input:an', 'change:an']);
+
+		type('ana');
+		expect(key(text(), 'Enter').defaultPrevented).toBe(false);
+		expect(heard).toEqual(['input:an', 'change:an', 'input:ana', 'change:ana']);
+		expect(menu().hidden).toBe(true);
+		expect(key(text(), 'Enter').defaultPrevented).toBe(false);
+		expect(heard).toHaveLength(4);
+	});
+
+	it('shows the label of the choice Up and Down reach, the text typed above the first one and by Escape', async () => {
+		page('search.html');
+		text().focus();
+		key(text(), 'ArrowDown');
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(unplaced()).toBe(serialized(fixture('search-open.html')));
+		expect(check('search-open')).toEqual([]);
+		key(text(), 'ArrowDown');
+		expect([active(), text().value, native().value]).toEqual(['Ana Pérez', 'Ana Pérez', 'Ana Pérez']);
+		key(text(), 'ArrowDown');
+		expect([active(), text().value, native().value]).toEqual(['Juana Ríos', 'Juana Ríos', 'Juana Ríos']);
+		key(text(), 'ArrowUp');
+		key(text(), 'ArrowUp');
+		expect([active(), text().value, native().value]).toEqual([null, 'ana', 'ana']);
+		key(text(), 'ArrowUp');
+		expect(active()).toBeNull();
+		key(text(), 'PageDown');
+		key(text(), 'PageDown');
+		expect(text().value).toBe('Pedro Ana');
+
+		expect(key(text(), 'Escape').defaultPrevented).toBe(true);
+		expect([text().value, native().value]).toEqual(['ana', 'ana']);
+		expect(menu().hidden).toBe(true);
+	});
+
+	it('takes the label of a choice by Enter on one a key reached, or by a click, not on one the pointer reached', async () => {
+		page('search.html', `<form>${fixture('search.html')}</form>`);
+		const heard = told();
+		text().focus();
+		key(text(), 'ArrowDown');
+		await vi.advanceTimersByTimeAsync(0);
+		key(text(), 'ArrowDown');
+		key(text(), 'ArrowDown');
+
+		expect(key(text(), 'Enter').defaultPrevented).toBe(true);
+
+		expect([text().value, native().value]).toEqual(['Juana Ríos', 'Juana Ríos']);
+		expect(heard).toEqual(['input:Juana Ríos', 'change:Juana Ríos',
+			'antilia-autocomplete-choose:Juana Ríos {"id":"3","label":"Juana Ríos"}']);
+		expect(menu().hidden).toBe(true);
+		expect(document.activeElement).toBe(text());
+
+		await search('pedro');
+		row(0).dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+		expect(active()).toBe('Pedro Ana');
+		expect(key(text(), 'Enter').defaultPrevented).toBe(false);
+		expect([text().value, heard.at(-1)]).toEqual(['pedro', 'change:pedro']);
+
+		await search('mor');
+		row(0).click();
+		expect([text().value, native().value]).toEqual(['Luis Mora', 'Luis Mora']);
+	});
+
+	it('shows the text the server took when it refuses a change, the one it writes, and its own after a form reset', async () => {
+		page('search.html', `<form>${fixture('search.html')}</form>`);
+		type('juana');
+		text().dispatchEvent(new Event('change', { bubbles: true }));
+		const call = change();
+		server_.call(call, 'start');
+		server_.call(call, 'done');
+		expect([text().value, native().value]).toEqual(['ana', 'ana']);
+
+		native().setAttribute('value', 'pedro');
+		await observed();
+		expect([text().value, native().value]).toEqual(['pedro', 'pedro']);
+		type('x');
+		const taken = change();
+		server_.call(taken, 'start');
+		server_.call(taken, 'done');
+		expect([text().value, native().value]).toEqual(['pedro', 'pedro']);
+
+		type('luis');
+		part<HTMLFormElement>('form').reset();
+		await vi.advanceTimersByTimeAsync(0);
+		expect([text().value, native().value]).toEqual(['pedro', 'pedro']);
+	});
+});
+
+describe('the fewest characters', () => {
+	it('searched for are those the auto-complete says, 0 too, when ArrowDown in the empty box shows every choice', async () => {
+		page('empty.html');
+		text().focus();
+		for (const said of [null, '', 'x', '-1', '1.5']) {
+			if (said === null) {
+				host().removeAttribute('data-min-length');
+			} else {
+				host().setAttribute('data-min-length', said);
+			}
+			key(text(), 'ArrowDown');
+			await vi.advanceTimersByTimeAsync(200);
+			expect(fetched, String(said)).not.toHaveBeenCalled();
+		}
+
+		host().setAttribute('data-min-length', '0');
+		key(text(), 'ArrowDown');
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(fetched.mock.calls.map(([url]) => url)).toEqual(['/autocompletes?r=form:customer.choices&term=']);
+		expect(options()).toEqual(NAMES);
+		await search('mor');
+		expect(options()).toEqual(['Luis Mora']);
+		await search('');
+		expect(options()).toHaveLength(NAMES.length);
+	});
+
+	it('of a <input> the server wrote are compared by their presence only', () => {
+		expect(checkFixture(CONTRACT, 'several', fixture('several.html')
+			.replace('value="1, 4"', 'value="[&quot;1&quot;,&quot;4&quot;]"'))).toEqual([]);
 	});
 });

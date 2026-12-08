@@ -33,6 +33,7 @@ import org.apache.wicket.model.Model;
 import org.apache.wicket.util.resource.IResourceStream;
 import org.apache.wicket.util.resource.StringResourceStream;
 import org.apache.wicket.util.tester.FormTester;
+import org.apache.wicket.util.tester.TagTester;
 import org.apache.wicket.util.tester.WicketTestCase;
 import org.junit.jupiter.api.Test;
 
@@ -51,12 +52,15 @@ class SearchAutocompleteTest extends WicketTestCase
 		assertEquals("kiwi & <pear>", tester.getTagByWicketId("search").getAttribute("value"));
 		// escaped once, as an attribute
 		tester.assertContains("value=\"kiwi &amp; &lt;pear&gt;\"");
-		tester.assertContains("Wicket\\.Autocomplete\\.attach\\(\"" + page.search.getMarkupId() +
-			"\", \\{[^}]*\"freeText\":true");
-		tester.assertContains("\"chosen\":\\[\\]");
+		assertEquals("kiwi & <pear>", byId(page.search.getMarkupId() + "-text").getAttribute("value"));
+		TagTester root = byId(page.search.getMarkupId() + "-autocomplete");
+		assertEquals("antilia-autocomplete antilia-autocomplete-free-text",
+			root.getAttribute("class"));
+		assertEquals("", root.getAttribute("data-text"));
+		tester.assertContainsNot("data-id=\"[^\"]");
 		// the others are no search boxes
-		tester.assertContains("Wicket\\.Autocomplete\\.attach\\(\"" + page.single.getMarkupId() +
-			"\", \\{[^}]*\"freeText\":false");
+		assertNull(byId(page.single.getMarkupId() + "-autocomplete").getAttribute("data-text"));
+		assertNull(byId(page.single.getMarkupId() + "-text").getAttribute("value"));
 	}
 
 	@Test
@@ -179,8 +183,15 @@ class SearchAutocompleteTest extends WicketTestCase
 		page.search.add(new SubmitOnChooseBehavior());
 		tester.startPage(page);
 
-		tester.assertContains("Wicket\\.Autocomplete\\.submitOnChoose\\(\"" +
-			page.search.getMarkupId() + "\"\\);");
+		assertEquals("", byId(page.search.getMarkupId() + "-autocomplete").getAttribute("data-submit"));
+		assertNull(byId(page.single.getMarkupId() + "-autocomplete").getAttribute("data-submit"));
+		tester.assertContainsNot("Wicket\\.Autocomplete");
+		tester.assertContains("antilia-autocomplete.*\\.js");
+	}
+
+	private TagTester byId(String id)
+	{
+		return TagTester.createTagByAttribute(tester.getLastResponseAsString(), "id", id);
 	}
 
 	@Test
@@ -221,7 +232,7 @@ class SearchAutocompleteTest extends WicketTestCase
 			Class<?> containerClass)
 		{
 			return new StringResourceStream("<html><head></head><body><form wicket:id='form'>" +
-				"<input type='hidden' wicket:id='search'/><input type='hidden' wicket:id='single'/>" +
+				"<input wicket:id='search'/><input wicket:id='single'/>" +
 				"</form></body></html>");
 		}
 	}

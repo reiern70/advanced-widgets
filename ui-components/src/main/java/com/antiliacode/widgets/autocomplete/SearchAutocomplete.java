@@ -52,7 +52,7 @@ public class SearchAutocomplete<T> extends AbstractAutocomplete<T, String>
 	 * {@link org.apache.wicket.model.CompoundPropertyModel}.
 	 *
 	 * @param id
-	 *            component id, attached to an {@code <input type="hidden">}
+	 *            component id, attached to an {@code <input>}
 	 * @param provider
 	 *            supplies the suggestions
 	 */
@@ -63,7 +63,7 @@ public class SearchAutocomplete<T> extends AbstractAutocomplete<T, String>
 
 	/**
 	 * @param id
-	 *            component id, attached to an {@code <input type="hidden">}
+	 *            component id, attached to an {@code <input>}
 	 * @param model
 	 *            the text
 	 * @param provider
