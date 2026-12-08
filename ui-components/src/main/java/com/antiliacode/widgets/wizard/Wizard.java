@@ -25,6 +25,7 @@ import org.apache.wicket.markup.head.CssHeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.basic.Label;
+import org.apache.wicket.markup.html.form.Button;
 import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.panel.GenericPanel;
 import org.apache.wicket.markup.repeater.RepeatingView;
@@ -183,8 +184,22 @@ public class Wizard<T> extends GenericPanel<T>
 		header.add(title);
 		header.add(newBreadcrumb("breadcrumbAfter", false));
 
+		form.add(new DefaultButton("default"));
+
 		topButtons = new RepeatingView("buttons");
 		form.add(newBar("buttonsTop", WizardButtonsPosition.TOP, topButtons));
+
+		form.add(new WebMarkupContainer("feedback")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onComponentTag(ComponentTag tag)
+			{
+				super.onComponentTag(tag);
+				tag.put("hidden", "");
+			}
+		}.setOutputMarkupId(true));
 
 		body = new WebMarkupContainer("body");
 		body.add(new PartsLook(LookPart.WIZARD_BODY));
@@ -487,7 +502,7 @@ public class Wizard<T> extends GenericPanel<T>
 	 * were valid.
 	 *
 	 * @param target
-	 *            the Ajax request
+	 *            the Ajax request, {@code null} where no script runs
 	 */
 	public void finish(AjaxRequestTarget target)
 	{
@@ -498,7 +513,7 @@ public class Wizard<T> extends GenericPanel<T>
 	 * Cancels the wizard: the Cancel button calls it, without submitting anything.
 	 *
 	 * @param target
-	 *            the Ajax request
+	 *            the Ajax request, {@code null} where no script runs
 	 */
 	public void cancel(AjaxRequestTarget target)
 	{
@@ -509,7 +524,7 @@ public class Wizard<T> extends GenericPanel<T>
 	 * Called when the wizard finishes, the object filled in; nothing by default.
 	 *
 	 * @param target
-	 *            the Ajax request
+	 *            the Ajax request, {@code null} where no script runs
 	 */
 	protected void onFinish(AjaxRequestTarget target)
 	{
@@ -519,7 +534,7 @@ public class Wizard<T> extends GenericPanel<T>
 	 * Called when the user cancels the wizard; nothing by default.
 	 *
 	 * @param target
-	 *            the Ajax request
+	 *            the Ajax request, {@code null} where no script runs
 	 */
 	protected void onCancel(AjaxRequestTarget target)
 	{
@@ -530,11 +545,14 @@ public class Wizard<T> extends GenericPanel<T>
 	 * wizard by default, so the fields show their errors.
 	 *
 	 * @param target
-	 *            the Ajax request
+	 *            the Ajax request, {@code null} where no script runs
 	 */
 	protected void onError(AjaxRequestTarget target)
 	{
-		target.add(this);
+		if (target != null)
+		{
+			target.add(this);
+		}
 	}
 
 	/**
@@ -726,6 +744,55 @@ public class Wizard<T> extends GenericPanel<T>
 		currentStep.detach();
 		firstStep.detach();
 		super.onDetach();
+	}
+
+	/** The hidden button Enter submits where no script runs: Next, or Finish on the last step. */
+	private final class DefaultButton extends Button
+	{
+		private static final long serialVersionUID = 1L;
+
+		DefaultButton(String id)
+		{
+			super(id);
+		}
+
+		private boolean isNext()
+		{
+			IModel<T> model = Wizard.this.getModel();
+			return currentStep.hasNext(model) && currentStep.isNextEnabled(model);
+		}
+
+		@Override
+		public String getInputName()
+		{
+			return isNext() ? "next" : "finish";
+		}
+
+		@Override
+		protected void onConfigure()
+		{
+			super.onConfigure();
+			setVisible(isNext() || currentStep.isFinish(Wizard.this.getModel()));
+		}
+
+		@Override
+		public void onSubmit()
+		{
+			if (isNext())
+			{
+				next(null);
+			}
+			else
+			{
+				finish(null);
+			}
+		}
+
+		@Override
+		public void onError()
+		{
+			Wizard.this.onError(null);
+		}
 	}
 
 	/** The look of an element of the wizard, its parts given by {@link #lookParts(LookPart...)}. */

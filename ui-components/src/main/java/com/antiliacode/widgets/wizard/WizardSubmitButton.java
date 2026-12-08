@@ -13,8 +13,10 @@
  */
 package com.antiliacode.widgets.wizard;
 
+import java.util.Optional;
+
 import org.apache.wicket.ajax.AjaxRequestTarget;
-import org.apache.wicket.ajax.markup.html.form.AjaxButton;
+import org.apache.wicket.ajax.markup.html.form.AjaxFallbackButton;
 import org.apache.wicket.markup.ComponentTag;
 import org.apache.wicket.markup.MarkupStream;
 import org.apache.wicket.markup.html.form.Form;
@@ -26,16 +28,17 @@ import com.antiliacode.widgets.button.ButtonBehavior.Variant;
 import com.antiliacode.widgets.icon.IIcon;
 
 /**
- * A button of the bar of a {@link Wizard} submitting the form of its body in an Ajax request:
- * {@link #onSubmit(AjaxRequestTarget)} is called once the fields of the body were valid and their
- * values were put into the object. When one is not valid, the wizard repaints itself, its
- * {@link Wizard#onError(AjaxRequestTarget)}, so the fields show their errors. It looks like an
- * {@link com.antiliacode.widgets.button.AjaxActionButton AjaxActionButton}: a text, an icon and a
- * text, or an icon only, in a variant. See {@link IWizardButtonFactory}.
+ * A button of the bar of a {@link Wizard} submitting the form of its body, in an Ajax request or,
+ * where no script runs, a plain one: {@link #onSubmit(AjaxRequestTarget)} is called once the
+ * fields of the body were valid and their values were put into the object. When one is not valid,
+ * the wizard repaints itself, its {@link Wizard#onError(AjaxRequestTarget)}, so the fields show
+ * their errors. It looks like an {@link com.antiliacode.widgets.button.AjaxActionButton
+ * AjaxActionButton}: a text, an icon and a text, or an icon only, in a variant. See
+ * {@link IWizardButtonFactory}.
  *
  * @since 10.11.0
  */
-public abstract class WizardSubmitButton extends AjaxButton
+public abstract class WizardSubmitButton extends AjaxFallbackButton
 {
 	private static final long serialVersionUID = 1L;
 
@@ -58,9 +61,41 @@ public abstract class WizardSubmitButton extends AjaxButton
 	}
 
 	@Override
+	protected final void onSubmit(Optional<AjaxRequestTarget> target)
+	{
+		onSubmit(target.orElse(null));
+	}
+
+	/**
+	 * @param target
+	 *            the Ajax request, {@code null} where no script runs
+	 */
 	protected abstract void onSubmit(AjaxRequestTarget target);
 
 	@Override
+	protected final void onAfterSubmit(Optional<AjaxRequestTarget> target)
+	{
+		onAfterSubmit(target.orElse(null));
+	}
+
+	/**
+	 * @param target
+	 *            the Ajax request, {@code null} where no script runs
+	 */
+	protected void onAfterSubmit(AjaxRequestTarget target)
+	{
+	}
+
+	@Override
+	protected final void onError(Optional<AjaxRequestTarget> target)
+	{
+		onError(target.orElse(null));
+	}
+
+	/**
+	 * @param target
+	 *            the Ajax request, {@code null} where no script runs
+	 */
 	protected void onError(AjaxRequestTarget target)
 	{
 		Wizard<?> wizard = findParent(Wizard.class);
@@ -134,6 +169,7 @@ public abstract class WizardSubmitButton extends AjaxButton
 	protected void onComponentTag(ComponentTag tag)
 	{
 		super.onComponentTag(tag);
+		tag.put("type", "submit");
 		if (button.isIconOnly())
 		{
 			tag.put("title", getDefaultModelObjectAsString());

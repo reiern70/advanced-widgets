@@ -269,6 +269,26 @@ class WizardTest extends WicketTestCase
 		click(kind);
 	}
 
+	/**
+	 * Posts the form as a browser where no script runs: types the value, unless null, and clicks
+	 * the button of the input name.
+	 */
+	private void post(String value, String button)
+	{
+		FormTester form = tester.newFormTester("wizard:form");
+		if (value != null)
+		{
+			form.setValue("body:content:field", value);
+		}
+		form.submit(button);
+	}
+
+	/** @return the input name of a default button */
+	private String inputName(String kind)
+	{
+		return buttonTag(kind).getAttribute("name");
+	}
+
 	private static boolean disabled(TagTester tag)
 	{
 		return tag.getAttribute("disabled") != null;
@@ -433,6 +453,54 @@ class WizardTest extends WicketTestCase
 
 		assertEquals(List.of("cancel"), EVENTS);
 		assertNull(person.name);
+	}
+
+	@Test
+	void theButtonsWorkWhereNoScriptRuns()
+	{
+		TestWizard wizard = start(name());
+
+		post("", inputName("next"));
+		assertEquals("Name", wizard.getCurrentStep().toString(), "the name is required");
+		post("Ann", inputName("next"));
+		post("company", inputName("next"));
+		assertEquals("Company", wizard.getCurrentStep().toString());
+
+		post(null, inputName("previous"));
+		assertEquals("Kind", wizard.getCurrentStep().toString(),
+			"previous validates nothing, the company is required");
+		post("person", inputName("next"));
+		post("Ann Smith", inputName("finish"));
+		post(null, inputName("cancel"));
+
+		assertEquals(List.of("Name > Kind", "Kind > Company", "Company > Kind", "Kind > Summary",
+			"finish Ann Smith", "cancel"), EVENTS);
+	}
+
+	@Test
+	void enterGoesToTheDefaultButtonWithTheButtonsOnTop()
+	{
+		TestWizard wizard = new TestWizard(name());
+		wizard.setButtonsPosition(WizardButtonsPosition.TOP);
+		tester.startPage(new TestPage(wizard));
+		assertEquals("next", firstSubmitButton().getAttribute("name"));
+
+		post("Ann", "default");
+		post("person", "default");
+		assertEquals("finish", firstSubmitButton().getAttribute("name"));
+		post("Ann Smith", "default");
+
+		assertEquals(List.of("Name > Kind", "Kind > Summary", "finish Ann Smith"), EVENTS);
+	}
+
+	/** @return the button Enter in a field clicks where no script runs: the form's first submit one */
+	private TagTester firstSubmitButton()
+	{
+		TagTester first = TagTester.createTags(tester.getLastResponseAsString(),
+			tag -> "button".equals(tag.getName()) && !tag.isClose() &&
+				"submit".equals(tag.getAttribute("type")), false).get(0);
+		assertEquals(List.of("antilia-wizard-title-hidden"), classOf(first.getAttribute("class")));
+		return first;
 	}
 
 	@Test

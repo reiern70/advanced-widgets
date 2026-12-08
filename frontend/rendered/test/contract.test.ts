@@ -275,6 +275,24 @@ describe('the tags a part may have', () => {
 	});
 });
 
+describe('the classes a part may have', () => {
+	const wizard = CONTRACTS['../contract/wizard.json'];
+	const first = FIXTURES['../contract/wizard/first.html'];
+	const next = 'ant-button ant-button--primary antilia-wizard-next';
+
+	it('are its own and its optional ones, where the contract lists optional ones', () => {
+		expect(checkFixture(wizard, 'first', first.replace(next, `${next} ant-button--medium`))).toEqual([]);
+		expect(checkFixture(wizard, 'first', first.replace(next, `${next} ant-button--danger`)))
+			.toEqual(['next has the class ant-button--danger, which the contract does not allow']);
+	});
+
+	it('are any where the contract lists none', () => {
+		expect(wizard.parts.find((part) => part.name === 'root')?.['optional-classes']).toBeUndefined();
+		expect(checkFixture(wizard, 'first', first.replace('class="antilia-wizard"', 'class="antilia-wizard card"')))
+			.toEqual([]);
+	});
+});
+
 describe('a value a server chooses', () => {
 	const menu = CONTRACTS['../contract/menu.json'];
 	const bar = FIXTURES['../contract/menu/bar.html'];

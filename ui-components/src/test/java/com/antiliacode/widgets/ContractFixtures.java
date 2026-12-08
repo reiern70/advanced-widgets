@@ -60,11 +60,13 @@ import com.github.openjson.JSONObject;
 /**
  * Checks the markup a component writes against a widget's contract in {@code @antilia/rendered}
  * ({@code frontend/rendered/contract/<widget>.json} and its fixtures): the tags, any of those a
- * part lists ({@code tags}), the attributes, the classes as a set and the texts at every depth, Wicket's ids aside but followed where the
- * markup refers to them, the URLs of the events ({@code data-antilia-on-<event>}) aside and the
- * values a server chooses ({@code server}) compared by their presence alone, a URL of the page's
- * origin; only the {@code data-antilia-*} attributes the contract names, with the values it
- * allows, and its events; and nothing a strict Content Security Policy refuses.
+ * part lists ({@code tags}), the attributes, the classes as a set, those a part may leave out
+ * ({@code optional-classes}) aside where the fixture lacks them, and the texts at every depth,
+ * Wicket's ids aside but followed where the markup refers to them, the URLs of the events
+ * ({@code data-antilia-on-<event>}) aside and the values a server chooses ({@code server})
+ * compared by their presence alone, a URL of the page's origin; only the {@code data-antilia-*}
+ * attributes the contract names, with the values it allows, and its events; and nothing a strict
+ * Content Security Policy refuses.
  */
 public final class ContractFixtures
 {
@@ -227,7 +229,7 @@ public final class ContractFixtures
 		List<Optional> optional = optional(contract);
 		ids(expected, element, ids, optional);
 		compare(expected, element, where, problems, ids, optional, served(contract),
-			tagged(contract));
+			tagged(contract), classed(contract));
 		problems.addAll(checkInline(element));
 		problems.addAll(checkAttributes(contract, element));
 		return problems;
@@ -453,7 +455,8 @@ public final class ContractFixtures
 	{
 		Map<String, String> ids = new HashMap<>();
 		ids(expected, written, ids, List.of());
-		compare(expected, written, where, problems, ids, List.of(), List.of(), List.of());
+		compare(expected, written, where, problems, ids, List.of(), List.of(), List.of(),
+			List.of());
 	}
 
 	/**
@@ -569,6 +572,59 @@ public final class ContractFixtures
 			tagged.add(new Tagged(compound, classes, names));
 		}
 		return tagged;
+	}
+
+	/**
+	 * @param contract
+	 *            the contract
+	 * @return the parts that list the classes they may leave out
+	 */
+	private static List<Classed> classed(JSONObject contract)
+	{
+		List<Classed> classed = new ArrayList<>();
+		JSONArray parts = contract.getJSONArray("parts");
+		for (int i = 0; i < parts.length(); i++)
+		{
+			JSONObject part = parts.getJSONObject(i);
+			JSONArray optional = part.optJSONArray("optional-classes");
+			if (optional == null)
+			{
+				continue;
+			}
+			Set<String> classes = new HashSet<>();
+			for (int c = 0; c < optional.length(); c++)
+			{
+				classes.add(optional.getString(c));
+			}
+			String selector = part.optString("selector", "").trim();
+			classed.add(new Classed(selector.substring(selector.lastIndexOf(' ') + 1), classes));
+		}
+		return classed;
+	}
+
+	/**
+	 * A part listing the classes it may leave out, which the element written may have though the
+	 * fixture's has not.
+	 *
+	 * @param compound
+	 *            the last compound selector of the part
+	 * @param optional
+	 *            the classes it may leave out
+	 */
+	private record Classed(String compound, Set<String> optional)
+	{
+		/** @return the classes written, less those the part may leave out and the fixture lacks */
+		Object of(Element written, Object wanted, Object got)
+		{
+			if (got instanceof Set<?> has && wanted instanceof Set<?> fixture &&
+				new Served(compound, null, false).of(written))
+			{
+				Set<Object> kept = new TreeSet<>(has);
+				kept.removeIf(name -> optional.contains(name) && fixture.contains(name) == false);
+				return kept;
+			}
+			return got;
+		}
 	}
 
 	/**
@@ -706,7 +762,7 @@ public final class ContractFixtures
 
 	private static void compare(Element expected, Element written, String where,
 		List<String> problems, Map<String, String> ids, List<Optional> optional,
-		List<Served> served, List<Tagged> tagged)
+		List<Served> served, List<Tagged> tagged, List<Classed> classed)
 	{
 		String name = expected.getTagName();
 		if (name.equals(written.getTagName()) == false &&
@@ -723,6 +779,10 @@ public final class ContractFixtures
 			{
 				got.remove(allowed.attribute());
 			}
+		}
+		for (Classed part : classed)
+		{
+			got.computeIfPresent("class", (key, has) -> part.of(written, wanted.get(key), has));
 		}
 		for (String reference : REFERENCES)
 		{
@@ -781,7 +841,7 @@ public final class ContractFixtures
 		for (int i = 0; i < wantedChildren.size(); i++)
 		{
 			compare(wantedChildren.get(i), gotChildren.get(i), where, problems, ids, optional,
-				served, tagged);
+				served, tagged, classed);
 		}
 	}
 
