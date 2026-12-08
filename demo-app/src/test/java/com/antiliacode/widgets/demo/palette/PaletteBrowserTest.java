@@ -139,8 +139,8 @@ class PaletteBrowserTest extends JettyTestCase
 		field("ordered").click();
 
 		wait.until(d -> choices().endsWith("columns: Name, Email, Country."));
-		wait.until(d -> !palette("columns").findElement(By.cssSelector(".antilia-palette-order"))
-			.isDisplayed());
+		wait.until(d -> palette("columns").findElements(By.cssSelector(".antilia-palette-order"))
+			.isEmpty());
 		assertEquals("Name\nEmail\nCountry", Palettes.selected(palette("columns")));
 	}
 

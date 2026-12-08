@@ -1,0 +1,40 @@
+/*
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/* A palette whose markup the server writes, where no script runs: its <select multiple> is the field. */
+@media (scripting: none) {
+	.antilia-palette > select.antilia-palette-native {
+		position: static;
+		grid-column: 1 / -1;
+		width: 100%;
+		height: auto;
+		min-height: var(--antilia-palette-height, 14em);
+		margin: 0;
+		padding: 0.25em 0.4em;
+		border: 1px solid var(--antilia-theme-border, #c9cfdb);
+		border-radius: var(--antilia-look-radius, 0.4em);
+		opacity: 1;
+		overflow: auto;
+		clip-path: none;
+		pointer-events: auto;
+		background: var(--antilia-theme-surface, #ffffff);
+		color: inherit;
+		font: inherit;
+	}
+
+	.antilia-palette > .antilia-palette-side,
+	.antilia-palette > .antilia-palette-buttons {
+		display: none;
+	}
+}

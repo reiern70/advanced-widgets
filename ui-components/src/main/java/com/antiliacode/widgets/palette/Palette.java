@@ -22,11 +22,12 @@ import org.apache.wicket.model.IModel;
 
 /**
  * A {@link ListMultipleChoice} shown as a {@link PaletteBehavior palette}: the available choices
- * on the left, the chosen ones on the right and arrows between them, all in the browser. When the
- * {@link #setOrdered(boolean) order matters} the chosen ones can be moved up and down, also by
- * dragging them, and the model keeps them in that order; give it a {@code List} then. The rows
- * can {@link #setNumbered(boolean) show their numbers}, and the titles over the lists can be set
- * for each palette. Attach it to a {@code <select>}; the {@code multiple} attribute is added.
+ * on the left, the chosen ones on the right and arrows between them, which the server writes.
+ * When the {@link #setOrdered(boolean) order matters} the chosen ones can be moved up and down,
+ * also by dragging them, and the model keeps them in that order; give it a {@code List} then.
+ * The rows can {@link #setNumbered(boolean) show their numbers}, and the titles over the lists can
+ * be set for each palette. Attach it to a {@code <select>}; the {@code multiple} attribute is
+ * added.
  *
  * @param <T>
  *            the type of the choices

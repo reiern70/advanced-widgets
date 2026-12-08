@@ -67,6 +67,10 @@
 			"types": "./dist/notifications.d.ts",
 			"import": "./dist/notifications.js"
 		},
+		"./palette": {
+			"types": "./dist/palette.d.ts",
+			"import": "./dist/palette.js"
+		},
 		"./placement": {
 			"types": "./dist/placement.d.ts",
 			"import": "./dist/placement.js"
