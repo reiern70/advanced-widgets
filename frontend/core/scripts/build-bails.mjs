@@ -64,7 +64,7 @@ export const WIDGETS = SHEETS.map(({ name, styles: sheets, own }) => ({
 	name,
 	styles: sheets,
 	...(own ? { own } : {}),
-	...(['wizard', 'clipboard', 'dropdown', 'uploader', 'notifications', 'date-picker', 'menu'].includes(name) ?
+	...(['wizard', 'clipboard', 'dropdown', 'uploader', 'notifications', 'date-picker', 'menu', 'progress-bar'].includes(name) ?
 		{ script: false } : {})
 }));
 

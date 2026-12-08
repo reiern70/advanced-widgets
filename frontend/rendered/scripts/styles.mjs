@@ -54,6 +54,7 @@ export const SHEETS = [
 	{ name: 'dropdown', styles: ['dropdown.css', 'chips.css', 'scrollbar.css'], server: true },
 	{ name: 'menu', styles: ['menu.css'] },
 	{ name: 'notifications', styles: ['notifications.css'] },
+	{ name: 'progress-bar', styles: ['progress-bar.css'] },
 	{ name: 'tabs', styles: ['tabs.css', 'menu.css'], own: ['tabs.css'] },
 	{ name: 'uploader', styles: ['button.css', 'progress-bar.css', 'upload.css'], server: true },
 	{ name: 'wizard', styles: ['wizard.css', 'button.css'] }
