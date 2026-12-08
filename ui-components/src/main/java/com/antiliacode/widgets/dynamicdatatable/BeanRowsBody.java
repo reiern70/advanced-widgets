@@ -24,11 +24,7 @@ import org.apache.wicket.Component;
 import org.apache.wicket.behavior.Behavior;
 import org.apache.wicket.extensions.markup.html.repeater.data.grid.ICellPopulator;
 import org.apache.wicket.extensions.markup.html.repeater.data.table.IColumn;
-import org.apache.wicket.markup.html.TransparentWebMarkupContainer;
 import org.apache.wicket.markup.html.WebMarkupContainer;
-import org.apache.wicket.markup.html.list.Loop;
-import org.apache.wicket.markup.html.list.LoopItem;
-import org.apache.wicket.markup.html.panel.Panel;
 import org.apache.wicket.markup.repeater.Item;
 import org.apache.wicket.markup.repeater.RefreshingView;
 import org.apache.wicket.markup.repeater.RepeatingView;
@@ -50,7 +46,7 @@ import com.antiliacode.widgets.theme.LookPart;
  * that is not {@link IAjaxActionColumnContributor#isEnabled(Object) enabled} on it are written
  * disabled, with the reason, if any.
  */
-class BeanRowsBody<T, K extends Serializable, S> extends Panel
+class BeanRowsBody<T, K extends Serializable, S> extends RowsBody
 {
 	private static final long serialVersionUID = 1L;
 
@@ -67,39 +63,8 @@ class BeanRowsBody<T, K extends Serializable, S> extends Panel
 
 	BeanRowsBody(String id, BeanBasedDynamicDataTable<T, K, S> table)
 	{
-		super(id);
+		super(id, table);
 		this.table = table;
-
-		// the parts of the body of a height are transparent: the rows stay children of the body
-		add(new Split("frame", LookPart.TABLE_BODY_ROW));
-		add(new Split("cell", LookPart.TABLE_BODY_CELL).add(AttributeModifier.replace("colspan",
-			() -> String.valueOf(table.getCellCount()))));
-		add(new Split("scroller", LookPart.TABLE_BODY).add(AttributeModifier.replace(
-			"data-dt-body-height",
-			() -> table.getBodyHeight() + table.getBodyHeightUnits().getCssUnit())));
-		add(new Split("rowsTable", LookPart.TABLE, LookPart.TABLE_ROWS));
-		WebMarkupContainer columns = new WebMarkupContainer("columns")
-		{
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			protected void onConfigure()
-			{
-				super.onConfigure();
-				setVisible(isSplit());
-			}
-		};
-		columns.add(new Loop("column", table::getCellCount)
-		{
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			protected void populateItem(LoopItem item)
-			{
-			}
-		});
-		add(columns);
-		add(new Split("rowsBody"));
 
 		add(new RefreshingView<T>("rows")
 		{
@@ -120,12 +85,6 @@ class BeanRowsBody<T, K extends Serializable, S> extends Panel
 				populateRow(item);
 			}
 		});
-	}
-
-	/** @return whether the rows are in a body of a height */
-	private boolean isSplit()
-	{
-		return table.getBodyHeight() > 0;
 	}
 
 	private void populateRow(Item<T> item)
@@ -247,28 +206,6 @@ class BeanRowsBody<T, K extends Serializable, S> extends Panel
 	private static String unescape(String value)
 	{
 		return Strings.unescapeMarkup(value).toString();
-	}
-
-	/** A part of the body of a height, which a body without leaves out, keeping its content. */
-	private class Split extends TransparentWebMarkupContainer
-	{
-		private static final long serialVersionUID = 1L;
-
-		Split(String id, LookPart... parts)
-		{
-			super(id);
-			if (parts.length > 0)
-			{
-				add(new LookBehavior(parts));
-			}
-		}
-
-		@Override
-		protected void onConfigure()
-		{
-			super.onConfigure();
-			setRenderBodyOnly(isSplit() == false);
-		}
 	}
 
 	/** Marks the elements of a row's disabled actions disabled. */

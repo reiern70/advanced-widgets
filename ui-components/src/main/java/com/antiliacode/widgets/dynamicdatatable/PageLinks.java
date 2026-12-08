@@ -31,8 +31,6 @@ class PageLinks extends Panel
 {
 	private static final long serialVersionUID = 1L;
 
-	private static final int PAGES = 10;
-
 	private final BaseDynamicDataTable<?, ?, ?> table;
 
 	PageLinks(String id, BaseDynamicDataTable<?, ?, ?> table)
@@ -111,9 +109,7 @@ class PageLinks extends Panel
 
 	private int countLinked()
 	{
-		int count = table instanceof BeanBasedDynamicDataTable<?, ?, ?> bean
-			? bean.getPageLinkCount() : PAGES;
-		return (int)Math.min(count, table.getPageCount());
+		return (int)Math.min(table.getPageLinkCount(), table.getPageCount());
 	}
 
 	private long firstLinked()

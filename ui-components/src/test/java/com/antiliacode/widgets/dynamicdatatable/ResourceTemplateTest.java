@@ -76,13 +76,13 @@ class ResourceTemplateTest extends WicketTestCase
 		JsonBasedDynamicDataTable<String, String> table = startTable(column);
 
 		assertEquals("Hello {{name}}", column.getTemplate(table));
-		tester.assertContains("\"template\":\"Hello \\{\\{name\\}\\}\"");
+		tester.assertContains("<td>Hello <span data-dt-field=\"name\"></span></td>");
 
 		tester.getSession().setLocale(Locale.GERMAN);
 		tester.startPage(tester.getLastRenderedPage());
 
 		assertEquals("Hallo {{name}}", column.getTemplate(table));
-		tester.assertContains("\"template\":\"Hallo \\{\\{name\\}\\}\"");
+		tester.assertContains("<td>Hallo <span data-dt-field=\"name\"></span></td>");
 	}
 
 	@Test
@@ -114,7 +114,7 @@ class ResourceTemplateTest extends WicketTestCase
 
 		String page = tester.getLastResponseAsString();
 
-		assertTrue(page.contains("\"template\":\"Hello {{name}}\""), page);
+		assertTrue(page.contains("<td>Hello <span data-dt-field=\"name\"></span></td>"), page);
 		assertFalse(page.contains("Licensed to the Apache"), page);
 	}
 
@@ -166,10 +166,11 @@ class ResourceTemplateTest extends WicketTestCase
 		ResourceDynamicColumn<String> column = greetingColumn();
 		JsonBasedDynamicDataTable<String, String> table = startTable(column);
 
+		int rendered = located.size();
 		column.getTemplate(table);
 		column.getTemplate(table);
 
-		assertEquals(3, located.size(), located.toString());
+		assertEquals(rendered + 2, located.size(), located.toString());
 	}
 
 	@Test

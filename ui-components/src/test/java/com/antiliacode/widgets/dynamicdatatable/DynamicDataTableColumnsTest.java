@@ -609,7 +609,7 @@ class DynamicDataTableColumnsTest extends WicketTestCase
 		}
 	}
 
-	private static class TestTable extends JsonBasedDynamicDataTable<Person, String>
+	private static class TestTable extends OldScriptTable<Person, String>
 	{
 		private static final long serialVersionUID = 1L;
 

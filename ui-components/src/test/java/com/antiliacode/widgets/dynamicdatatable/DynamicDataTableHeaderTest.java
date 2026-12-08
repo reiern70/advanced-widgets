@@ -213,7 +213,7 @@ class DynamicDataTableHeaderTest extends WicketTestCase
 	void wrappedCompoundColumnRegistersItsActions()
 	{
 		RecordingAction select = new RecordingAction();
-		JsonBasedDynamicDataTable<Person, String> table = new JsonBasedDynamicDataTable<>("table",
+		JsonBasedDynamicDataTable<Person, String> table = new OldScriptTable<>("table",
 			List.of(new SortableDynamicColumn<>(
 				new CompoundDynamicColumn<>(Model.of("Actions"), List.of(select)), "actions")),
 			new SortablePeopleProvider(), 10);
@@ -225,7 +225,7 @@ class DynamicDataTableHeaderTest extends WicketTestCase
 	@Test
 	void wrappedColumnContributesItsHeaderItems()
 	{
-		JsonBasedDynamicDataTable<Person, String> table = new JsonBasedDynamicDataTable<>("table",
+		JsonBasedDynamicDataTable<Person, String> table = new OldScriptTable<>("table",
 			List.of(new SortableDynamicColumn<>(
 				new ProgressBarColumn<Person>(Model.of("Progress"), "progress"), "progress")),
 			new SortablePeopleProvider(), 10);
@@ -464,7 +464,7 @@ class DynamicDataTableHeaderTest extends WicketTestCase
 		columns.add(new SortableDynamicColumn<>(new DynamicColumn<>(Model.of("Name"), "{{name}}"),
 			"name"));
 		columns.add(new DynamicColumn<>(Model.of("Id"), "{{id}}"));
-		return new JsonBasedDynamicDataTable<>("table", columns, provider, rowsPerPage);
+		return new OldScriptTable<>("table", columns, provider, rowsPerPage);
 	}
 
 	private JSONArray served(JsonBasedDynamicDataTable<Person, String> table)

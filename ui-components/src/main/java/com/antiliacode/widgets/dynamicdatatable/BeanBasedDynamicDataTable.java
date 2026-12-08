@@ -25,7 +25,6 @@ import org.apache.wicket.extensions.markup.html.repeater.data.table.IStyledColum
 import org.apache.wicket.extensions.markup.html.repeater.data.table.export.IExportableColumn;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.Model;
-import org.apache.wicket.util.lang.Args;
 
 
 /**
@@ -69,10 +68,6 @@ public class BeanBasedDynamicDataTable<T, K extends Serializable, S>
 		BaseDynamicDataTable<T, K, IColumn<T, S>>
 {
 	private static final long serialVersionUID = 1L;
-
-	private int pageLinkCount = 10;
-
-	private boolean navigatorShownAlways;
 
 	/**
 	 * @param id
@@ -122,30 +117,17 @@ public class BeanBasedDynamicDataTable<T, K extends Serializable, S>
 		return true;
 	}
 
-	/** @return how many pages around the current one the navigation links to, 10 by default */
-	public int getPageLinkCount()
-	{
-		return pageLinkCount;
-	}
-
-	/** Sets how many pages around the current one the navigation links to, 0 for none. */
+	@Override
 	public BeanBasedDynamicDataTable<T, K, S> setPageLinkCount(int pageLinkCount)
 	{
-		this.pageLinkCount = Args.withinRange(0, Integer.MAX_VALUE, pageLinkCount,
-			"pageLinkCount");
+		super.setPageLinkCount(pageLinkCount);
 		return this;
 	}
 
-	/** @return whether the navigation shows for one page or none too, false by default */
-	public boolean isNavigatorShownAlways()
-	{
-		return navigatorShownAlways;
-	}
-
-	/** Sets whether the navigation shows for one page or none too. */
+	@Override
 	public BeanBasedDynamicDataTable<T, K, S> setNavigatorShownAlways(boolean navigatorShownAlways)
 	{
-		this.navigatorShownAlways = navigatorShownAlways;
+		super.setNavigatorShownAlways(navigatorShownAlways);
 		return this;
 	}
 

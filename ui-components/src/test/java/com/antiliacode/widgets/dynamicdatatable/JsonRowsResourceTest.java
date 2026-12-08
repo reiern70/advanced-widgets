@@ -37,6 +37,7 @@ import org.apache.wicket.request.resource.IResource;
 import org.apache.wicket.request.resource.ResourceReference;
 import org.apache.wicket.util.resource.IResourceStream;
 import org.apache.wicket.util.resource.StringResourceStream;
+import org.apache.wicket.util.string.Strings;
 import org.apache.wicket.util.tester.WicketTestCase;
 import org.apache.wicket.util.tester.WicketTester;
 import org.junit.jupiter.api.Test;
@@ -120,14 +121,19 @@ class JsonRowsResourceTest extends WicketTestCase
 		tester.startPage(new TestPage(table));
 
 		String page = tester.getLastResponseAsString();
-		Matcher dataUrl = Pattern.compile("\"dataUrl\":\"([^\"]*)\"").matcher(page);
-		assertTrue(dataUrl.find(), page);
-		String url = dataUrl.group(1).replace("\\/", "/");
+		Matcher rows = Pattern.compile("data-dt-rows=\"([^\"]*)\"").matcher(page);
+		assertTrue(rows.find(), page);
+		String url = Strings.unescapeMarkup(rows.group(1)).toString();
 		assertTrue(url.matches("https?://.*/api/fruits\\?.*"), "a full URL: " + url);
-		assertTrue(url.contains("first=2") && url.contains("count=2"), url);
+		assertFalse(url.contains("first=") || url.contains("count="), "the module asks its rows: " + url);
 		assertTrue(url.contains("filter=e"), "the parameters the table adds: " + url);
-		assertTrue(page.contains("\"moreUrl\":"), "further rows come from the page: " + page);
-		assertTrue(page.contains("\"selectedKeys\":[]"), page);
+		assertTrue(page.contains("data-dt-first=\"2\" data-dt-count=\"2\""), page);
+
+		table.setInfiniteScroll(true);
+		tester.startPage(tester.getLastRenderedPage());
+		rows = Pattern.compile("data-dt-rows=\"([^\"]*)\"").matcher(tester.getLastResponseAsString());
+		assertTrue(rows.find());
+		assertFalse(rows.group(1).contains("api/fruits"), "further rows come from the page: " + rows.group(1));
 	}
 
 	@Test
