@@ -15,6 +15,7 @@ compile time. The pages of the demo and its deployment are left out.
 
 What 11.0.0-RC12 has, and:
 
+- `@antilia/rendered`'s notifications show a call of a type of the page's own from its template, else as information (#287).
 - The text of the chips of a drop-down and an autocomplete is readable in the dark theme (#198):
   it was in `--antilia-theme-primary-dark`, which is dark there too, on a dark chip, and a little
   under a contrast of 4.5:1 in the light blue theme. It is now in

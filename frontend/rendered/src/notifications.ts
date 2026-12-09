@@ -50,8 +50,11 @@ const DURATION = '--antilia-notification-timeout';
 /** How long a notification takes to leave, its style sheet's animation, before it is taken out of the page. */
 export const LEAVE = 200;
 
-/** The levels, each with a template; a call of another shows as information. */
+/** The levels, each with a template; a call of a type of the page's own shows from its template, else as information. */
 const LEVELS = new Set(['success', 'info', 'warning', 'error']);
+
+/** The name of a type a call may send: a level, or one of the page's own. */
+const TYPE = /^[a-z][a-z0-9-]{0,39}$/;
 
 /** How many notifications a stack shows at most when its host does not say. */
 export const MAX = 5;
@@ -385,7 +388,7 @@ function read(sent: unknown): Sent | null {
 	const { type, title, body, timeout } = sent as Record<string, unknown>;
 	const text = (value: unknown) => (value === undefined || value === null ? '' : String(value));
 	const notification: Sent = {
-		level: typeof type === 'string' && LEVELS.has(type) ? type : 'info',
+		level: typeof type === 'string' && TYPE.test(type) ? type : 'info',
 		title: text(title),
 		body: text(body),
 		timeout: typeof timeout === 'number' && Number.isFinite(timeout) && timeout >= 0 ? Math.round(timeout) : undefined
@@ -440,9 +443,10 @@ function flush(page: Page): void {
 	place(host, live, atBottom(host) ? elements : elements.reverse());
 }
 
-/** A notification made from the template of its level in `host`, with its texts and its time. */
+/** A notification made from the template of its type in `host`, with its texts and its time. */
 function fromTemplate(host: HTMLElement, sent: Sent): HTMLElement | null {
-	const template = host.querySelector<HTMLTemplateElement>(`:scope > template[${TEMPLATE}="${sent.level}"]`);
+	const of = (type: string) => host.querySelector<HTMLTemplateElement>(`:scope > template[${TEMPLATE}="${type}"]`);
+	const template = of(sent.level) ?? (LEVELS.has(sent.level) ? null : of('info'));
 	const copy = template?.content.firstElementChild?.cloneNode(true);
 	if (!(copy instanceof HTMLElement)) {
 		console.error(`@antilia/rendered: ${SHOW}: the notifications have no template of the level ${sent.level}`);
