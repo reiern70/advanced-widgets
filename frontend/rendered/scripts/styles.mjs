@@ -61,7 +61,7 @@ export const SHEETS = [
 	{ name: 'progress-bar', styles: ['progress-bar.css'] },
 	{ name: 'tabs', styles: ['tabs.css', 'menu.css'] },
 	{ name: 'uploader', styles: ['button.css', 'progress-bar.css', 'upload.css'], server: true },
-	{ name: 'wizard', styles: ['wizard.css', 'button.css'] }
+	{ name: 'wizard', styles: ['breadcrumb.css', 'wizard.css', 'button.css'] }
 ];
 
 /**

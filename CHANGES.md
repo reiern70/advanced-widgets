@@ -15,6 +15,7 @@ compile time. The pages of the demo and its deployment are left out.
 
 What 11.0.0-RC12 has, and:
 
+- `@antilia/rendered`'s wizard sheet takes the breadcrumb's, which draws a wizard's trail of the steps visited (reiern70/bails#408).
 - `@antilia/rendered`'s notifications show a call of a type of the page's own from its template, else as information (#287).
 - The text of the chips of a drop-down and an autocomplete is readable in the dark theme (#198):
   it was in `--antilia-theme-primary-dark`, which is dark there too, on a dark chip, and a little
