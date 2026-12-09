@@ -371,6 +371,22 @@ describe('the notifications an answer calls for', () => {
 			error.querySelector('.antilia-notification-body')!.textContent]).toEqual(['0', 'Error', '7']);
 	});
 
+	it('show from the template of a type of the page\'s own, and a type that is no name as information', async () => {
+		const note = '<template data-antilia-notification="note"><div class="antilia-notification antilia-notification-note" ' +
+			'role="status" data-type="note" data-timeout="5000"><span class="antilia-notification-title">Note</span>' +
+			'<div class="antilia-notification-body"></div></div></template>';
+		page(host('top-right', []).replace(/<\/div>$/, `${note}</div>`));
+
+		server.call({ type: 'note', body: 'A' });
+		server.call({ type: 'note"] , template', body: 'B' });
+		server.call({ type: 'x'.repeat(41), body: 'C' });
+		await settled();
+		expect(live().map((each) => [each.dataset.type, each.querySelector('.antilia-notification-title')!.textContent,
+			each.querySelector('.antilia-notification-body')!.textContent]))
+			.toEqual([['info', 'Information', 'C'], ['info', 'Information', 'B'], ['note', 'Note', 'A']]);
+		expect(live()[2].classList.contains('antilia-notification-note')).toBe(true);
+	});
+
 	it('show nothing for a call without a title or a text, or that is no object', async () => {
 		page(fixture('empty.html'));
 
