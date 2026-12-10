@@ -188,12 +188,13 @@ describe('the scroll bars', () => {
 		expect(document.querySelector('#drawn')!.parentElement).toBe(document.body);
 	});
 
-	it('draw the bar of the first element of a wrapper the server writes in that wrapper', () => {
+	it('draw the vertical bar of the first element of a wrapper the server writes in that wrapper', () => {
 		const host = page('wrapped.html', noServer, '#cities');
 
 		expect(host.parentElement!.parentElement).toBe(document.body);
 		expect(document.querySelectorAll('.antilia-scrollbar')).toHaveLength(1);
 		expect(host.classList.contains('antilia-scrollbar-host')).toBe(true);
+		expect(tracks(host).map((track) => track.className)).toEqual(['antilia-scrollbar-track antilia-scrollbar-track--y']);
 	});
 
 	it('draw the bar of a data table\'s body of a height', () => {

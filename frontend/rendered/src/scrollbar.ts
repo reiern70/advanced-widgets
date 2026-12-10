@@ -21,11 +21,11 @@
  * The elements given bars are those of `data-antilia-scrollbar` (the axes: x, y, both, or empty for those along which
  * their CSS lets them scroll, and `data-antilia-scrollbar-header`, the selector of a header at their top the vertical
  * bar runs below), the first element of a `div.antilia-scrollbar` the server writes (the lists of the drop-downs, the
- * auto-completes and the palettes, a dialog's body in one) and the bodies of a height of the data tables. An element
- * not in a `div.antilia-scrollbar` is put into one, which holds the bars; the module writes no markup but those
- * elements, and sets the thumbs' sizes and places and the strip's custom properties through the CSSOM. What an update
- * that morphs the markup takes of them, the host's class, the tracks, the strip's properties, is put back, and after
- * each call the hosts it brought get their bars. An answer scrolls an element with
+ * auto-completes and the palettes, a dialog's body in one) and the bodies of a height of the data tables, both of which
+ * scroll vertically. An element not in a `div.antilia-scrollbar` is put into one, which holds the bars; the module
+ * writes no markup but those elements, and sets the thumbs' sizes and places and the strip's custom properties through
+ * the CSSOM. What an update that morphs the markup takes of them, the host's class, the tracks, the strip's
+ * properties, is put back, and after each call the hosts it brought get their bars. An answer scrolls an element with
  * `antilia-scrollbar({ id, to, top, left, element, smooth })`.
  */
 
@@ -147,7 +147,7 @@ class Bars {
 		wrapper.querySelectorAll(`:scope > .${TRACK}`).forEach((track) => track.remove());
 		this.wrapper = wrapper;
 		host.classList.add(HOST);
-		const axis = host.getAttribute(SCROLLBAR) ?? '';
+		const axis = host.getAttribute(SCROLLBAR) ?? 'y';
 		const auto = !AXES.includes(axis);
 		const style = view?.getComputedStyle(host);
 		if (axis === 'y' || axis === 'both' || (auto && scrolls(style?.overflowY ?? ''))) {
