@@ -28,5 +28,6 @@ export { type PaletteMatcher, paletteMatchers, startPalettes } from './palette.j
 export { BUBBLE_PLACEMENTS, type BubbleAlignment, type BubblePlacement, type BubbleSide, type Box, placeBubble,
 	type Placed } from './placement.js';
 export { startPopovers } from './popover.js';
+export { startScrollbars } from './scrollbar.js';
 export { startTabs } from './tabs.js';
 export { startUploader } from './uploader.js';

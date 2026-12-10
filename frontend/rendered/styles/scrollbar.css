@@ -12,7 +12,7 @@
  * limitations under the License.
  */
 /*
- * The scroll bars of Wicket.Scrollbar, in the colors of the theme they are rendered in, if any.
+ * The scroll bars of Wicket.Scrollbar and of @antilia/rendered/scrollbar, in the colors of the theme they are rendered in, if any.
  * --antilia-scrollbar-size sets their thickness, --antilia-scrollbar-gap the space around them.
  */
 .antilia-scrollbar {

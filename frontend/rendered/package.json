@@ -79,6 +79,10 @@
 			"types": "./dist/popover.d.ts",
 			"import": "./dist/popover.js"
 		},
+		"./scrollbar": {
+			"types": "./dist/scrollbar.d.ts",
+			"import": "./dist/scrollbar.js"
+		},
 		"./styles/*": "./styles/*",
 		"./tabs": {
 			"types": "./dist/tabs.d.ts",
