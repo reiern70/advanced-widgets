@@ -59,6 +59,7 @@ export const SHEETS = [
 	{ name: 'palette', styles: ['palette.css', 'scrollbar.css'], server: true },
 	{ name: 'popover', styles: ['popover.css'], server: true },
 	{ name: 'progress-bar', styles: ['progress-bar.css'] },
+	{ name: 'scrollbar', styles: ['scrollbar.css'] },
 	{ name: 'tabs', styles: ['tabs.css', 'menu.css'] },
 	{ name: 'uploader', styles: ['button.css', 'progress-bar.css', 'upload.css'], server: true },
 	{ name: 'wizard', styles: ['breadcrumb.css', 'wizard.css', 'button.css'] }
