@@ -282,7 +282,7 @@ class JsonTableIslandPageTest
 		tester.assertComponent("dialog:overlay:dialog:content:body", UserEditPanel.class);
 
 		FormTester form = tester.newFormTester(FORM);
-		form.setValue("firstName", "Zoltan");
+		form.setValue("fields:firstName", "Zoltan");
 		tester.executeAjaxEvent(FORM + ":save", "click");
 
 		assertEquals("Zoltan", user(5).getFirstName());
@@ -296,14 +296,14 @@ class JsonTableIslandPageTest
 	{
 		tester.clickLink("server:newUser");
 		tester.assertComponent("dialog:overlay:dialog:content:body", UserEditPanel.class);
-		assertNull(tester.newFormTester(FORM).getForm().get("firstName")
+		assertNull(tester.newFormTester(FORM).getForm().get("fields:firstName")
 			.getDefaultModelObject());
 
 		tester.startPage(JsonTableIslandPage.class);
 		call("svelte", "select", new JSONObject().put("keys", new JSONArray(List.of("6"))));
 		tester.clickLink("server:details:edit");
-		assertEquals(user(6).getFirstName(), tester.newFormTester(FORM).getForm().get("firstName")
-			.getDefaultModelObject());
+		assertEquals(user(6).getFirstName(), tester.newFormTester(FORM).getForm()
+			.get("fields:firstName").getDefaultModelObject());
 	}
 
 	@Test
