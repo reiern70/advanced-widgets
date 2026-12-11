@@ -19,6 +19,7 @@ What 11.0.0-RC12 has, and:
 - The data table's JSON rows fill a class token (`data-dt-class`), a `mailto:`, `tel:` or same-origin `href` and the clipboard's `data-antilia-copy`, and copy a `<template>` without fills as it is, so tables of such templates leave the core's script (#274).
 - The data table's contract has a server's markup of its states `navigated`, `selection-bar`, `overlaid`, `overlaid-page` and `scrolled`, in the fixtures `*-server.html` (reiern70/bails#445).
 - The data table's contract has a server's one-page state with its closed overlay, `one-page-server.html` (reiern70/bails#626).
+- The data table's contract has a server's unpaged and proportioned states, without a navigation row, `unpaged-server.html` and `proportioned-server.html` (reiern70/bails#670).
 - `@antilia/rendered/scrollbar` draws the scroll bars of `ScrollbarBehavior` on markup a server writes: elements of `data-antilia-scrollbar`, the first element of a `div.antilia-scrollbar` and the bodies of a height of the data tables (reiern70/bails#329).
 - `@antilia/rendered`'s wizard sheet takes the breadcrumb's, which draws a wizard's trail of the steps visited (reiern70/bails#408).
 - `@antilia/rendered`'s notifications show a call of a type of the page's own from its template, else as information (#287).
