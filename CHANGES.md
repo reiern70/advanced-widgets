@@ -15,6 +15,7 @@ compile time. The pages of the demo and its deployment are left out.
 
 What 11.0.0-RC12 has, and:
 
+- The data table's contract has a server's one-page state with its closed overlay, `one-page-server.html` (reiern70/bails#626).
 - `@antilia/rendered/scrollbar` draws the scroll bars of `ScrollbarBehavior` on markup a server writes: elements of `data-antilia-scrollbar`, the first element of a `div.antilia-scrollbar` and the bodies of a height of the data tables (reiern70/bails#329).
 - `@antilia/rendered`'s wizard sheet takes the breadcrumb's, which draws a wizard's trail of the steps visited (reiern70/bails#408).
 - `@antilia/rendered`'s notifications show a call of a type of the page's own from its template, else as information (#287).
