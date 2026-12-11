@@ -1,0 +1,45 @@
+/*
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/* CrudPanel: its search among the table's actions, and the form and question of its dialogs. */
+
+.antilia-crud-search {
+	box-sizing: border-box;
+	min-width: 10rem;
+	max-width: 100%;
+	padding: 0.25rem 0.5rem;
+	border: 1px solid var(--antilia-theme-border, #c8ccd2);
+	border-radius: var(--antilia-look-radius-sm, 4px);
+	background: var(--antilia-theme-surface, #fff);
+	color: var(--antilia-theme-text, #1f2328);
+	font: inherit;
+}
+
+.antilia-crud-form,
+.antilia-crud-question {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+.antilia-crud-question p {
+	margin: 0;
+}
+
+.antilia-crud-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 0.5rem;
+}

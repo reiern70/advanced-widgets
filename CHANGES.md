@@ -30,6 +30,10 @@ What 10.11.0-RC16 has, and:
   (#312): `NotificationPosition.MIDDLE_LEFT` and `MIDDLE_RIGHT`, for `Notifications` and for a
   `Notification` of its own, `middle-left` and `middle-right` in the core, React and Svelte. The
   newest is on top there, as at the top.
+- `CrudPanel` lists, searches, creates, edits and deletes the records of any `ICrudProvider`
+  (#259), which finds a record with its `Versioned` version, saves it (`Saved`) and deletes it
+  (`Written`) at the version read, on the JSON or the bean data table; the demo's Address Book uses
+  it.
 
 **Upgrading:**
 
