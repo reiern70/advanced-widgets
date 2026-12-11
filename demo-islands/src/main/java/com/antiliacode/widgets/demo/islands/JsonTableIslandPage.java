@@ -390,7 +390,7 @@ public class JsonTableIslandPage extends DemoPage implements IUsersTableHost
 	 */
 	private void showForm(User user, AjaxRequestTarget target)
 	{
-		IModel<String> title = user.getId() == 0 ? new ResourceModel("form.newUser")
+		IModel<String> title = user.getId() == null ? new ResourceModel("form.newUser")
 			: new StringResourceModel("form.editUser", this, Model.of(user));
 		dialog.open(title, new UserEditPanel(Modal.BODY_ID, user)
 		{

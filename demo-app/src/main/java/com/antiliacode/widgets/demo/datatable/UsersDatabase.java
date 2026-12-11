@@ -23,6 +23,8 @@ import org.apache.wicket.extensions.markup.html.repeater.util.SortParam;
 import org.apache.wicket.util.io.IClusterable;
 import org.apache.wicket.util.lang.Args;
 
+import com.antiliacode.widgets.crud.Written;
+
 /**
  * Keeps the users of the demos in memory, safe for use by several threads. Saving a user gives it
  * the next free id. The users are shared by every visitor, so there are at most
@@ -51,6 +53,8 @@ public class UsersDatabase implements IClusterable
 	/** The users in each order asked for so far, by the order; emptied by every change. */
 	private final Map<String, List<User>> sorted = new ConcurrentHashMap<>();
 
+	private final Map<Long, Long> versions = new ConcurrentHashMap<>();
+
 	/**
 	 * @param count
 	 *            how many random users the database starts with
@@ -72,6 +76,7 @@ public class UsersDatabase implements IClusterable
 		synchronized (original)
 		{
 			original.users.forEach((id, user) -> users.put(id, new User(user)));
+			versions.putAll(original.versions);
 			lastId.set(original.lastId.get());
 		}
 	}
@@ -176,7 +181,7 @@ public class UsersDatabase implements IClusterable
 	public synchronized void save(User user)
 	{
 		Args.notNull(user, "user");
-		if (user.getId() != 0)
+		if (user.getId() != null)
 		{
 			throw new IllegalArgumentException(user + " is already saved");
 		}
@@ -199,7 +204,65 @@ public class UsersDatabase implements IClusterable
 	public synchronized void update(User user)
 	{
 		get(user.getId());
+		versions.merge(user.getId(), 1L, Long::sum);
 		sorted.clear();
+	}
+
+	/**
+	 * @param id
+	 *            the id of a user
+	 * @return the version of the user, which each update changes
+	 */
+	public long getVersion(long id)
+	{
+		return versions.getOrDefault(id, 0L);
+	}
+
+	/**
+	 * Writes a copy of the user over the one with its id when that one is still at the version.
+	 *
+	 * @param user
+	 *            the user as edited
+	 * @param version
+	 *            the version it was read at
+	 * @return whether it was written
+	 */
+	public synchronized boolean update(User user, long version)
+	{
+		Long id = user.getId();
+		if (id == null || !users.containsKey(id) || getVersion(id) != version)
+		{
+			return false;
+		}
+		users.put(id, new User(user));
+		versions.put(id, version + 1);
+		sorted.clear();
+		return true;
+	}
+
+	/**
+	 * Deletes the user with the id when it is still at the version.
+	 *
+	 * @param id
+	 *            the id
+	 * @param version
+	 *            the version it was read at
+	 * @return whether it was deleted, changed since, or gone
+	 */
+	public synchronized Written delete(long id, long version)
+	{
+		if (!users.containsKey(id))
+		{
+			return Written.GONE;
+		}
+		if (getVersion(id) != version)
+		{
+			return Written.CHANGED;
+		}
+		users.remove(id);
+		versions.remove(id);
+		sorted.clear();
+		return Written.DONE;
 	}
 
 	/**
@@ -211,6 +274,7 @@ public class UsersDatabase implements IClusterable
 	public synchronized void delete(User user)
 	{
 		users.remove(user.getId());
+		versions.remove(user.getId());
 		sorted.clear();
 	}
 }

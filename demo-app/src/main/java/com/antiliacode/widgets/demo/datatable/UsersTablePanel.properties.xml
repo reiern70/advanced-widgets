@@ -45,4 +45,12 @@
 	<entry key="failed">The users resource failed: {0}</entry>
 	<entry key="footer.users">{0} users</entry>
 	<entry key="footer.age">Average age {0}</entry>
+	<entry key="usersFull">The demo keeps at most ${max} users: delete some first.</entry>
+	<entry key="CrudPanel.new">New user</entry>
+	<entry key="CrudPanel.newTitle">New user</entry>
+	<entry key="CrudPanel.editTitle">Edit ${record}</entry>
+	<entry key="CrudPanel.deleteQuestion">Delete ${record}?</entry>
+	<entry key="CrudPanel.saved">Saved ${record}.</entry>
+	<entry key="CrudPanel.deleted">Deleted ${record}.</entry>
+	<entry key="CrudPanel.gone">That user no longer exists.</entry>
 </properties>

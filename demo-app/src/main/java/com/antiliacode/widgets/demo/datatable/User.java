@@ -93,7 +93,7 @@ public class User implements IClusterable, IIdentifiable<Long>
 	@Override
 	public Long getId()
 	{
-		return id;
+		return id == 0 ? null : id;
 	}
 
 	public void setId(long id)

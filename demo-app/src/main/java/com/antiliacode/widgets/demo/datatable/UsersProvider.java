@@ -27,8 +27,11 @@ import java.util.Objects;
 import org.apache.wicket.extensions.markup.html.repeater.util.SortParam;
 import org.apache.wicket.util.string.Strings;
 
+import com.antiliacode.widgets.crud.ICrudProvider;
+import com.antiliacode.widgets.crud.Saved;
+import com.antiliacode.widgets.crud.Versioned;
+import com.antiliacode.widgets.crud.Written;
 import com.antiliacode.widgets.dynamicdatatable.IFooterDataProvider;
-import com.antiliacode.widgets.dynamicdatatable.IIdentifiableDynamicDataProvider;
 import com.antiliacode.widgets.dynamicdatatable.SortableDynamicDataProvider;
 
 /**
@@ -40,7 +43,7 @@ import com.antiliacode.widgets.dynamicdatatable.SortableDynamicDataProvider;
  */
 public class UsersProvider extends SortableDynamicDataProvider<User, Long, String>
 	implements
-		IIdentifiableDynamicDataProvider<User, Long>,
+		ICrudProvider<User, Long>,
 		IFooterDataProvider
 {
 	private static final long serialVersionUID = 1L;
@@ -181,15 +184,35 @@ public class UsersProvider extends SortableDynamicDataProvider<User, Long, Strin
 	}
 
 	@Override
-	public User findByKey(Long key)
+	public Versioned<User> find(Long id)
 	{
+		UsersDatabase database = DatabaseLocator.getLargeDatabase();
 		try
 		{
-			return DatabaseLocator.getLargeDatabase().get(key);
+			return new Versioned<>(database.get(id), database.getVersion(id));
 		}
 		catch (RuntimeException e)
 		{
 			return null;
 		}
+	}
+
+	@Override
+	public Saved<Long> save(User user, Long version)
+	{
+		UsersDatabase database = DatabaseLocator.getOwnDatabase();
+		if (version == null)
+		{
+			User added = new User(user);
+			database.save(added);
+			return Saved.inserted(added.getId());
+		}
+		return database.update(user, version) ? Saved.updated() : Saved.stale();
+	}
+
+	@Override
+	public Written delete(Long id, long version)
+	{
+		return DatabaseLocator.getOwnDatabase().delete(id, version);
 	}
 }

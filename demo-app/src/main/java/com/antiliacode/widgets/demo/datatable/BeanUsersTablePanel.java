@@ -132,7 +132,7 @@ public class BeanUsersTablePanel extends UsersTablePanel
 			protected void onNotFoundAction(AjaxRequestTarget target, String action, Long key,
 				User user)
 			{
-				onUserNotFound(target);
+				onRowGone(target);
 			}
 		};
 		hidden.forEach(column -> table.setColumnVisible(column, false));

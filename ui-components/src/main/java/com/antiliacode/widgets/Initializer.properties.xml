@@ -378,4 +378,19 @@
 	<entry key="RichTextEditor.errorRestarted">Something went wrong in the editor. It started again, with your text.</entry>
 	<entry key="RichTextEditor.errorGaveUp">Something keeps going wrong in the editor. Save your text, then reload the page.</entry>
 	<entry key="FormVersionBehavior.alreadySent">This form was already sent, or changed while you were sending it. Check it and send it again.</entry>
+	<entry key="CrudPanel.new">New</entry>
+	<entry key="CrudPanel.newTitle">New record</entry>
+	<entry key="CrudPanel.edit">Edit</entry>
+	<entry key="CrudPanel.editTitle">Edit ${record}</entry>
+	<entry key="CrudPanel.delete">Delete</entry>
+	<entry key="CrudPanel.deleteQuestion">Delete ${record}? This cannot be undone.</entry>
+	<entry key="CrudPanel.save">Save</entry>
+	<entry key="CrudPanel.cancel">Cancel</entry>
+	<entry key="CrudPanel.search">Search</entry>
+	<entry key="CrudPanel.actions">Actions</entry>
+	<entry key="CrudPanel.saved">Saved: ${record}.</entry>
+	<entry key="CrudPanel.deleted">Deleted: ${record}.</entry>
+	<entry key="CrudPanel.stale">Someone changed or deleted this record since you opened it, so it was not saved. Cancel, and open it again.</entry>
+	<entry key="CrudPanel.changed">Not deleted: ${record} was changed since you opened it.</entry>
+	<entry key="CrudPanel.gone">The record is no longer in the list.</entry>
 </properties>

@@ -45,4 +45,12 @@
 	<entry key="failed">El recurso de usuarios falló: {0}</entry>
 	<entry key="footer.users">{0} usuarios</entry>
 	<entry key="footer.age">Edad media {0}</entry>
+	<entry key="usersFull">La demo guarda como mucho ${max} usuarios: borre algunos primero.</entry>
+	<entry key="CrudPanel.new">Usuario nuevo</entry>
+	<entry key="CrudPanel.newTitle">Usuario nuevo</entry>
+	<entry key="CrudPanel.editTitle">Editar a ${record}</entry>
+	<entry key="CrudPanel.deleteQuestion">¿Borrar a ${record}?</entry>
+	<entry key="CrudPanel.saved">${record} guardado.</entry>
+	<entry key="CrudPanel.deleted">${record} borrado.</entry>
+	<entry key="CrudPanel.gone">Ese usuario ya no existe.</entry>
 </properties>
