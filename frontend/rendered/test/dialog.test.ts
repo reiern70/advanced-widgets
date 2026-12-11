@@ -477,6 +477,18 @@ describe('closing', () => {
 		expect(server.sent).toHaveLength(1);
 	});
 
+	it('by a cross that is a link, which the browser does not follow (reiern70/bails#327)', async () => {
+		await page(fixture('open.html').replace(
+			'<button type="button" class="modal-dialog-close">×</button>',
+			'<a class="modal-dialog-close" href="/edit?e=close" title="Close" aria-label="Close">×</a>'
+		));
+		const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+		host().querySelector('a.modal-dialog-close')!.dispatchEvent(click);
+		expect(click.defaultPrevented).toBe(true);
+		expect(server.sent).toHaveLength(1);
+		expect(parts().overlay.hidden).toBe(true);
+	});
+
 	it('not where the server takes no close, or is not there to send it', async () => {
 		server.takes = false;
 		await page(fixture('open.html'));

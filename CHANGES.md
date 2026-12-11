@@ -15,6 +15,7 @@ compile time. The pages of the demo and its deployment are left out.
 
 What 11.0.0-RC12 has, and:
 
+- `@antilia/rendered`'s dialog draws a cross that is a link, `<a class="modal-dialog-close" href>`, as it draws a button, not underlined (reiern70/bails#327).
 - `@antilia/rendered`'s tabs keep the tab chosen last while its select is on its way, when an answer to a call that went before it draws the tabs again (reiern70/bails#484).
 - The data table's JSON rows fill a class token (`data-dt-class`), a `mailto:`, `tel:` or same-origin `href` and the clipboard's `data-antilia-copy`, and copy a `<template>` without fills as it is, so tables of such templates leave the core's script (#274).
 - The data table's contract has a server's markup of its states `navigated`, `selection-bar`, `overlaid`, `overlaid-page` and `scrolled`, in the fixtures `*-server.html` (reiern70/bails#445).
