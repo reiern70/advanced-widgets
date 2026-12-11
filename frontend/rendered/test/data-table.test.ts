@@ -1310,7 +1310,7 @@ describe('a table of a row template', () => {
 			.toEqual(['B <i>', '1', 'false', 'false', '8.5', '', '', '']);
 		expect(cells[7].children).toHaveLength(0);
 		const link = $('tr[data-key] a');
-		expect(link.getAttribute('href')).toBe('/x');
+		expect(link.hasAttribute('href')).toBe(false);
 		expect(link.hasAttribute('onclick')).toBe(false);
 		expect(link.hasAttribute('style')).toBe(false);
 		expect(link.hasAttribute('value')).toBe(false);
@@ -1346,6 +1346,96 @@ describe('a table of a row template', () => {
 				(gauge) => gauge.getAttribute('value')), String(value)).toEqual(expected);
 			stop!();
 		}
+	});
+
+	it('keeps a link a row fills only as mailto:, tel: or of the page\'s origin', () => {
+		const links: Array<[string, string | null | undefined]> = [
+			['mailto:{{v}}', 'mailto:ana@example.com?subject=Hi'],
+			['MailTo:{{v}}', 'MailTo:ana@example.com?subject=Hi'],
+			['tel:{{v}}', 'tel:ana@example.com?subject=Hi'],
+			['/people/{{v}}', '/people/ana@example.com?subject=Hi'],
+			['{{u}}', null],
+			['{{v}}', 'ana@example.com?subject=Hi'],
+			['{{w}}', undefined]
+		];
+		const urls: Array<[unknown, string | null]> = [
+			['/people/1?a=1&b=2#c', '/people/1?a=1&b=2#c'],
+			['people/1', 'people/1'],
+			[`${location.origin}/people/1`, `${location.origin}/people/1`],
+			['javascript:alert(1)', null],
+			[' JavaScript:alert(1)', null],
+			['java\tscript:alert(1)', null],
+			['data:text/html,x', null],
+			['https://elsewhere.example/x', null],
+			['//elsewhere.example/x', null],
+			['/\\elsewhere.example/x', null],
+			['', null],
+			[null, null],
+			[7, '7']
+		];
+		for (const [url, expected] of urls) {
+			page(templated(`<td>${links.map(([fill]) => `<a href="/old" data-dt-attr-href="${fill}">a</a>`).join('')}`
+				+ '<area href="/old" data-dt-attr-href="{{w}}"><link href="/old" data-dt-attr-href="{{w}}"></td>'));
+			server.call({ id: 'people', answer: rowAnswer({ v: 'ana@example.com?subject=Hi', w: url }) }, ROWS_CALL);
+
+			expect(Array.from(document.querySelectorAll('tr[data-key] a'), (link) => link.getAttribute('href')),
+				String(url)).toEqual(links.map(([, kept]) => (kept === undefined ? expected : kept)));
+			expect($('tr[data-key] area').getAttribute('href'), String(url)).toBe(expected);
+			expect($('tr[data-key] link').getAttribute('href'), String(url)).toBe('/old');
+			stop!();
+		}
+	});
+
+	it('adds a row\'s value as a class only when it is a plain token', () => {
+		const values: Array<[unknown, string]> = [
+			['vip', 'tag vip'],
+			['Status_2-b', 'tag Status_2-b'],
+			[`a${'b'.repeat(63)}`, `tag a${'b'.repeat(63)}`],
+			[`a${'b'.repeat(64)}`, 'tag'],
+			['two words', 'tag'],
+			['2nd', 'tag'],
+			['-a', 'tag'],
+			['a"b', 'tag'],
+			['', 'tag'],
+			[true, 'tag true'],
+			[null, 'tag'],
+			[{ a: 1 }, 'tag']
+		];
+		for (const [value, expected] of values) {
+			page(templated('<td><span class="tag" data-dt-class="v"></span></td>'));
+			server.call({ id: 'people', answer: rowAnswer({ v: value }) }, ROWS_CALL);
+
+			expect($('tr[data-key] span').getAttribute('class'), String(value)).toBe(expected);
+			stop!();
+		}
+		page(templated('<td data-dt-class="@key"><b data-dt-class="a.b" class="x"></b><i data-dt-class="a.b"></i></td>'));
+		server.call({ id: 'people', answer: rowAnswer({ a: { b: 'on' } }) }, ROWS_CALL);
+
+		expect($('tr[data-key] td').getAttribute('class')).toBeNull();
+		expect($('tr[data-key] b').getAttribute('class')).toBe('x on');
+		expect($('tr[data-key] i').getAttribute('class')).toBe('on');
+	});
+
+	it('fills the clipboard\'s text of a row as text, cut, and copies a template in a cell as it is', () => {
+		const marks = '<template><span class="antilia-clipboard-copied" aria-hidden="true">{{v}}</span>'
+			+ '<span data-dt-field="v"></span></template>';
+		page(templated(`<td><span data-antilia-copy="old" data-dt-attr-data-antilia-copy="Call {{v}}">x${marks}</span></td>`));
+		server.call({ id: 'people', answer: rowAnswer({ v: `<b>${'é'.repeat(TEXT_MOST)}` }) }, ROWS_CALL);
+
+		const copied = $('tr[data-key] span');
+		expect(copied.getAttribute('data-antilia-copy')).toBe(`Call <b>${'é'.repeat(TEXT_MOST - 8)}`);
+		expect(copied.innerHTML).toBe(`x${marks}`);
+		expect($<HTMLTemplateElement>('tr[data-key] template').content.textContent).toBe('{{v}}');
+	});
+
+	it('fills a class, links and the clipboard\'s text of rows as the server writes them', () => {
+		page(fixture('json-filled.html'));
+		Array.from(document.querySelectorAll('tr[data-key]')).forEach((row) => row.remove());
+
+		server.call({ id: 'people', answer: answer('answer-filled.json') }, ROWS_CALL);
+
+		expect(document.body.innerHTML).toBe(fixture('json-filled.html'));
+		expect(checkFixture(CONTRACT, 'json-filled', document.body.innerHTML)).toEqual([]);
 	});
 
 	it('checks the boxes of data-dt-checked whose value is true', () => {

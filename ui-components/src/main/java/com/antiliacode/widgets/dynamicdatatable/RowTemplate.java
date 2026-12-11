@@ -41,6 +41,8 @@ final class RowTemplate
 
 	private static final String CHECKED = "data-dt-checked";
 
+	private static final String CLASS = "data-dt-class";
+
 	private static final String FILLS = "data-dt-attr-";
 
 	private static final String ACTION = "data-dt-action";
@@ -64,6 +66,12 @@ final class RowTemplate
 
 	private static final Pattern FILLING = Pattern.compile("\\{\\{\\s*([^{}\\s]+)\\s*\\}\\}");
 
+	private static final Pattern CLASS_TOKEN = Pattern.compile("[A-Za-z][A-Za-z0-9_-]{0,63}");
+
+	private static final Pattern SCHEME = Pattern.compile("([A-Za-z][A-Za-z0-9+.-]*):.*", Pattern.DOTALL);
+
+	private static final Set<String> LINK_SCHEMES = Set.of("mailto", "tel");
+
 	private static final Pattern DECIMAL = Pattern.compile("-?\\d+(\\.\\d+)?");
 
 	private static final Pattern INDEX = Pattern.compile("0|[1-9]\\d{0,8}");
@@ -71,7 +79,7 @@ final class RowTemplate
 	private static final Set<String> VOIDS = Set.of("area", "base", "br", "col", "embed", "hr",
 		"img", "input", "link", "meta", "source", "track", "wbr");
 
-	private static final Set<String> RAW = Set.of("script", "style", "template", "textarea",
+	private static final Set<String> RAW = Set.of("script", "style", "textarea",
 		"iframe", "noscript", "noembed", "noframes", "xmp", "plaintext", "title");
 
 	private final Element row;
@@ -89,6 +97,8 @@ final class RowTemplate
 		filled.put("title", null);
 		filled.put("alt", Set.of("img", "area", "input"));
 		filled.put("value", Set.of("input", "option", "button", "progress", "meter"));
+		filled.put("href", Set.of("a", "area"));
+		filled.put("data-antilia-copy", null);
 		return filled;
 	}
 
@@ -278,6 +288,10 @@ final class RowTemplate
 
 	private static boolean convert(Element element)
 	{
+		if (element.is("template"))
+		{
+			return fills(element) == false;
+		}
 		for (Map.Entry<String, String> attribute : new ArrayList<>(element.attributes.entrySet()))
 		{
 			String name = attribute.getKey();
@@ -299,6 +313,10 @@ final class RowTemplate
 			{
 				element.attributes.remove(name);
 				element.attributes.put(FILLS + name, value);
+			}
+			else if ("class".equals(name) && classFill(element, value))
+			{
+				continue;
 			}
 			else
 			{
@@ -361,6 +379,47 @@ final class RowTemplate
 		return true;
 	}
 
+	/** Whether there is a placeholder in the element, its attributes or anything it holds. */
+	private static boolean fills(Element element)
+	{
+		if (element.attributes.values().stream().anyMatch(value -> value.contains("{{")))
+		{
+			return true;
+		}
+		return element.children.stream().anyMatch(child -> child instanceof Element each ? fills(each)
+			: ((Text)child).markup.contains("{{"));
+	}
+
+	/** Takes a placeholder that is a class of its own as the class the row's value adds. */
+	private static boolean classFill(Element element, String value)
+	{
+		Matcher one = PLACEHOLDER.matcher(value);
+		if (one.find() == false || element.attributes.containsKey(CLASS))
+		{
+			return false;
+		}
+		String path = one.group(1);
+		String before = value.substring(0, one.start());
+		String after = value.substring(one.end());
+		if (one.find() || before.matches("(?s)(.*[ \\t\\n\\f\\r])?") == false ||
+			after.matches("(?s)([ \\t\\n\\f\\r].*)?") == false)
+		{
+			return false;
+		}
+		element.attributes.put("class", before + " " + after);
+		List<String> kept = classes(element);
+		if (kept.isEmpty())
+		{
+			element.attributes.remove("class");
+		}
+		else
+		{
+			element.attributes.put("class", String.join(" ", kept));
+		}
+		element.attributes.put(CLASS, path);
+		return true;
+	}
+
 	private static boolean unsupported(String text)
 	{
 		return text.contains("{{{") || PLACEHOLDER.matcher(text).replaceAll("").contains("{{");
@@ -379,15 +438,33 @@ final class RowTemplate
 	private static void fill(Element root, Function<String, Object> of)
 	{
 		fillFields(root, of);
+		fillClasses(root, of);
 		fillAttributes(root, of);
 		fillChecks(root, of);
+	}
+
+	private static void fillClasses(Element parent, Function<String, Object> of)
+	{
+		for (Object child : parent.children)
+		{
+			if (child instanceof Element element && element.is("template") == false)
+			{
+				String path = element.attributes.get(CLASS);
+				String token = path != null ? textOf(of.apply(path)) : "";
+				if (CLASS_TOKEN.matcher(token).matches())
+				{
+					addClass(element, token);
+				}
+				fillClasses(element, of);
+			}
+		}
 	}
 
 	private static void fillFields(Element parent, Function<String, Object> of)
 	{
 		for (Object child : parent.children)
 		{
-			if (child instanceof Element element)
+			if (child instanceof Element element && element.is("template") == false)
 			{
 				String path = element.attributes.get(FIELD);
 				if (path != null)
@@ -408,7 +485,7 @@ final class RowTemplate
 	{
 		for (Object child : parent.children)
 		{
-			if (child instanceof Element element)
+			if (child instanceof Element element && element.is("template") == false)
 			{
 				for (String name : FILLED.keySet())
 				{
@@ -428,7 +505,7 @@ final class RowTemplate
 	{
 		for (Object child : parent.children)
 		{
-			if (child instanceof Element element)
+			if (child instanceof Element element && element.is("template") == false)
 			{
 				String path = element.attributes.get(CHECKED);
 				if (path != null && element.is("input"))
@@ -446,6 +523,18 @@ final class RowTemplate
 		{
 			return;
 		}
+		if (name.equals("href"))
+		{
+			if (isLink(text))
+			{
+				element.attributes.put(name, text);
+			}
+			else
+			{
+				element.attributes.remove(name);
+			}
+			return;
+		}
 		if (name.equals("value") && (element.is("progress") || element.is("meter")))
 		{
 			double value = numberOr(text, Double.NaN);
@@ -461,6 +550,19 @@ final class RowTemplate
 			return;
 		}
 		element.attributes.put(name, text);
+	}
+
+	/** Whether a filled link is kept: mailto:, tel: or relative to the page, as the server knows no origin. */
+	static boolean isLink(String url)
+	{
+		String bare = url.replaceAll("[\\t\\n\\r]", "").replaceFirst("^[\\x00-\\x20]+", "");
+		Matcher scheme = SCHEME.matcher(bare);
+		if (scheme.matches())
+		{
+			return LINK_SCHEMES.contains(scheme.group(1).toLowerCase(Locale.ROOT));
+		}
+		return bare.isEmpty() == false && (bare.length() < 2 || "/\\".indexOf(bare.charAt(0)) < 0 ||
+			"/\\".indexOf(bare.charAt(1)) < 0);
 	}
 
 	private static double numberOr(String value, double otherwise)
@@ -512,7 +614,7 @@ final class RowTemplate
 					}
 				}
 			}
-			if (child instanceof Element element)
+			if (child instanceof Element element && element.is("template") == false)
 			{
 				restrict(element, hidden, disabled);
 			}
@@ -525,7 +627,7 @@ final class RowTemplate
 	{
 		for (Object child : parent.children)
 		{
-			if (child instanceof Element element && element.is("tr") == false)
+			if (child instanceof Element element && element.is("tr") == false && element.is("template") == false)
 			{
 				if (element.is("input") && classes(element).contains(ROW_BOX))
 				{

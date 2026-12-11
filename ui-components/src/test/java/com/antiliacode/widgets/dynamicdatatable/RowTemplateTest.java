@@ -58,8 +58,11 @@ class RowTemplateTest
 	@Test
 	void leavesToTheOldScriptWhatItCannotFillSafely()
 	{
-		for (String cell : List.of("{{{name}}}", "{{#if a}}x{{/if}}", "<a href=\"{{url}}\">x</a>",
-			"<b class=\"{{c}}\">x</b>", "<span value=\"{{v}}\"></span>", "<span alt=\"{{v}}\"></span>",
+		for (String cell : List.of("{{{name}}}", "{{#if a}}x{{/if}}", "<link href=\"{{url}}\">",
+			"<span href=\"{{url}}\">x</span>", "<b class=\"a{{c}}\">x</b>", "<b class=\"{{c}} {{d}}\">x</b>",
+			"<b class=\"{{c}}\" data-dt-class=\"d\">x</b>", "<template>{{a}}</template>",
+			"<template><b title=\"{{a}}\"></b></template>", "<template title=\"{{a}}\"></template>",
+			"<span value=\"{{v}}\"></span>", "<span alt=\"{{v}}\"></span>",
 			"<div data-dt-checked=\"{{v}}\"></div>", "<b>x</i>", "<b>x", "x</b>", "<script>x</script>",
 			"<textarea>{{a}}</textarea>", "a <b", "<b title=\"{{{a}}}\">x</b>"))
 		{
@@ -85,6 +88,49 @@ class RowTemplateTest
 			"data-dt-attr-value=\"{{p}}\"></progress></td></tr>",
 			row(cell, "{\"key\":\"k<\",\"number\":7,\"selected\":true,\"data\":{\"name\":\"<b>\",\"n\":-1.5," +
 				"\"list\":[1,true],\"object\":{},\"flag\":\"true\",\"p\":2}}"));
+	}
+
+	@Test
+	void writesAClassLinksAndTheClipboardsTextToFillAndATemplateAsItIs()
+	{
+		assertEquals("<tr><td class=\"c\"><a class=\"mail x\" data-dt-class=\"status\" data-dt-attr-href=" +
+			"\"mailto:{{email}}\" data-dt-attr-data-antilia-copy=\"{{phone}}\">@<template><b title=\"t\">" +
+			"<i data-dt-field=\"x\"></i></b></template></a><area data-dt-class=\"@key\" " +
+			"data-dt-attr-href=\"{{page}}\"></td></tr>", template("<a class=\" mail {{ status }}  x\" " +
+			"href=\"mailto:{{email}}\" data-antilia-copy=\"{{phone}}\">@<template><b title=\"t\">" +
+			"<i data-dt-field=\"x\"></i></b></template></a><area class=\"{{@key}}\" href=\"{{page}}\">"));
+	}
+
+	@Test
+	void fillsAClassLinksAndTheClipboardsTextButNothingInATemplate()
+	{
+		String cell = "<a class=\"m {{tag}}\" href=\"mailto:{{email}}\" data-antilia-copy=\"Call {{phone}}\">" +
+			"<template><i data-dt-field=\"tag\" data-dt-action=\"h\"></i></template></a><a href=\"{{page}}\" " +
+			"class=\"{{bad}}\">p</a><a href=\"/x\" class=\"{{none}}\">x</a>";
+		assertEquals("<tr data-key=\"1\" class=\"odd\"><td><a class=\"m vip\" data-dt-class=\"tag\" " +
+			"data-dt-attr-href=\"mailto:{{email}}\" data-dt-attr-data-antilia-copy=\"Call {{phone}}\" " +
+			"href=\"mailto:a@b.c\" data-antilia-copy=\"Call 555 &lt;1&gt;\"><template><i data-dt-field=\"tag\" " +
+			"data-dt-action=\"h\"></i></template></a><a data-dt-attr-href=\"{{page}}\" data-dt-class=\"bad\">p</a>" +
+			"<a href=\"/x\" data-dt-class=\"none\">x</a></td></tr>",
+			row(cell, "{\"key\":\"1\",\"data\":{\"tag\":\"vip\",\"email\":\"a@b.c\",\"phone\":\"555 <1>\"," +
+				"\"page\":\"javascript:alert(1)\",\"bad\":\"a b\"},\"hiddenActions\":[\"h\"]}"));
+	}
+
+	@Test
+	void keepsALinkOnlyAsMailtoTelOrRelativeToThePage()
+	{
+		for (String kept : List.of("mailto:a@b.c", "MAILTO:a", " tel:+1 555", "/people/1?a=b#c", "people/1",
+			"?a=b", "#top", "1:2", "/\u2028/x"))
+		{
+			assertEquals(true, RowTemplate.isLink(kept), kept);
+		}
+		for (String dropped : List.of("", " ", "javascript:alert(1)", " JavaScript:x", "java\tscript:x",
+			"\u0000javascript:x", "data:text/html,x", "https://elsewhere.example/x", "http://localhost/x",
+			"//elsewhere.example/x", "/\\elsewhere.example", "\\\\elsewhere.example", "/\t/elsewhere.example",
+			"\n//elsewhere.example"))
+		{
+			assertEquals(false, RowTemplate.isLink(dropped), dropped);
+		}
 	}
 
 	@Test
