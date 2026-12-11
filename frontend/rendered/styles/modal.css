@@ -120,6 +120,7 @@
 	font: inherit;
 	font-size: 1.15em;
 	line-height: 1.2;
+	text-decoration: none;
 	cursor: pointer;
 	opacity: 0.8;
 }
