@@ -73,6 +73,8 @@ interface Choosing {
 	back: string;
 	/** Whether a select was refused since the selects began. */
 	refused: boolean;
+	/** The tab chosen last, shown again when an answer that went before its select draws the tabs. */
+	last: string;
 }
 
 /** What a started document keeps. */
@@ -86,6 +88,8 @@ interface Page {
 	looking: boolean;
 	/** Measures the tabs whose list, menu or tabs changed size. */
 	sizes: ResizeObserver | null;
+	/** The tabs whose selects are on their way. */
+	waiting: Set<HTMLElement>;
 }
 
 /** The tabs whose selects are on their way, by their elements. */
@@ -100,6 +104,15 @@ const started = new WeakMap<Document, Unsubscribe>();
 /** The tabs that `node` is in. */
 function rootOf(node: EventTarget | null): HTMLElement | null {
 	return node instanceof Element ? node.closest<HTMLElement>(`[${HOST}]`) : null;
+}
+
+/** The tabs of `root` in the page: itself, or the tabs of its id an update put in its place. */
+function nowOf(root: HTMLElement): HTMLElement | null {
+	if (root.isConnected) {
+		return root;
+	}
+	const now = root.id === '' ? null : root.ownerDocument.getElementById(root.id);
+	return now?.hasAttribute(HOST) ? now : null;
 }
 
 /** The list of tabs of `root`. */
@@ -244,18 +257,16 @@ function choose(page: Page, root: HTMLElement, key: string, focus: boolean, from
 	if (key === from) {
 		return;
 	}
-	show(root, key);
-	const panel = panelOf(link);
-	if (panel?.hasAttribute(LOAD)) {
-		panel.setAttribute('aria-busy', 'true');
-	}
-	const state = choosing.get(root) ?? { pending: 0, back: from, refused: false };
+	showLoading(root, link);
+	const state = choosing.get(root) ?? { pending: 0, back: from, refused: false, last: key };
 	if (state.pending === 0) {
 		state.back = from;
 		state.refused = false;
 	}
 	state.pending += 1;
+	state.last = key;
 	choosing.set(root, state);
+	page.waiting.add(root);
 	if (!page.adapter.fire(root, SELECT, { tab: key, from })) {
 		state.pending -= 1;
 		state.refused = true;
@@ -263,9 +274,42 @@ function choose(page: Page, root: HTMLElement, key: string, focus: boolean, from
 	}
 }
 
+/** Shows the tab of `link` of `root`, its panel busy while the server has yet to bring it. */
+function showLoading(root: HTMLElement, link: HTMLElement): void {
+	show(root, keyOf(link));
+	const panel = panelOf(link);
+	if (panel?.hasAttribute(LOAD)) {
+		panel.setAttribute('aria-busy', 'true');
+	}
+}
+
+/**
+ * Shows again the tab chosen last of the tabs whose selects are on their way, where an answer to a call that went
+ * before them drew the tabs as the server had them: the select comes after it, and the server takes the tab then.
+ */
+function keepChosen(page: Page): void {
+	for (const root of page.waiting) {
+		const state = choosing.get(root);
+		const now = nowOf(root);
+		if (!state || state.pending === 0 || !now) {
+			page.waiting.delete(root);
+			continue;
+		}
+		const link = linkOf(now, state.last);
+		if (link && !link.parentElement?.hidden && shownOf(now) !== state.last) {
+			showLoading(now, link);
+		}
+	}
+}
+
 /** Once no select of `root` is on its way, chooses the server's last tab again when one was refused. */
-function settle(page: Page, root: HTMLElement, state: Choosing): void {
-	if (state.pending > 0 || !state.refused) {
+function settle(page: Page, chooser: HTMLElement, state: Choosing): void {
+	if (state.pending > 0) {
+		return;
+	}
+	page.waiting.delete(chooser);
+	const root = nowOf(chooser);
+	if (!state.refused || !root) {
 		return;
 	}
 	state.refused = false;
@@ -295,8 +339,18 @@ function callingOf(call: Call, event: string): HTMLElement | null {
 		: null;
 }
 
-/** A moment of a call: a refused select chooses back, a refused close opens the tab again. */
+/**
+ * A moment of a call: a refused select chooses back, a refused close opens the tab again; after an answer, the tabs
+ * whose selects are on their way show the tab chosen last.
+ */
 function onCall(page: Page, call: Call, phase: string): void {
+	onTabsCall(page, call, phase);
+	if (phase !== 'start') {
+		keepChosen(page);
+	}
+}
+
+function onTabsCall(page: Page, call: Call, phase: string): void {
 	const closed = callingOf(call, CLOSE);
 	if (closed) {
 		if (phase === 'success') {
@@ -749,7 +803,8 @@ export function startTabs(adapter: Adapter, document: Document = window.document
 		return running;
 	}
 	const view = (document.defaultView ?? window) as Window & typeof globalThis;
-	const page: Page = { adapter, view, open: null, looked: new Set(), looking: false, sizes: null };
+	const page: Page = { adapter, view, open: null, looked: new Set(), looking: false, sizes: null,
+		waiting: new Set() };
 	if (typeof view.ResizeObserver === 'function') {
 		page.sizes = new view.ResizeObserver((entries) => {
 			for (const entry of entries) {
