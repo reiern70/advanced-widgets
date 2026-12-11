@@ -13,6 +13,7 @@
  */
 package com.antiliacode.widgets.dynamicdatatable;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -48,8 +49,68 @@ class JsonDataTableContractTest extends WicketTestCase
 			return page;
 		});
 		pages.put("json-empty.html", () -> new TablePage(new Counted(0)));
-		ContractFixtures.checkWrittenStates(tester, "data-table", List.of("json-paged", "json-empty"),
-			pages, Locale.ENGLISH);
+		pages.put("json-filled.html", ContactsPage::new);
+		ContractFixtures.checkWrittenStates(tester, "data-table",
+			List.of("json-paged", "json-empty", "json-filled"), pages, Locale.ENGLISH);
+	}
+
+	/** A row whose values fill a class, links and the clipboard's text. */
+	public record Contact(Long id, String name, String email, String phone, String status, String page)
+		implements
+			IIdentifiable<Long>, Serializable
+	{
+		@Override
+		public Long getId()
+		{
+			return id;
+		}
+
+		public String getName()
+		{
+			return name;
+		}
+
+		public String getEmail()
+		{
+			return email;
+		}
+
+		public String getPhone()
+		{
+			return phone;
+		}
+
+		public String getStatus()
+		{
+			return status;
+		}
+
+		public String getPage()
+		{
+			return page;
+		}
+	}
+
+	static class ContactsPage extends FixturePage
+	{
+		private static final long serialVersionUID = 1L;
+
+		ContactsPage()
+		{
+			super("<table wicket:id=\"people\"></table>");
+			List<Contact> contacts = List.of(
+				new Contact(1L, "Ana", "ana@example.com", "555-0101", "vip", "/people/1"),
+				new Contact(2L, "Ben", "ben@example.com", "555-0102 & 3", "new member", "javascript:alert(1)"),
+				new Contact(3L, "Cy", "cy@example.com", "", "", "https://elsewhere.example/3"));
+			List<IDynamicColumn<Contact>> columns = new ArrayList<>();
+			columns.add(new DynamicColumn<Contact>(Model.of("Name"), "{{name}}").setCssClass("name"));
+			columns.add(new DynamicColumn<>(Model.of("Contact"), "<a class=\"mail\" href=\"mailto:{{email}}\">" +
+				"{{email}}</a> <a class=\"status {{status}}\" href=\"{{page}}\">Page</a> <span data-antilia-copy=" +
+				"\"{{phone}}\">{{phone}}<template><span " +
+				"class=\"antilia-clipboard-copied\" aria-hidden=\"true\"></span></template></span>"));
+			add(new JsonBasedDynamicDataTable<>("people", columns,
+				new ListDynamicDataProvider<>(Long.class, Model.ofList(contacts)), 3));
+		}
 	}
 
 	static class Counted extends People implements IFooterDataProvider

@@ -157,8 +157,19 @@ const FILLED: Readonly<Record<string, readonly string[] | null>> = {
 	'aria-description': null,
 	title: null,
 	alt: ['img', 'area', 'input'],
-	value: ['input', 'option', 'button', 'progress', 'meter']
+	value: ['input', 'option', 'button', 'progress', 'meter'],
+	href: ['a', 'area'],
+	'data-antilia-copy': null
 };
+
+/** The attribute naming the path of a row's value an element takes as a class. */
+const CLASS = 'data-dt-class';
+
+/** A class a row's value adds to an element. */
+export const CLASS_TOKEN = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
+
+/** The schemes of the links a row fills that leave the page's origin. */
+const LINK_SCHEMES = ['mailto:', 'tel:'];
 
 const ROWS_ERROR = 'tr.ant-data-table-rows-error';
 
@@ -792,6 +803,14 @@ function setFilled(element: Element, name: string, text: string): void {
 	if (on === undefined || (on !== null && !on.includes(tag))) {
 		return;
 	}
+	if (name === 'href') {
+		if (linkOf(text, element.ownerDocument) === null) {
+			element.removeAttribute(name);
+		} else {
+			element.setAttribute(name, text);
+		}
+		return;
+	}
 	if (name === 'value' && (tag === 'progress' || tag === 'meter')) {
 		const value = numberOr(text, NaN);
 		const least = tag === 'meter' ? numberOr(element.getAttribute('min'), 0) : 0;
@@ -805,9 +824,27 @@ function setFilled(element: Element, name: string, text: string): void {
 	element.setAttribute(name, text);
 }
 
+/** @returns `url` when it is a `mailto:` or `tel:` link, or a link of the page's origin; else null */
+function linkOf(url: string, document: Document): string | null {
+	try {
+		if (LINK_SCHEMES.includes(new URL(url, document.baseURI).protocol)) {
+			return url;
+		}
+	} catch {
+		return null;
+	}
+	return sameOrigin(url, document);
+}
+
 function fill(element: Element, of: (path: string) => unknown): void {
 	for (const field of element.querySelectorAll(`[${FIELD}]`)) {
 		field.textContent = textOf(of(field.getAttribute(FIELD)!));
+	}
+	for (const each of element.querySelectorAll(`[${CLASS}]`)) {
+		const token = textOf(of(each.getAttribute(CLASS)!));
+		if (CLASS_TOKEN.test(token)) {
+			each.classList.add(token);
+		}
 	}
 	const filling = Object.keys(FILLED).map((name) => `[${FILLS}${name}]`).join(', ');
 	for (const each of element.querySelectorAll(filling)) {
