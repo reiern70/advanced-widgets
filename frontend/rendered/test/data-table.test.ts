@@ -30,7 +30,7 @@ const FIXTURES = import.meta.glob<string>('../contract/data-table/*.html', { que
 const CONTRACT = table as unknown as Contract;
 
 /** The fixtures whose layout the module sets the styles of. */
-const LAID_OUT = ['overlaid.html', 'scrolled.html', 'proportioned.html'];
+const LAID_OUT = ['overlaid.html', 'scrolled.html', 'proportioned.html', 'overlaid-server.html', 'scrolled-server.html'];
 
 /** @returns the fixture of the name */
 function fixture(name: string): string {
