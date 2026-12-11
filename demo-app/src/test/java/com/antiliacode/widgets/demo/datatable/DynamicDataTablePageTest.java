@@ -65,8 +65,8 @@ class DynamicDataTablePageTest
 
 	private static final String FORM = DIALOG + ":overlay:dialog:content:body:form";
 
-	/** The second button of the dialog's footer, after Cancel. */
-	private static final String CONFIRM = DIALOG + ":overlay:dialog:content:footer:buttons:2";
+	/** The button of the dialog that deletes, after Cancel. */
+	private static final String CONFIRM = DIALOG + ":overlay:dialog:content:body:delete";
 
 	private WicketTester tester;
 
@@ -171,11 +171,11 @@ class DynamicDataTablePageTest
 		assertTrue(dialog.isOpen());
 		assertFalse(table.isOverlayShown());
 		FormTester form = tester.newFormTester(FORM);
-		form.setValue("firstName", "Zoe");
-		form.setValue("lastName", "Quintana");
-		form.setValue("country", "PA");
-		form.setValue("city", "Panama");
-		form.setValue("address", "1 Via Espana");
+		form.setValue("fields:firstName", "Zoe");
+		form.setValue("fields:lastName", "Quintana");
+		form.setValue("fields:country", "PA");
+		form.setValue("fields:city", "Panama");
+		form.setValue("fields:address", "1 Via Espana");
 		tester.executeAjaxEvent(FORM + ":save", "click");
 
 		User added = ((DynamicDataTablePage)tester.getLastRenderedPage()).getSelected();
@@ -200,9 +200,9 @@ class DynamicDataTablePageTest
 		assertTrue(dialog.isOpen());
 		assertFalse(table.isOverlayShown(), "the table's own overlay is not used");
 		tester.assertComponentOnAjaxResponse(DIALOG);
-		tester.assertComponent(FORM.substring(0, FORM.lastIndexOf(':')), UserEditPanel.class);
-		tester.assertModelValue(FORM + ":city", city);
-		tester.assertModelValue(FORM + ":firstName", user.getFirstName());
+		tester.assertComponent(FORM + ":fields", UserFieldsPanel.class);
+		tester.assertModelValue(FORM + ":fields:city", city);
+		tester.assertModelValue(FORM + ":fields:firstName", user.getFirstName());
 		String response = tester.getLastResponseAsString();
 		assertTrue(response.contains("data-antilia-dialog=\"1\""), response);
 		assertTrue(response.contains("Edit " + user.getFirstName() + " " + user.getLastName()),
@@ -229,7 +229,7 @@ class DynamicDataTablePageTest
 
 		@SuppressWarnings("unchecked")
 		List<String> countries = (List<String>)((DropDownChoice<String>)tester
-			.getComponentFromLastRenderedPage(FORM + ":country")).getChoices();
+			.getComponentFromLastRenderedPage(FORM + ":fields:country")).getChoices();
 		// Österreich between Oman and Pakistan, not after Zypern
 		assertEquals(countries.indexOf("OM") + 1, countries.indexOf("AT"));
 		assertEquals(countries.indexOf("AT") + 1, countries.indexOf("PK"));
@@ -241,7 +241,7 @@ class DynamicDataTablePageTest
 		edit();
 
 		FormTester form = tester.newFormTester(FORM);
-		form.setValue("city", "Paris");
+		form.setValue("fields:city", "Paris");
 		tester.executeAjaxEvent(FORM + ":save", "click");
 
 		assertEquals("Paris", DatabaseLocator.getLargeDatabase().get(user.getId()).getCity());
@@ -255,7 +255,7 @@ class DynamicDataTablePageTest
 		edit();
 
 		FormTester form = tester.newFormTester(FORM);
-		form.setValue("city", "");
+		form.setValue("fields:city", "");
 		tester.executeAjaxEvent(FORM + ":save", "click");
 
 		assertEquals(city, user.getCity());
@@ -269,7 +269,7 @@ class DynamicDataTablePageTest
 		edit();
 
 		FormTester form = tester.newFormTester(FORM);
-		form.setValue("city", "Paris");
+		form.setValue("fields:city", "Paris");
 		tester.clickLink(FORM + ":cancel", true);
 
 		assertEquals(city, user.getCity());

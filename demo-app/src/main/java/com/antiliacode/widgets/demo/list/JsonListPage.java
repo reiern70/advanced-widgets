@@ -45,6 +45,7 @@ import com.antiliacode.widgets.demo.datatable.ProgressSimulator;
 import com.antiliacode.widgets.demo.datatable.User;
 import com.antiliacode.widgets.demo.datatable.UserDetailsPanel;
 import com.antiliacode.widgets.demo.datatable.UserEditPanel;
+import com.antiliacode.widgets.demo.datatable.UserFieldsPanel;
 import com.antiliacode.widgets.demo.datatable.UserFilterPanel;
 import com.antiliacode.widgets.demo.datatable.UsersProvider;
 import com.antiliacode.widgets.demo.datatable.UsersRowsResource;
@@ -303,7 +304,7 @@ public class JsonListPage extends DemoPage
 			protected void onSaved(User saved, AjaxRequestTarget target)
 			{
 				dialog.close(target);
-				if (user.getId() == 0)
+				if (user.getId() == null)
 				{
 					JsonListPage.this.info(JsonListPage.this.message("added",
 						saved.getFirstName(), saved.getLastName()));
@@ -375,12 +376,12 @@ public class JsonListPage extends DemoPage
 			"editUser", "delete", "cancel", "delete.confirm", "deleted", "added", "noneSelected",
 			"selectedUser", "id", "firstName", "lastName", "homePhone", "cellPhone", "bornDate");
 		// the form's labels, from the bundles of the Wicket form
-		ClassStringResourceLoader form = new ClassStringResourceLoader(UserEditPanel.class);
 		for (String key : new String[] { "country", "city", "address", "save" })
 		{
+			Class<?> owner = "save".equals(key) ? UserEditPanel.class : UserFieldsPanel.class;
 			String resource = "save".equals(key) ? key : "field." + key;
-			texts.put(key, form.loadStringResource(UserEditPanel.class, resource, getLocale(),
-				getStyle(), getVariation()));
+			texts.put(key, new ClassStringResourceLoader(owner).loadStringResource(owner, resource,
+				getLocale(), getStyle(), getVariation()));
 		}
 		// what a new user's country shows until one is chosen, as in Wicket's drop-down
 		texts.put("chooseOne", getString("null"));

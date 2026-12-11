@@ -121,7 +121,7 @@ class JsonListPageTest
 		assertTrue(((Modal)tester.getComponentFromLastRenderedPage("dialog")).isOpen());
 
 		FormTester form = tester.newFormTester(FORM);
-		form.setValue("city", "Springfield");
+		form.setValue("fields:city", "Springfield");
 		tester.executeAjaxEvent(FORM + ":save", "click");
 
 		// in the visitor's own copy of the users, the others' stay

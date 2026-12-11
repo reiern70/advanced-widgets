@@ -200,7 +200,7 @@ public final class JsonTableApps
 			Model.ofMap(Map.of("label", "{0}"))));
 		for (String key : new String[] { "firstName", "lastName", "country", "city", "address" })
 		{
-			texts.put(key, string(component, UserEditPanel.class, "field." + key));
+			texts.put(key, string(component, UserFieldsPanel.class, "field." + key));
 		}
 		for (String key : new String[] { "save", "cancel" })
 		{

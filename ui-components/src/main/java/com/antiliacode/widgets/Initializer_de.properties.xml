@@ -378,4 +378,19 @@
 	<entry key="RichTextEditor.errorRestarted">Im Editor ist etwas schiefgegangen. Er wurde mit Ihrem Text neu gestartet.</entry>
 	<entry key="RichTextEditor.errorGaveUp">Im Editor geht immer wieder etwas schief. Speichern Sie Ihren Text und laden Sie die Seite neu.</entry>
 	<entry key="FormVersionBehavior.alreadySent">Dieses Formular wurde bereits gesendet oder hat sich beim Senden geändert. Prüfen Sie es und senden Sie es erneut.</entry>
+	<entry key="CrudPanel.new">Neu</entry>
+	<entry key="CrudPanel.newTitle">Neuer Datensatz</entry>
+	<entry key="CrudPanel.edit">Bearbeiten</entry>
+	<entry key="CrudPanel.editTitle">${record} bearbeiten</entry>
+	<entry key="CrudPanel.delete">Löschen</entry>
+	<entry key="CrudPanel.deleteQuestion">${record} löschen? Das lässt sich nicht rückgängig machen.</entry>
+	<entry key="CrudPanel.save">Speichern</entry>
+	<entry key="CrudPanel.cancel">Abbrechen</entry>
+	<entry key="CrudPanel.search">Suchen</entry>
+	<entry key="CrudPanel.actions">Aktionen</entry>
+	<entry key="CrudPanel.saved">Gespeichert: ${record}.</entry>
+	<entry key="CrudPanel.deleted">Gelöscht: ${record}.</entry>
+	<entry key="CrudPanel.stale">Jemand hat diesen Datensatz geändert oder gelöscht, seit Sie ihn geöffnet haben, daher wurde er nicht gespeichert. Brechen Sie ab und öffnen Sie ihn erneut.</entry>
+	<entry key="CrudPanel.changed">Nicht gelöscht: ${record} wurde geändert, seit Sie ihn geöffnet haben.</entry>
+	<entry key="CrudPanel.gone">Der Datensatz ist nicht mehr in der Liste.</entry>
 </properties>

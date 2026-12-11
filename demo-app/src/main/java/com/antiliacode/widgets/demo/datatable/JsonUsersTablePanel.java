@@ -158,7 +158,7 @@ public class JsonUsersTablePanel extends UsersTablePanel
 			protected void onNotFoundAction(AjaxRequestTarget target, String action, Long key,
 				User user)
 			{
-				onUserNotFound(target);
+				onRowGone(target);
 			}
 
 			@Override

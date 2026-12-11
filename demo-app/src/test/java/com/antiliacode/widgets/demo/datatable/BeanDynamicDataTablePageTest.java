@@ -115,7 +115,7 @@ class BeanDynamicDataTablePageTest
 		assertTrue(table.isOverlayShown());
 
 		FormTester form = tester.newFormTester(FORM);
-		form.setValue("city", "Paris");
+		form.setValue("fields:city", "Paris");
 		tester.executeAjaxEvent(FORM + ":save", "click");
 
 		assertEquals("Paris", DatabaseLocator.getLargeDatabase().get(user.getId()).getCity());

@@ -45,4 +45,12 @@
 	<entry key="failed">Die Benutzer-Ressource ist fehlgeschlagen: {0}</entry>
 	<entry key="footer.users">{0} Benutzer</entry>
 	<entry key="footer.age">Durchschnittsalter {0}</entry>
+	<entry key="usersFull">Die Demo behält höchstens ${max} Benutzer: Löschen Sie zuerst einige.</entry>
+	<entry key="CrudPanel.new">Neuer Benutzer</entry>
+	<entry key="CrudPanel.newTitle">Neuer Benutzer</entry>
+	<entry key="CrudPanel.editTitle">${record} bearbeiten</entry>
+	<entry key="CrudPanel.deleteQuestion">${record} löschen?</entry>
+	<entry key="CrudPanel.saved">${record} gespeichert.</entry>
+	<entry key="CrudPanel.deleted">${record} gelöscht.</entry>
+	<entry key="CrudPanel.gone">Diesen Benutzer gibt es nicht mehr.</entry>
 </properties>

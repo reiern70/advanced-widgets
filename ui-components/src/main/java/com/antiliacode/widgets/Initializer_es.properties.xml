@@ -378,4 +378,19 @@
 	<entry key="RichTextEditor.errorRestarted">Algo falló en el editor. Se reinició con su texto.</entry>
 	<entry key="RichTextEditor.errorGaveUp">Algo sigue fallando en el editor. Guarde su texto y vuelva a cargar la página.</entry>
 	<entry key="FormVersionBehavior.alreadySent">Este formulario ya se envió, o cambió mientras lo enviaba. Revíselo y envíelo de nuevo.</entry>
+	<entry key="CrudPanel.new">Nuevo</entry>
+	<entry key="CrudPanel.newTitle">Nuevo registro</entry>
+	<entry key="CrudPanel.edit">Editar</entry>
+	<entry key="CrudPanel.editTitle">Editar ${record}</entry>
+	<entry key="CrudPanel.delete">Borrar</entry>
+	<entry key="CrudPanel.deleteQuestion">¿Borrar ${record}? No se puede deshacer.</entry>
+	<entry key="CrudPanel.save">Guardar</entry>
+	<entry key="CrudPanel.cancel">Cancelar</entry>
+	<entry key="CrudPanel.search">Buscar</entry>
+	<entry key="CrudPanel.actions">Acciones</entry>
+	<entry key="CrudPanel.saved">Guardado: ${record}.</entry>
+	<entry key="CrudPanel.deleted">Borrado: ${record}.</entry>
+	<entry key="CrudPanel.stale">Alguien cambió o borró este registro desde que lo abrió, así que no se guardó. Cancele y ábralo de nuevo.</entry>
+	<entry key="CrudPanel.changed">No borrado: ${record} cambió desde que lo abrió.</entry>
+	<entry key="CrudPanel.gone">El registro ya no está en la lista.</entry>
 </properties>

@@ -378,4 +378,19 @@
 	<entry key="RichTextEditor.errorRestarted">Un problème est survenu dans l’éditeur. Il a redémarré avec votre texte.</entry>
 	<entry key="RichTextEditor.errorGaveUp">Des problèmes se répètent dans l’éditeur. Enregistrez votre texte, puis rechargez la page.</entry>
 	<entry key="FormVersionBehavior.alreadySent">Ce formulaire a déjà été envoyé, ou il a changé pendant l’envoi. Vérifiez-le et envoyez-le de nouveau.</entry>
+	<entry key="CrudPanel.new">Nouveau</entry>
+	<entry key="CrudPanel.newTitle">Nouvel enregistrement</entry>
+	<entry key="CrudPanel.edit">Modifier</entry>
+	<entry key="CrudPanel.editTitle">Modifier ${record}</entry>
+	<entry key="CrudPanel.delete">Supprimer</entry>
+	<entry key="CrudPanel.deleteQuestion">Supprimer ${record}&#160;? Cette action est irréversible.</entry>
+	<entry key="CrudPanel.save">Enregistrer</entry>
+	<entry key="CrudPanel.cancel">Annuler</entry>
+	<entry key="CrudPanel.search">Rechercher</entry>
+	<entry key="CrudPanel.actions">Actions</entry>
+	<entry key="CrudPanel.saved">Enregistré&#160;: ${record}.</entry>
+	<entry key="CrudPanel.deleted">Supprimé&#160;: ${record}.</entry>
+	<entry key="CrudPanel.stale">Quelqu’un a modifié ou supprimé cet enregistrement depuis que vous l’avez ouvert, il n’a donc pas été enregistré. Annulez et rouvrez-le.</entry>
+	<entry key="CrudPanel.changed">Non supprimé&#160;: ${record} a été modifié depuis que vous l’avez ouvert.</entry>
+	<entry key="CrudPanel.gone">L’enregistrement n’est plus dans la liste.</entry>
 </properties>
