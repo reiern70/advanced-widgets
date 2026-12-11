@@ -314,6 +314,74 @@ describe('a select the server refuses', () => {
 	});
 });
 
+describe('an answer to a call that went before a select', () => {
+	/** Draws the tabs again as the server wrote them, keeping their element, as a morph does. */
+	function redraw(root: Element, html: string, change: (drawn: Element) => void = () => undefined): void {
+		const drawn = document.createElement('template');
+		drawn.innerHTML = html;
+		const tabs = drawn.content.querySelector('[data-antilia-tabs]')!;
+		change(tabs);
+		root.replaceChildren(...tabs.childNodes);
+	}
+
+	it('leaves the tab chosen last shown, its panel busy until the select brings it', () => {
+		page(fixture('reports.html'));
+		const root = document.querySelector('[data-antilia-tabs]')!;
+		const before = { element: document.body, event: 'change', fields: {} };
+		click(link('stock'));
+
+		redraw(root, fixture('reports.html'));
+		expect(chosen()).toBe('sales');
+		server.moment(before, 'success');
+		expect(markup()).toBe(fixture('loading.html').trim());
+		server.moment(before, 'done');
+		expect(markup()).toBe(fixture('loading.html').trim());
+		server.moment(select(root, 'stock'), 'success');
+		server.moment(select(root, 'stock'), 'done');
+		expect(chosen()).toBe('stock');
+	});
+
+	it('leaves it shown in the tabs an update put in their place', () => {
+		page(fixture('settings.html'));
+		click(link('billing'));
+
+		document.body.innerHTML = fixture('settings.html');
+		server.moment({ element: document.body, event: 'change', fields: {} }, 'success');
+		expect(chosen()).toBe('billing');
+		expect(shownPanels()).toEqual(['billing']);
+	});
+
+	it('chooses the server\'s tab again once the select is refused, and leaves a tab it took out alone', () => {
+		page(fixture('reports.html'));
+		const root = document.querySelector('[data-antilia-tabs]')!;
+		const before = { element: document.body, event: 'change', fields: {} };
+		click(link('staff'));
+
+		redraw(root, fixture('reports.html'));
+		server.moment(before, 'success');
+		expect(chosen()).toBe('staff');
+		server.moment(select(root, 'staff'), 'done');
+		expect(chosen()).toBe('sales');
+
+		click(link('staff'));
+		redraw(root, fixture('reports.html'), (drawn) => drawn.querySelector('.antilia-tab[data-tab="staff"]')!.remove());
+		server.moment(before, 'success');
+		expect(chosen()).toBe('sales');
+	});
+
+	it('changes nothing once no select is on its way', () => {
+		page(fixture('settings.html'));
+		const root = document.querySelector('[data-antilia-tabs]')!;
+		click(link('billing'));
+		server.moment(select(root, 'billing'), 'success');
+		server.moment(select(root, 'billing'), 'done');
+
+		redraw(root, fixture('settings.html'));
+		server.moment({ element: document.body, event: 'change', fields: {} }, 'success');
+		expect(chosen()).toBe('profile');
+	});
+});
+
 describe('the keys of the tabs', () => {
 	it('move along the tabs, round, and to the first and the last, choosing the tab', () => {
 		page(fixture('reports.html').replace('aria-orientation="vertical"', 'aria-orientation="horizontal"'));
