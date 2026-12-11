@@ -134,6 +134,13 @@ public class JsonUsersTablePanel extends UsersTablePanel
 		{
 			private static final long serialVersionUID = 1L;
 
+			// the core's script until the page's tests send the module's actions (#307)
+			@Override
+			public boolean isRenderedOnServer()
+			{
+				return false;
+			}
+
 			@Override
 			protected AbstractDynamicToolbar newNavigationToolbar(String id,
 				ToolbarPosition position)
