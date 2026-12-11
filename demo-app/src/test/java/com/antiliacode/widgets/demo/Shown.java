@@ -34,12 +34,16 @@ import java.util.regex.Pattern;
  *            its body, as markup; {@code null} for none
  * @param icon
  *            the path of its icon; {@code null} for none
+ * @param position
+ *            its own place; {@code null} for its notifications'
  */
-public record Shown(String id, String type, long timeout, String title, String body, String icon)
+public record Shown(String id, String type, long timeout, String title, String body, String icon,
+	String position)
 {
 	private static final Pattern NOTIFICATION = Pattern.compile("<div class=\"[^\"]*\" " +
 		"id=\"([^\"]*~\\d+)\" aria-labelledby=\"[^\"]*\" role=\"[a-z]+\" aria-atomic=\"true\" " +
-		"data-type=\"([^\"]*)\" data-timeout=\"(\\d+)\">(.*?)<div class=\"[^\"]*\" hidden=\"\">" +
+		"data-type=\"([^\"]*)\" data-timeout=\"(\\d+)\"(?: data-position=\"([a-z-]+)\")?>(.*?)" +
+		"<div class=\"[^\"]*\" hidden=\"\">" +
 		"</div></div>", Pattern.DOTALL);
 
 	private static final String BODY =
@@ -58,9 +62,10 @@ public record Shown(String id, String type, long timeout, String title, String b
 		Matcher matcher = NOTIFICATION.matcher(response);
 		while (matcher.find())
 		{
-			String inside = matcher.group(4);
+			String inside = matcher.group(5);
 			shown.add(new Shown(matcher.group(1), matcher.group(2), Long.parseLong(matcher.group(3)),
-				find(inside, "-title\">(.*?)</span>"), find(inside, BODY), find(inside, ICON)));
+				find(inside, "-title\">(.*?)</span>"), find(inside, BODY), find(inside, ICON),
+				matcher.group(4)));
 		}
 		return shown;
 	}

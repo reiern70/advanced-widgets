@@ -14,7 +14,7 @@
 
 /*
  * The notifications of antilia-notifications.js: stacks fixed to a corner of the window, or to the
- * middle of its top or bottom edge, of notifications in the colors of the theme they are in, and
+ * middle of one of its edges, of notifications in the colors of the theme they are in, and
  * in neutral colors outside one. In a theme the header is in its primary color, as the headers
  * of collapsible panels are. A notification's type gives it its color, in
  * --antilia-notification-color: the icon, on a round badge, the edge on the left and the countdown
@@ -61,12 +61,20 @@
 	bottom: 1em;
 }
 
+.antilia-notifications-stack-middle-left,
+.antilia-notifications-stack-middle-right {
+	top: 50%;
+	translate: 0 -50%;
+}
+
 .antilia-notifications-stack-top-left,
+.antilia-notifications-stack-middle-left,
 .antilia-notifications-stack-bottom-left {
 	left: 1em;
 }
 
 .antilia-notifications-stack-top-right,
+.antilia-notifications-stack-middle-right,
 .antilia-notifications-stack-bottom-right {
 	right: 1em;
 }

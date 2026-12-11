@@ -49,7 +49,8 @@ class NotificationsTest extends WicketTestCase
 	/** A notification written for the browser to show, up to the end of its countdown. */
 	private static final Pattern SHOWN = Pattern.compile("<div class=\"([^\"]*)\" id=\"([^\"]*~\\d+)\" " +
 		"aria-labelledby=\"[^\"]*\" role=\"([a-z]+)\" aria-atomic=\"true\" data-type=\"([^\"]*)\" " +
-		"data-timeout=\"(\\d+)\">(.*?)<div class=\"[^\"]*\" hidden=\"\"></div></div>", Pattern.DOTALL);
+		"data-timeout=\"(\\d+)\"(?: data-position=\"[a-z-]+\")?>(.*?)" +
+		"<div class=\"[^\"]*\" hidden=\"\"></div></div>", Pattern.DOTALL);
 
 	/**
 	 * A notification the component wrote for the browser to show.
@@ -137,6 +138,13 @@ class NotificationsTest extends WicketTestCase
 			"data-antilia-notification", type.cssName());
 	}
 
+	/** @return the places of the live stacks, in their order */
+	private List<String> places()
+	{
+		return Pattern.compile("data-antilia-notifications-live=\"([^\"]*)\"")
+			.matcher(tester.getLastResponseAsString()).results().map(found -> found.group(1)).toList();
+	}
+
 	/** @return the stack of the notifications arriving, which an Ajax answer writes anew */
 	private static Component incoming(TestPage page)
 	{
@@ -162,6 +170,8 @@ class NotificationsTest extends WicketTestCase
 		assertEquals("polite", live.getAttribute("aria-live"));
 		assertEquals("Notifications", live.getAttribute("aria-label"));
 		assertEquals("", live.getValue());
+		assertEquals(List.of("top-right", "top-left", "top-center", "middle-left", "middle-right",
+			"bottom-left", "bottom-center", "bottom-right"), places());
 		assertEquals("post", tag("method").getAttribute("method"));
 		assertEquals("", tag("data-antilia-notifications-incoming").getValue());
 		assertTrue(shown().isEmpty());
@@ -198,6 +208,8 @@ class NotificationsTest extends WicketTestCase
 		assertEquals("antilia-notifications-stack antilia-notifications-stack-bottom-center",
 			incoming.getAttribute("class"));
 		assertEquals("Mitteilungen", incoming.getAttribute("aria-label"));
+		assertEquals(List.of("bottom-center", "top-left", "top-center", "top-right", "middle-left",
+			"middle-right", "bottom-left", "bottom-right"), places());
 		assertTrue(template(NotificationType.INFO).getValue().contains("data-timeout=\"0\""));
 		assertTrue(template(NotificationType.ERROR).getValue().contains("data-timeout=\"20000\""));
 		assertTrue(template(NotificationType.WARNING).getValue().contains(
@@ -257,7 +269,8 @@ class NotificationsTest extends WicketTestCase
 		assertFalse(note.closable());
 		assertEquals("M0 0h24v24H0z", note.icon());
 		String response = tester.getLastResponseAsString();
-		assertFalse(response.contains("top-left"), "a notification's position is ignored");
+		assertTrue(response.contains("data-timeout=\"10000\" data-position=\"top-left\""),
+			"its own place");
 		assertFalse(response.contains("data-antilia-notifications-live"), "only those arriving");
 		assertFalse(response.contains("Wicket.Notifications"), "no script");
 		assertTrue(page.notifications.getPending().isEmpty());

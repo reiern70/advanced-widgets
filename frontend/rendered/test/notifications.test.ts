@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Adapter, noServer, type Unsubscribe } from '../src/adapter.js';
 import { checkFixture, type Contract } from '../src/contract.js';
 import { startNotifications as exported } from '../src/index.js';
-import { CLOSE_ALL, LEAVE, MAX, PENDING, SHOW, startNotifications } from '../src/notifications.js';
+import { CLOSE_ALL, LEAVE, MAX, PENDING, POSITIONS, SHOW, startNotifications } from '../src/notifications.js';
 import notifications from '../contract/notifications.json';
 
 /** The fixtures, by their names. */
@@ -120,9 +120,35 @@ function host(position: string, texts: string[], { level = 'info', timeout = '50
 		`<div class="antilia-notification-countdown" hidden=""></div></div>`;
 	const templates = fixture('empty.html').match(/<template[\s\S]*<\/template>/)![0];
 	return `<div class="antilia-notifications" data-antilia-notifications="${position}"${max ? ` data-max="${max}"` : ''}>` +
-		`<section class="antilia-notifications-stack" aria-live="polite" data-antilia-notifications-live=""></section>` +
+		`<section class="antilia-notifications-stack" aria-live="polite" data-antilia-notifications-live="${position}">` +
+		'</section>' +
 		`<form method="post"><section class="antilia-notifications-stack" data-antilia-notifications-incoming="">` +
 		`${texts.map(notification).join('')}</section></form>${templates}</div>`;
+}
+
+/**
+ * The markup of a host at the position with a live stack in each place, its own first, and the notifications, in the
+ * order the server writes them, each with its body and the place it names, if any.
+ */
+function placed(position: string, notifications: Array<[string, string?]>, options: { max?: string } = {}): string {
+	const lives = [position, ...POSITIONS.filter((each) => each !== position)].map((each) =>
+		`<section class="antilia-notifications-stack antilia-notifications-stack-${each}" aria-live="polite" ` +
+		`data-antilia-notifications-live="${each}"></section>`).join('');
+	let markup = host(position, notifications.map(([text]) => text), options)
+		.replace(/<section[^>]*data-antilia-notifications-live="[a-z-]+"><\/section>/, lives);
+	for (const [text, place] of notifications) {
+		if (place) {
+			markup = markup.replace(`id="n${text}" `, `id="n${text}" data-position="${place}" `);
+		}
+	}
+	return markup;
+}
+
+/** The texts of the bodies of the notifications that do not leave in the live stack of the place, in their order. */
+function at(place: string): string[] {
+	return Array.from(document.querySelectorAll<HTMLElement>(
+		`[data-antilia-notifications-live="${place}"] > .antilia-notification:not(.antilia-notification-leaving)`))
+		.map((element) => element.querySelector('.antilia-notification-body')?.textContent ?? '');
 }
 
 beforeEach(() => {
@@ -257,6 +283,72 @@ describe('the notifications a server writes', () => {
 		vi.advanceTimersByTime(5000);
 		send(live()[0], 'pointerover');
 		expect(live()[0].classList.contains('antilia-notification-paused')).toBe(false);
+	});
+});
+
+describe('the places of the notifications', () => {
+	it('are the corners and the middles of the edges', () => {
+		expect(POSITIONS).toEqual(['top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left',
+			'bottom-center', 'bottom-right']);
+		expect(CONTRACT.parts[0].attributes!['data-antilia-notifications'].values).toEqual(POSITIONS);
+	});
+
+	it('take a written notification into the live stack of its own: the contract\'s written-placed and placed states',
+		() => {
+			expect(checkFixture(CONTRACT, 'written-placed', fixture('written-placed.html'))).toEqual([]);
+			page(fixture('written-placed.html'));
+
+			expect(checkFixture(CONTRACT, 'placed', markup())).toEqual([]);
+			expect(markup()).toBe(fixture('placed.html').trim());
+			expect([at('top-right'), at('middle-left')]).toEqual([['Hello <b>you</b>.'], ['Mind the stairs.']]);
+		});
+
+	it('stack the newest first at the top and last at the bottom of each, the host\'s for one it has not', () => {
+		page(placed('top-right', [['5'], ['4', 'bottom-left'], ['3', 'middle-left'], ['2', 'bottom-left'], ['1', 'centre']]));
+
+		expect([at('top-right'), at('bottom-left'), at('middle-left')]).toEqual([['5', '1'], ['2', '4'], ['3']]);
+
+		stop!();
+		// A live stack that names no place is its host's.
+		page(host('bottom-left', ['1', '2']).replace('id="n2" ', 'id="n2" data-position="top-left" ')
+			.replace('data-antilia-notifications-live="bottom-left"', 'data-antilia-notifications-live=""'));
+		expect(bodies()).toEqual(['1', '2']);
+	});
+
+	it('show the notifications of calls in their places, as many as a stack shows, the host\'s for none or no place',
+		async () => {
+			page(placed('top-right', [], { max: '2' }));
+
+			server.call({ body: 'A', position: 'bottom-right' });
+			server.call({ body: 'B', position: 'bottom-right' });
+			server.call({ body: 'C' });
+			server.call({ body: 'D', position: 'middle-centre' });
+			server.call({ body: 'E', position: 7 });
+			server.call({ body: '1', position: 'middle-right' });
+			server.call({ body: '2', position: 'middle-right' });
+			server.call({ body: '3', position: 'middle-right' });
+			await settled();
+			expect([at('bottom-right'), at('top-right'), at('middle-right')])
+				.toEqual([['A', 'B'], ['E', 'D'], ['3', '2']]);
+			expect(live().map((element) => element.getAttribute('data-position')))
+				.toEqual([null, null, 'middle-right', 'middle-right', 'bottom-right', 'bottom-right']);
+		});
+
+	it('pause, close by Escape and all close in every place', async () => {
+		page(placed('top-right', [['1', 'middle-left'], ['2']]));
+		const [left] = document.querySelectorAll<HTMLElement>('[data-antilia-notifications-live="middle-left"] > *');
+
+		send(left, 'pointerover');
+		vi.advanceTimersByTime(6000);
+		expect([at('middle-left'), at('top-right')]).toEqual([['1'], []]);
+		press(left.querySelector('button')!, 'Escape');
+		expect(at('middle-left')).toEqual([]);
+
+		server.call({ body: '3', position: 'bottom-center' });
+		server.call({ body: '4', timeout: 0 });
+		await settled();
+		server.call(undefined, CLOSE_ALL);
+		expect([at('bottom-center'), at('top-right')]).toEqual([[], []]);
 	});
 });
 

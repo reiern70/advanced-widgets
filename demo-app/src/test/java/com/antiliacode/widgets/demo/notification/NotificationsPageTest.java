@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Test;
 import com.antiliacode.widgets.demo.Shown;
 import com.antiliacode.widgets.demo.WicketApplication;
 import com.antiliacode.widgets.notification.NotificationPosition;
-import com.antiliacode.widgets.notification.Notifications;
 import com.github.openjson.JSONObject;
 
 /**
@@ -87,9 +86,10 @@ class NotificationsPageTest
 		tester.assertModelValue("themed:showForm:html", false);
 		tester.assertContains("<option value=\"0\">Until closed</option>");
 		assertTrue(shown().isEmpty());
-		// the notifications of the other positions render once used
-		assertFalse(tester.getLastResponseAsString().contains("data-antilia-notifications=\"" +
-			"bottom-left\""));
+		// one Notifications, with a stack in each place
+		String response = tester.getLastResponseAsString();
+		assertEquals(1, response.split("data-antilia-notifications=\"", -1).length - 1);
+		assertTrue(response.contains("data-antilia-notifications-live=\"bottom-left\""));
 	}
 
 	@Test
@@ -99,28 +99,26 @@ class NotificationsPageTest
 		form.select("type", 1);
 		form.setValue("title", "Oops");
 		form.setValue("message", "Something broke.");
-		form.select("position", 4);
+		form.select("position", 6);
 		form.select("timeout", 4);
 		form.submit();
 		tester.executeAjaxEvent("themed:showForm:show", "click");
 
-		// the notifications of the position render with it
-		Notifications at = page.notificationsAt(NotificationPosition.BOTTOM_CENTER);
-		String bottom = at.getMarkupId();
-		tester.assertComponentOnAjaxResponse(at);
-		tester.assertContains("data-antilia-notifications=\"bottom-center\"");
+		// in the page's notifications, in the place it has
 		assertEquals(List.of("error Oops Something broke."), shownTexts());
-		assertEquals(bottom + "~1", shown().get(0).id());
+		assertEquals(id() + "~1", shown().get(0).id());
 		assertEquals(0, shown().get(0).timeout());
+		assertEquals("bottom-center", shown().get(0).position());
 
-		// and are there from then on
+		// and the next in another, at the same time
 		form = tester.newFormTester("themed:showForm");
 		form.setValue("title", "Again");
-		form.select("position", 4);
+		form.select("position", 3);
 		form.submit();
 		tester.executeAjaxEvent("themed:showForm:show", "click");
 		assertFalse(tester.getLastResponseAsString().contains("data-antilia-notifications="));
-		assertEquals(List.of(bottom + "~2"), shown().stream().map(Shown::id).toList());
+		assertEquals(List.of(id() + "~2 middle-left"),
+			shown().stream().map(each -> each.id() + " " + each.position()).toList());
 	}
 
 	@Test
@@ -168,12 +166,12 @@ class NotificationsPageTest
 	void showsTheNotificationOnANewPageWhereTheFormSays()
 	{
 		FormTester form = tester.newFormTester("themed:showForm");
-		form.select("position", 3);
+		form.select("position", 5);
 		form.submit("showAfterRedirect");
 
 		NotificationsPage next = (NotificationsPage)tester.getLastRenderedPage();
-		assertEquals(next.notificationsAt(NotificationPosition.BOTTOM_LEFT).getMarkupId() + "~1",
-			shown().get(0).id());
+		assertEquals(next.getNotifications().getMarkupId() + "~1", shown().get(0).id());
+		assertEquals("bottom-left", shown().get(0).position());
 		tester.assertModelValue("themed:showForm:position", NotificationPosition.BOTTOM_LEFT);
 	}
 

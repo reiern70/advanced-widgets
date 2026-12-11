@@ -14,7 +14,7 @@
 
 /*
  * The notifications whose markup a server writes (contract/notifications.json): it moves those of a render into the
- * live stack, closes each after its time, by its button, with Escape where it has one, past the stack's maximum or all
+ * live stack of their place, closes each after its time, by its button, with Escape where it has one, past the stack's maximum or all
  * at once by an answer's call, waits while the pointer or the focus is in one, and shows those an answer calls for from
  * the server's templates. It writes no markup and no text as markup: it moves the server's elements, clones its
  * templates and sets texts.
@@ -25,8 +25,15 @@ import type { Adapter, Unsubscribe } from './adapter.js';
 /** The attribute of a host, whose value is where its notifications stack: `top-right`, `bottom-center`. */
 const HOST = 'data-antilia-notifications';
 
-/** The attribute of a host's live stack. */
+/** The attribute of a host's live stack, whose value is its place; the host's own first, whose value may be empty. */
 const LIVE = 'data-antilia-notifications-live';
+
+/** The attribute of a notification that names its own place. */
+const POSITION = 'data-position';
+
+/** The places of the notifications: the corners, and the middles of the edges. */
+export const POSITIONS: readonly string[] = ['top-left', 'top-center', 'top-right', 'middle-left', 'middle-right',
+	'bottom-left', 'bottom-center', 'bottom-right'];
 
 /** The attribute of a host's incoming stack. */
 const INCOMING = 'data-antilia-notifications-incoming';
@@ -81,12 +88,13 @@ interface Shown {
 	closed: boolean;
 }
 
-/** A notification a call sends, as the server writes it: `{ type, title, body, timeout }`. */
+/** A notification a call sends, as the server writes it: `{ type, title, body, timeout, position }`. */
 interface Sent {
 	level: string;
 	title: string;
 	body: string;
 	timeout: number | undefined;
+	position: string | undefined;
 }
 
 /** What a started document keeps. */
@@ -122,14 +130,25 @@ function notificationOf(node: EventTarget | null): HTMLElement | null {
 	return node instanceof Element ? node.closest<HTMLElement>(`.${NOTIFICATION}`) : null;
 }
 
-/** The live stack of `host`. */
-function liveOf(host: HTMLElement): HTMLElement | null {
-	return host.querySelector<HTMLElement>(`:scope > [${LIVE}]`);
+/** The live stacks of `host`, its own first. */
+function livesOf(host: HTMLElement): HTMLElement[] {
+	return Array.from(host.querySelectorAll<HTMLElement>(`:scope > [${LIVE}]`));
 }
 
-/** Whether the notifications of `host` stack at the bottom of the window, the newest last. */
-function atBottom(host: HTMLElement): boolean {
-	return (host.getAttribute(HOST) ?? '').startsWith('bottom');
+/** The place of the live stack `live` of `host`: the one it names, else the host's. */
+function placeOf(host: HTMLElement, live: HTMLElement): string {
+	return live.getAttribute(LIVE) || (host.getAttribute(HOST) ?? '');
+}
+
+/** The live stack of `host` at `position`: its own for none, or for a place it has no stack for. */
+function liveOf(host: HTMLElement, position?: string | null): HTMLElement | null {
+	const lives = livesOf(host);
+	return (position ? lives.find((live) => placeOf(host, live) === position) : undefined) ?? lives[0] ?? null;
+}
+
+/** Whether the notifications of the live stack `live` of `host` stack at the bottom of the window, the newest last. */
+function atBottom(host: HTMLElement, live: HTMLElement): boolean {
+	return placeOf(host, live).startsWith('bottom');
 }
 
 /** How many notifications a stack of `host` shows at most. */
@@ -159,28 +178,45 @@ function start(page: Page, root: ParentNode): void {
 	}
 	root.querySelectorAll<HTMLElement>(`[${HOST}]`).forEach((host) => found.add(host));
 	found.forEach((host) => {
-		const live = liveOf(host);
-		if (!live) {
+		const own = liveOf(host);
+		if (!own) {
 			return;
 		}
 		if (!page.hosts.includes(host)) {
 			page.hosts.push(host);
 		}
-		listen(page, live);
+		livesOf(host).forEach((live) => listen(page, live));
+		// The server writes them in the order of the host's own place, the newest first at the top.
 		const incoming = Array.from(host.querySelectorAll<HTMLElement>(`[${INCOMING}] > .${NOTIFICATION}`));
-		place(host, live, incoming);
+		const oldest = atBottom(host, own) ? incoming : incoming.reverse();
+		grouped(host, oldest, (element) => element.getAttribute(POSITION)).forEach((elements, live) => {
+			place(host, live, atBottom(host, live) ? elements : elements.reverse());
+		});
 	});
 }
 
+/** `items`, in their order, by the live stack of `host` at the place `positionOf` gives each. */
+function grouped<T>(host: HTMLElement, items: T[], positionOf: (item: T) => string | null | undefined):
+	Map<HTMLElement, T[]> {
+	const groups = new Map<HTMLElement, T[]>();
+	items.forEach((item) => {
+		const live = liveOf(host, positionOf(item));
+		if (live) {
+			groups.set(live, [...(groups.get(live) ?? []), item]);
+		}
+	});
+	return groups;
+}
+
 /**
- * Puts `notifications`, in the order the server wrote them, the newest first at the top and last at the bottom, into
- * the live stack of `host`, and starts them.
+ * Puts `notifications`, the newest first at the top and last at the bottom, into the live stack `live` of `host`, and
+ * starts them.
  */
 function place(host: HTMLElement, live: HTMLElement, notifications: HTMLElement[]): void {
 	if (notifications.length === 0) {
 		return;
 	}
-	if (atBottom(host)) {
+	if (atBottom(host, live)) {
 		live.append(...notifications);
 	} else {
 		live.prepend(...notifications);
@@ -223,7 +259,7 @@ function staying(host: HTMLElement, live: HTMLElement): HTMLElement[] {
 	const all = Array.from(live.children).filter(
 		(child): child is HTMLElement => child instanceof HTMLElement && shown.has(child) && !shown.get(child)?.closed
 	);
-	return atBottom(host) ? all : all.reverse();
+	return atBottom(host, live) ? all : all.reverse();
 }
 
 /** Closes the oldest notifications of a live stack past its maximum. */
@@ -385,18 +421,22 @@ function read(sent: unknown): Sent | null {
 	if (typeof sent !== 'object' || sent === null) {
 		return null;
 	}
-	const { type, title, body, timeout } = sent as Record<string, unknown>;
+	const { type, title, body, timeout, position } = sent as Record<string, unknown>;
 	const text = (value: unknown) => (value === undefined || value === null ? '' : String(value));
 	const notification: Sent = {
 		level: typeof type === 'string' && TYPE.test(type) ? type : 'info',
 		title: text(title),
 		body: text(body),
-		timeout: typeof timeout === 'number' && Number.isFinite(timeout) && timeout >= 0 ? Math.round(timeout) : undefined
+		timeout: typeof timeout === 'number' && Number.isFinite(timeout) && timeout >= 0 ? Math.round(timeout) : undefined,
+		position: typeof position === 'string' && POSITIONS.includes(position) ? position : undefined
 	};
 	return notification.title === '' && notification.body === '' ? null : notification;
 }
 
-/** Shows the notification an answer's call sends, `{ type, title, body, timeout }`, with the others sent with it. */
+/**
+ * Shows the notification an answer's call sends, `{ type, title, body, timeout, position }`, with the others sent with
+ * it.
+ */
 function show(page: Page, sent: unknown): void {
 	const notification = read(sent);
 	if (!notification) {
@@ -416,31 +456,32 @@ function show(page: Page, sent: unknown): void {
 function closeAll(page: Page): void {
 	page.pending = [];
 	page.hosts.filter((host) => host.isConnected).forEach((host) => {
-		const live = liveOf(host);
-		if (live) {
-			staying(host, live).forEach((element) => close(shown.get(element)!));
-		}
+		livesOf(host).forEach((live) => staying(host, live).forEach((element) => close(shown.get(element)!)));
 	});
 }
 
-/** Shows the notifications of calls that wait, in the host shown last; those past its maximum would go at once. */
+/**
+ * Shows the notifications of calls that wait, in the host shown last, each in the live stack of its place; those past
+ * a stack's maximum would go at once.
+ */
 function flush(page: Page): void {
 	page.flushing = false;
 	const sent = page.pending;
 	page.pending = [];
 	page.hosts = page.hosts.filter((host) => host.isConnected);
 	const host = page.hosts.at(-1);
-	const live = host ? liveOf(host) : null;
-	if (!host || !live) {
+	if (!host || !liveOf(host)) {
 		console.error(`@antilia/rendered: ${SHOW}: the page has no notifications to show it in`);
 		return;
 	}
-	const elements = sent
-		.slice(-maxOf(host))
-		.map((notification) => fromTemplate(host, notification))
-		.filter((element): element is HTMLElement => element !== null);
-	// The newest goes on top at the top, last at the bottom.
-	place(host, live, atBottom(host) ? elements : elements.reverse());
+	grouped(host, sent, (notification) => notification.position).forEach((notifications, live) => {
+		const elements = notifications
+			.slice(-maxOf(host))
+			.map((notification) => fromTemplate(host, notification))
+			.filter((element): element is HTMLElement => element !== null);
+		// The newest goes on top at the top, last at the bottom.
+		place(host, live, atBottom(host, live) ? elements : elements.reverse());
+	});
 }
 
 /** A notification made from the template of its type in `host`, with its texts and its time. */
@@ -474,6 +515,9 @@ function fromTemplate(host: HTMLElement, sent: Sent): HTMLElement | null {
 	}
 	if (sent.timeout !== undefined) {
 		copy.dataset.timeout = String(sent.timeout);
+	}
+	if (sent.position !== undefined) {
+		copy.setAttribute(POSITION, sent.position);
 	}
 	return copy;
 }

@@ -43,7 +43,7 @@ import com.github.openjson.JSONObject;
 class NotificationsContractTest extends WicketTestCase
 {
 	/** The states only a browser reaches, which no server writes. */
-	private static final Set<String> BROWSER = Set.of("shown", "paused", "leaving", "called");
+	private static final Set<String> BROWSER = Set.of("shown", "paused", "leaving", "called", "placed");
 
 	/** The page of each fixture the server writes. */
 	private static final Map<String, Supplier<? extends WebPage>> PAGES = Map.of(
@@ -52,6 +52,11 @@ class NotificationsContractTest extends WicketTestCase
 		"written.html", () -> new TestPage(
 			notifications -> notifications.show(Notification.info("Hello <b>you</b>.")
 				.setTitle("Information"))),
+		"written-placed.html", () -> new TestPage(notifications -> {
+			notifications.show(Notification.info("Hello <b>you</b>.").setTitle("Information"));
+			notifications.show(Notification.warning("Mind the stairs.").setTitle("Warning")
+				.setPosition(NotificationPosition.MIDDLE_LEFT));
+		}),
 		"written-bottom.html", () -> new TestPage(notifications -> {
 			notifications.setPosition(NotificationPosition.BOTTOM_CENTER);
 			for (int i = 4; i <= 7; i++)
@@ -78,7 +83,7 @@ class NotificationsContractTest extends WicketTestCase
 		List<String> problems = new ArrayList<>();
 		Element broken = parse(written.replace("data-max=\"5\"",
 			"data-max=\"5\" data-antilia-notifications-options=\"{}\" style=\"top: 0\"")
-			.replace("aria-live=\"polite\"", "aria-live=\"assertive\""));
+			.replaceFirst("aria-live=\"polite\"", "aria-live=\"assertive\""));
 		compare(expected, broken, "written", problems);
 		problems.addAll(checkInline(broken));
 		problems.addAll(checkAttributes(contract, broken));

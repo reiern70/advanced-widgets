@@ -24,6 +24,7 @@ What 11.0.0-RC12 has, and:
 - `@antilia/rendered/scrollbar` draws the scroll bars of `ScrollbarBehavior` on markup a server writes: elements of `data-antilia-scrollbar`, the first element of a `div.antilia-scrollbar` and the bodies of a height of the data tables (reiern70/bails#329).
 - `@antilia/rendered`'s wizard sheet takes the breadcrumb's, which draws a wizard's trail of the steps visited (reiern70/bails#408).
 - `@antilia/rendered`'s notifications show a call of a type of the page's own from its template, else as information (#287).
+- A notification has a place of its own again, `Notification.setPosition`, among eight: the corners and the middles of the edges, `MIDDLE_LEFT` and `MIDDLE_RIGHT` new; the notifications' contract writes a live stack for each, says a notification's place in `data-position` and takes `position` in the call that shows one (#312, reiern70/bails#461).
 - The text of the chips of a drop-down and an autocomplete is readable in the dark theme (#198):
   it was in `--antilia-theme-primary-dark`, which is dark there too, on a dark chip, and a little
   under a contrast of 4.5:1 in the light blue theme. It is now in
