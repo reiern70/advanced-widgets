@@ -42,6 +42,8 @@
 	<entry key="position.top-left">Top left</entry>
 	<entry key="position.top-center">Top center</entry>
 	<entry key="position.top-right">Top right</entry>
+	<entry key="position.middle-left">Middle left</entry>
+	<entry key="position.middle-right">Middle right</entry>
 	<entry key="position.bottom-left">Bottom left</entry>
 	<entry key="position.bottom-center">Bottom center</entry>
 	<entry key="position.bottom-right">Bottom right</entry>

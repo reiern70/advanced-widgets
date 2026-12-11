@@ -42,13 +42,13 @@ export const NOTIFICATION_TYPES = ['success', 'error', 'warning', 'info'] as con
 /** The type of a notification: one of NOTIFICATION_TYPES, or one of the page's own. */
 export type NotificationType = typeof NOTIFICATION_TYPES[number] | (string & {});
 
-/** Where notifications are stacked: a corner of the window, or the middle of its top or bottom. */
-export type NotificationPosition = 'top-left' | 'top-center' | 'top-right' | 'bottom-left' |
-	'bottom-center' | 'bottom-right';
+/** Where notifications are stacked: a corner of the window, or the middle of one of its edges. */
+export type NotificationPosition = 'top-left' | 'top-center' | 'top-right' | 'middle-left' | 'middle-right' |
+	'bottom-left' | 'bottom-center' | 'bottom-right';
 
 /** The positions notifications are stacked in. */
 export const NOTIFICATION_POSITIONS: readonly NotificationPosition[] = ['top-left', 'top-center',
-	'top-right', 'bottom-left', 'bottom-center', 'bottom-right'];
+	'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right'];
 
 /**
  * Why a notification closed: the user closed it, its timeout ran out, the page closed it, or
@@ -458,8 +458,8 @@ export class Notifications {
 			return shown;
 		}
 		const stack = this.stack(position);
-		// the newest is next to the edge: on top in the stacks at the top, below at the bottom
-		if (position.startsWith('top')) {
+		// the newest is next to the edge: on top in the stacks at the top and the middle, below at the bottom
+		if (!position.startsWith('bottom')) {
 			stack.prepend(shown.element);
 		} else {
 			stack.append(shown.element);

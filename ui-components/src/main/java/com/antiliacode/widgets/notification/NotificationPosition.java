@@ -15,7 +15,7 @@ package com.antiliacode.widgets.notification;
 
 /**
  * Where {@link Notifications} stacks notifications: a corner of the browser window, or the middle
- * of its top or bottom edge.
+ * of one of its edges.
  *
  * @since 11.0.0
  */
@@ -29,6 +29,10 @@ public enum NotificationPosition
 
 	/** The top right corner, the default. */
 	TOP_RIGHT,
+	/** The middle of the left edge. */
+	MIDDLE_LEFT,
+	/** The middle of the right edge. */
+	MIDDLE_RIGHT,
 
 	/** The bottom left corner. */
 	BOTTOM_LEFT,

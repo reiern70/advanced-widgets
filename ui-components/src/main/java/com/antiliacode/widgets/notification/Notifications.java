@@ -26,7 +26,6 @@ import java.util.Map;
 import org.apache.wicket.Application;
 import org.apache.wicket.Component;
 import org.apache.wicket.ajax.AjaxRequestTarget;
-import org.apache.wicket.behavior.Behavior;
 import org.apache.wicket.event.IEvent;
 import org.apache.wicket.feedback.FeedbackCollector;
 import org.apache.wicket.feedback.FeedbackMessage;
@@ -42,6 +41,7 @@ import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.panel.FeedbackPanel;
 import org.apache.wicket.markup.html.panel.IMarkupSourcingStrategy;
 import org.apache.wicket.markup.html.panel.PanelMarkupSourcingStrategy;
+import org.apache.wicket.markup.repeater.RepeatingView;
 import org.apache.wicket.request.cycle.RequestCycle;
 import org.apache.wicket.request.resource.CssResourceReference;
 import org.apache.wicket.request.resource.JavaScriptResourceReference;
@@ -61,7 +61,8 @@ import com.antiliacode.widgets.theme.Looks;
 
 /**
  * Notifications, as toasts: short messages stacked in a corner of the browser window, or in the
- * middle of its top or bottom edge. The component writes the markup of the notifications' contract
+ * middle of one of its edges: the component's {@link #setPosition(NotificationPosition) position},
+ * or a notification's {@link Notification#setPosition(NotificationPosition) own}. The component writes the markup of the notifications' contract
  * of {@code @antilia/rendered} ({@code contract/notifications.json}), every notification it shows
  * included, and {@link #JS} runs that package's module on it, as Bails does. Each one has a
  * header, with the icon of its type, a title and a button closing it, and a body; it stays until
@@ -176,18 +177,25 @@ public class Notifications extends WebMarkupContainer implements IFeedback
 			}
 		};
 		add(host);
-		host.add(new Stack("live").add(new Behavior()
+		// a live stack for each place, the component's own first
+		RepeatingView live = new RepeatingView("live");
+		for (int at = 0; at < NotificationPosition.values().length; at++)
 		{
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public void onComponentTag(Component component, ComponentTag tag)
+			live.add(new Stack(live.newChildId(), at)
 			{
-				tag.put("aria-live", "polite");
-				tag.put("aria-relevant", "additions");
-				tag.put("data-antilia-notifications-live", "");
-			}
-		}));
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				protected void onComponentTag(ComponentTag tag)
+				{
+					super.onComponentTag(tag);
+					tag.put("aria-live", "polite");
+					tag.put("aria-relevant", "additions");
+					tag.put("data-antilia-notifications-live", place().cssName());
+				}
+			});
+		}
+		host.add(live);
 		WebMarkupContainer form = new WebMarkupContainer("form")
 		{
 			private static final long serialVersionUID = 1L;
@@ -209,7 +217,7 @@ public class Notifications extends WebMarkupContainer implements IFeedback
 			}
 		};
 		host.add(form);
-		incoming = new Stack("incoming")
+		incoming = new Stack("incoming", 0)
 		{
 			private static final long serialVersionUID = 1L;
 
@@ -667,7 +675,12 @@ public class Notifications extends WebMarkupContainer implements IFeedback
 		}
 		markup.append(" role=\"").append(urgent ? "alert" : "status")
 			.append("\" aria-atomic=\"true\" data-type=\"").append(type)
-			.append("\" data-timeout=\"").append(stays.toMillis()).append("\"><div class=\"")
+			.append("\" data-timeout=\"").append(stays.toMillis()).append('"');
+		if (notification.getPosition() != null)
+		{
+			markup.append(" data-position=\"").append(notification.getPosition().cssName()).append('"');
+		}
+		markup.append("><div class=\"")
 			.append(escape(look.getPartClasses(LookPart.NOTIFICATION_HEADER))).append("\">");
 		String icon = notification.isWithoutIcon() ? null
 			: notification.getIcon() != null ? notification.getIcon() : ICONS.get(type);
@@ -718,15 +731,36 @@ public class Notifications extends WebMarkupContainer implements IFeedback
 	}
 
 	/**
-	 * A stack of notifications, in the corner or the edge the notifications go to.
+	 * @return the places of the stacks, the component's own first, then the others in their order
+	 */
+	private List<NotificationPosition> places()
+	{
+		List<NotificationPosition> places = new ArrayList<>(Arrays.asList(NotificationPosition.values()));
+		places.remove(position);
+		places.add(0, position);
+		return places;
+	}
+
+	/**
+	 * A stack of notifications, in a corner or at an edge of the window.
 	 */
 	private class Stack extends WebMarkupContainer
 	{
 		private static final long serialVersionUID = 1L;
 
-		Stack(String id)
+		/** Its place among {@link #places()}. */
+		private final int at;
+
+		Stack(String id, int at)
 		{
 			super(id);
+			this.at = at;
+		}
+
+		/** @return where it stacks its notifications */
+		NotificationPosition place()
+		{
+			return places().get(at);
 		}
 
 		@Override
@@ -734,7 +768,7 @@ public class Notifications extends WebMarkupContainer implements IFeedback
 		{
 			super.onComponentTag(tag);
 			Looks.addClasses(tag, Looks.of(this), LookPart.NOTIFICATION_STACK);
-			tag.append("class", "antilia-notifications-stack-" + position.cssName(), " ");
+			tag.append("class", "antilia-notifications-stack-" + place().cssName(), " ");
 			tag.put("aria-label", getString("Notifications.label"));
 		}
 	}

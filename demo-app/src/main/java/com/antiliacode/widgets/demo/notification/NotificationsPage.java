@@ -15,9 +15,7 @@ package com.antiliacode.widgets.demo.notification;
 
 import java.time.Duration;
 import java.util.Arrays;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.ajax.markup.html.AjaxLink;
@@ -31,7 +29,6 @@ import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.form.IChoiceRenderer;
 import org.apache.wicket.markup.html.form.TextArea;
 import org.apache.wicket.markup.html.form.TextField;
-import org.apache.wicket.markup.repeater.RepeatingView;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.PropertyModel;
 import org.apache.wicket.model.ResourceModel;
@@ -44,14 +41,13 @@ import com.antiliacode.widgets.demo.frameworks.FrameworkTabs;
 import com.antiliacode.widgets.dropdown.Dropdown;
 import com.antiliacode.widgets.notification.Notification;
 import com.antiliacode.widgets.notification.NotificationPosition;
-import com.antiliacode.widgets.notification.Notifications;
 import com.antiliacode.widgets.notification.SessionNotifications;
 import com.github.openjson.JSONObject;
 
 /**
  * {@link com.antiliacode.widgets.notification.Notifications Notifications}, those every page of the
  * demo has: a form choosing the type, the title, the message, text or HTML, the position and the
- * timeout of a notification, which its button shows via Ajax, another on a new page, after a
+ * timeout of a notification, each in a place of its own, which its button shows via Ajax, another on a new page, after a
  * redirect, through the {@link SessionNotifications session}, and closes them all; and a form
  * whose feedback messages become notifications, the error of its required field, which stays until
  * closed, or the page's success. Besides the four types of the component the demo has one of its
@@ -89,10 +85,6 @@ public class NotificationsPage extends DemoPage
 
 	private String name;
 
-	/** The notifications of the other positions than the page's, each rendered once it is used. */
-	private final Map<NotificationPosition, Notifications> elsewhere =
-		new EnumMap<>(NotificationPosition.class);
-
 	/**
 	 * Constructor.
 	 */
@@ -117,22 +109,6 @@ public class NotificationsPage extends DemoPage
 				position = each;
 			}
 		}
-		RepeatingView stacks = new RepeatingView("elsewhere");
-		add(stacks);
-		for (NotificationPosition each : NotificationPosition.values())
-		{
-			if (each != getNotifications().getPosition())
-			{
-				// rendered only once used, so that the session's notifications go to the one the
-				// form chose, as they render before the page's
-				Notifications notifications = new Notifications(stacks.newChildId())
-					.setPosition(each).setShowFeedback(false);
-				notifications.setOutputMarkupPlaceholderTag(true).setVisible(each == position);
-				stacks.add(notifications);
-				elsewhere.put(each, notifications);
-			}
-		}
-
 		WebMarkupContainer themed = newThemedContainer("themed");
 		add(themed);
 
@@ -155,16 +131,7 @@ public class NotificationsPage extends DemoPage
 			@Override
 			protected void onSubmit(AjaxRequestTarget target)
 			{
-				Notifications notifications = notificationsAt(position);
-				if (notifications.isVisible() == false)
-				{
-					notifications.setVisible(true);
-					if (target != null)
-					{
-						target.add(notifications);
-					}
-				}
-				notifications.show(newNotification());
+				getNotifications().show(newNotification());
 			}
 		}.add(new ButtonBehavior(ButtonBehavior.Variant.PRIMARY, ButtonBehavior.Size.MEDIUM)));
 		showForm.add(new Button("showAfterRedirect")
@@ -187,7 +154,7 @@ public class NotificationsPage extends DemoPage
 			@Override
 			public void onClick(AjaxRequestTarget target)
 			{
-				// the call closes the notifications of every position
+				// the call closes the notifications of every place
 				getNotifications().closeAll();
 			}
 		}.add(new ButtonBehavior()));
@@ -218,23 +185,13 @@ public class NotificationsPage extends DemoPage
 	}
 
 	/**
-	 * @param where
-	 *            a position
-	 * @return the notifications of the position
-	 */
-	Notifications notificationsAt(NotificationPosition where)
-	{
-		return elsewhere.getOrDefault(where, getNotifications());
-	}
-
-	/**
 	 * @return the notification the form says to show
 	 */
 	Notification newNotification()
 	{
 		Notification notification = Notification.of(type, message).setTitle(title)
 			.setTimeout(timeout < 0 ? null : Duration.ofMillis(timeout))
-			.setEscapeBody(!html);
+			.setEscapeBody(!html).setPosition(position);
 		return "note".equals(type) ? notification.setIcon(NOTE_ICON) : notification;
 	}
 
