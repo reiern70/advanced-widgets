@@ -34,25 +34,32 @@ public class Contact implements IIdentifiable<Long>, Serializable
 {
 	private static final long serialVersionUID = 1L;
 
-	private final long id;
+	private Long id;
 
-	private final String firstName;
+	private String firstName;
 
-	private final String lastName;
+	private String lastName;
 
-	private final String email;
+	private String email;
 
-	private final String phone;
+	private String phone;
 
-	private final String city;
+	private String city;
 
-	private final String country;
+	private String country;
 
-	private final LocalDate birthDate;
+	private LocalDate birthDate;
 
-	private final Profession profession;
+	private Profession profession;
 
-	Contact(long id, String firstName, String lastName, String email, String phone, String city,
+	/**
+	 * A contact not saved yet, without an id.
+	 */
+	public Contact()
+	{
+	}
+
+	Contact(Long id, String firstName, String lastName, String email, String phone, String city,
 		String country, LocalDate birthDate, Profession profession)
 	{
 		this.id = id;
@@ -66,10 +73,25 @@ public class Contact implements IIdentifiable<Long>, Serializable
 		this.profession = profession;
 	}
 
+	/**
+	 * @param original
+	 *            the contact to copy, with its id
+	 */
+	public Contact(Contact original)
+	{
+		this(original.id, original.firstName, original.lastName, original.email, original.phone,
+			original.city, original.country, original.birthDate, original.profession);
+	}
+
 	@Override
 	public Long getId()
 	{
 		return id;
+	}
+
+	void setId(Long id)
+	{
+		this.id = id;
 	}
 
 	public String getFirstName()
@@ -77,25 +99,34 @@ public class Contact implements IIdentifiable<Long>, Serializable
 		return firstName;
 	}
 
+	public void setFirstName(String firstName)
+	{
+		this.firstName = firstName;
+	}
+
 	public String getLastName()
 	{
 		return lastName;
 	}
 
-	/**
-	 * @return the first and the last name
-	 */
+	public void setLastName(String lastName)
+	{
+		this.lastName = lastName;
+	}
+
 	public String getName()
 	{
 		return firstName + " " + lastName;
 	}
 
-	/**
-	 * @return the first letters of the first and the last name, shown in the avatar
-	 */
 	public String getInitials()
 	{
-		return firstName.substring(0, 1) + lastName.substring(0, 1);
+		return initial(firstName) + initial(lastName);
+	}
+
+	private static String initial(String name)
+	{
+		return name == null || name.isEmpty() ? "" : name.substring(0, name.offsetByCodePoints(0, 1));
 	}
 
 	public String getEmail()
@@ -103,9 +134,19 @@ public class Contact implements IIdentifiable<Long>, Serializable
 		return email;
 	}
 
+	public void setEmail(String email)
+	{
+		this.email = email;
+	}
+
 	public String getPhone()
 	{
 		return phone;
+	}
+
+	public void setPhone(String phone)
+	{
+		this.phone = phone;
 	}
 
 	public String getCity()
@@ -113,17 +154,21 @@ public class Contact implements IIdentifiable<Long>, Serializable
 		return city;
 	}
 
-	/**
-	 * @return the ISO 3166 code of the country the contact lives in
-	 */
+	public void setCity(String city)
+	{
+		this.city = city;
+	}
+
 	public String getCountry()
 	{
 		return country;
 	}
 
-	/**
-	 * @return the name of the country, in the language of the session
-	 */
+	public void setCountry(String country)
+	{
+		this.country = country;
+	}
+
 	public String getCountryName()
 	{
 		return Countries.name(country, locale());
@@ -134,26 +179,22 @@ public class Contact implements IIdentifiable<Long>, Serializable
 		return birthDate;
 	}
 
-	/**
-	 * @return the year the contact was born, the value of the facet of birth years
-	 */
+	public void setBirthDate(LocalDate birthDate)
+	{
+		this.birthDate = birthDate;
+	}
+
 	public int getBirthYear()
 	{
 		return birthDate.getYear();
 	}
 
-	/**
-	 * @return the day of birth, written as the language of the session writes dates
-	 */
 	public String getBorn()
 	{
 		return birthDate.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 			.withLocale(locale()));
 	}
 
-	/**
-	 * @return how old the contact is today
-	 */
 	public int getAge()
 	{
 		return Period.between(birthDate, LocalDate.now()).getYears();
@@ -164,9 +205,11 @@ public class Contact implements IIdentifiable<Long>, Serializable
 		return profession;
 	}
 
-	/**
-	 * @return the name of the profession, in the language of the session
-	 */
+	public void setProfession(Profession profession)
+	{
+		this.profession = profession;
+	}
+
 	public String getProfessionName()
 	{
 		return profession.getName(locale());

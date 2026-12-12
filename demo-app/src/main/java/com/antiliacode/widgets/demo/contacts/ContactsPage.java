@@ -65,6 +65,13 @@ import com.antiliacode.widgets.dynamicdatatable.SelectionCountToolbarAction;
 import com.antiliacode.widgets.dynamicdatatable.SortableDynamicColumn;
 import com.antiliacode.widgets.filter.FilterBehavior;
 import com.antiliacode.widgets.icon.SvgIcon;
+import org.apache.wicket.validation.ValidationError;
+import org.apache.wicket.model.IModel;
+import com.antiliacode.widgets.icon.IIcon;
+import com.antiliacode.widgets.dynamicdatatable.IAjaxActionColumnContributor;
+import com.antiliacode.widgets.dynamicdatatable.BaseDynamicDataTable;
+import com.antiliacode.widgets.crud.ICrudProvider;
+import com.antiliacode.widgets.crud.CrudPanel;
 import com.antiliacode.widgets.modal.IModalButtonFactory;
 import com.antiliacode.widgets.modal.Modal;
 import com.antiliacode.widgets.split.SplitPanel;
@@ -110,7 +117,9 @@ public class ContactsPage extends DemoPage
 
 	private WebMarkupContainer summary;
 
-	private JsonBasedDynamicDataTable<Contact, Long> table;
+	private CrudPanel<Contact, Long> crud;
+
+	private BaseDynamicDataTable<Contact, Long, ?> table;
 
 	/**
 	 * Constructor.
@@ -211,7 +220,7 @@ public class ContactsPage extends DemoPage
 		summary.setOutputMarkupId(true);
 		pane.add(summary);
 		summary.add(new Label("count", () -> new StringResourceModel("count", this)
-			.setParameters(contacts.size(), ContactsDatabase.SIZE).getString()));
+			.setParameters(contacts.size(), ContactsDatabase.current().size()).getString()));
 		summary.add(new ListView<>("chip", this::chosenValues)
 		{
 			private static final long serialVersionUID = 1L;
@@ -238,21 +247,25 @@ public class ContactsPage extends DemoPage
 			}
 		}.setReuseItems(false));
 
-		table = newTable("table");
-		pane.add(table);
+		crud = new ContactsCrud("crud");
+		pane.add(crud);
+		table = crud.getTable();
 		return pane;
 	}
 
 	/**
 	 * @return the table of the contacts
 	 */
-	private JsonBasedDynamicDataTable<Contact, Long> newTable(String id)
+	private JsonBasedDynamicDataTable<Contact, Long> newTable(String id,
+		List<IAjaxActionColumnContributor<Contact>> crudActions)
 	{
 		List<IDynamicColumn<Contact>> columns = new ArrayList<>();
 		columns.add(new SelectionColumn<Contact>().setId("selection"));
 		columns.add(new RowNumberColumn<Contact>(Model.of("#")).setId("number"));
-		List<IDynamicColumnContributor<Contact>> actions = List.of(new CardAction(),
-			new VCardDownload());
+		List<IDynamicColumnContributor<Contact>> actions = new ArrayList<>();
+		actions.add(new CardAction());
+		actions.add(new VCardDownload());
+		actions.addAll(crudActions);
 		columns.add(new CompoundDynamicColumn<>(new ResourceModel("actions"), actions)
 		{
 			private static final long serialVersionUID = 1L;
@@ -311,15 +324,14 @@ public class ContactsPage extends DemoPage
 			protected void onNotFoundAction(AjaxRequestTarget target, String action, Long key,
 				Contact contact)
 			{
-				warn(getString("gone"));
-				target.add(ContactsPage.this.get("feedback"));
+				crud.onRowGone(target);
 			}
 		};
 		contactsTable.setColumnVisible(city, false);
 		// selection, number, actions, name, email, phone, profession, country, born and city
-		contactsTable.setColumnProportions(0.35, 0.45, 0.75, 1.7, 2.2, 1.3, 1.3, 1.5, 1.5, 1.0);
+		contactsTable.setColumnProportions(0.35, 0.45, 1.25, 1.7, 2.2, 1.3, 1.3, 1.5, 1.5, 1.0);
 		// on a phone, the table scrolls sideways rather than squeezing the columns to a letter
-		contactsTable.setColumnMinWidths(32, 40, 72, 130, 160, 110, 100, 110, 110, 100);
+		contactsTable.setColumnMinWidths(32, 40, 124, 130, 160, 110, 100, 110, 110, 100);
 		contactsTable.setNavigationPosition(ToolbarPosition.TOP);
 		contactsTable.setItemsPerPageOptions(25L, 50L, 100L);
 		contactsTable.setAdjustToParentWidth(true);
@@ -368,6 +380,11 @@ public class ContactsPage extends DemoPage
 	{
 		table.setCurrentPage(0);
 		table.refresh(target);
+		updateFacets(target, source, fromSearch);
+	}
+
+	private void updateFacets(AjaxRequestTarget target, FacetPanel source, boolean fromSearch)
+	{
 		for (FacetPanel facet : facets)
 		{
 			facet.update(target, facet == source && fromSearch);
@@ -394,6 +411,11 @@ public class ContactsPage extends DemoPage
 	ContactFilter getFilter()
 	{
 		return filter;
+	}
+
+	CrudPanel<Contact, Long> getCrud()
+	{
+		return crud;
 	}
 
 	@Override
@@ -433,6 +455,95 @@ public class ContactsPage extends DemoPage
 	/**
 	 * Shows the card of the contact in the dialog.
 	 */
+	/**
+	 * Adds, edits and deletes contacts, in the page's dialog; the counts of the facets and of the
+	 * summary follow every change.
+	 */
+	private class ContactsCrud extends CrudPanel<Contact, Long>
+	{
+		private static final long serialVersionUID = 1L;
+
+		ContactsCrud(String id)
+		{
+			super(id, contacts);
+			// the demo keeps a bounded number of contacts
+			addValidator(contact -> {
+				if (contact.getValue().getId() == null &&
+					ContactsDatabase.own().size() >= ContactsDatabase.MAX_CONTACTS)
+				{
+					contact.error(new ValidationError().addKey("contactsFull")
+						.setVariable("max", ContactsDatabase.MAX_CONTACTS));
+				}
+			});
+		}
+
+		@Override
+		protected BaseDynamicDataTable<Contact, Long, ?> newTable(String id,
+			ICrudProvider<Contact, Long> provider, List<IDynamicColumn<Contact>> columns)
+		{
+			return ContactsPage.this.newTable(id, newRowActions());
+		}
+
+		@Override
+		protected Component newFields(String id, IModel<Contact> contact)
+		{
+			return new ContactFieldsPanel(id, contact);
+		}
+
+		@Override
+		protected Contact newRecord()
+		{
+			return new Contact();
+		}
+
+		@Override
+		protected Contact copy(Contact contact)
+		{
+			return new Contact(contact);
+		}
+
+		@Override
+		protected String describe(Contact contact)
+		{
+			return contact.getName();
+		}
+
+		@Override
+		protected IIcon getIcon(IconBasedRowAction.Icon icon)
+		{
+			return switch (icon)
+			{
+				case ADD -> SvgIcon.USER_PLUS;
+				case EDIT -> SvgIcon.PEN;
+				case DELETE -> SvgIcon.TRASH_CAN;
+				default -> icon;
+			};
+		}
+
+		@Override
+		protected Modal getDialog()
+		{
+			return dialog;
+		}
+
+		@Override
+		protected void onSaved(Long id, Contact contact, AjaxRequestTarget target)
+		{
+			onContactsChanged(target);
+		}
+
+		@Override
+		protected void onDeleted(Long id, AjaxRequestTarget target)
+		{
+			onContactsChanged(target);
+		}
+
+		private void onContactsChanged(AjaxRequestTarget target)
+		{
+			updateFacets(target, null, false);
+		}
+	}
+
 	private class CardAction extends IconBasedRowAction<Contact>
 	{
 		private static final long serialVersionUID = 1L;
