@@ -24,17 +24,20 @@ import org.apache.wicket.Session;
 import org.apache.wicket.extensions.markup.html.repeater.data.sort.SortOrder;
 import org.apache.wicket.extensions.markup.html.repeater.util.SortParam;
 
-import com.antiliacode.widgets.dynamicdatatable.IIdentifiableDynamicDataProvider;
+import com.antiliacode.widgets.crud.ICrudProvider;
+import com.antiliacode.widgets.crud.Saved;
+import com.antiliacode.widgets.crud.Versioned;
+import com.antiliacode.widgets.crud.Written;
 import com.antiliacode.widgets.dynamicdatatable.SortableDynamicDataProvider;
 
 /**
  * The contacts the {@link ContactFilter filter} lets pass, sorted by a column of the table: by
  * name, email, day of birth, country or profession, the last two by their names in the language
- * of the session. By name at first.
+ * of the session. By name at first. Changes go to the session's own copy of the contacts.
  */
 public class ContactsProvider extends SortableDynamicDataProvider<Contact, Long, String>
 	implements
-		IIdentifiableDynamicDataProvider<Contact, Long>
+		ICrudProvider<Contact, Long>
 {
 	private static final long serialVersionUID = 1L;
 
@@ -77,13 +80,36 @@ public class ContactsProvider extends SortableDynamicDataProvider<Contact, Long,
 	@Override
 	public long size()
 	{
-		return ContactsDatabase.all().stream().filter(filter::matches).count();
+		return ContactsDatabase.current().all().stream().filter(filter::matches).count();
 	}
 
 	@Override
-	public Contact findByKey(Long key)
+	public Versioned<Contact> find(Long id)
 	{
-		return key != null ? ContactsDatabase.get(key) : null;
+		return id != null ? ContactsDatabase.current().find(id) : null;
+	}
+
+	@Override
+	public Saved<Long> save(Contact contact, Long version)
+	{
+		ContactsDatabase database = ContactsDatabase.own();
+		if (version == null)
+		{
+			Long id = database.insert(contact);
+			if (id == null)
+			{
+				throw new IllegalStateException(
+					"There are " + ContactsDatabase.MAX_CONTACTS + " contacts already");
+			}
+			return Saved.inserted(id);
+		}
+		return database.update(contact, version) ? Saved.updated() : Saved.stale();
+	}
+
+	@Override
+	public Written delete(Long id, long version)
+	{
+		return ContactsDatabase.own().delete(id, version);
 	}
 
 	/**
@@ -92,7 +118,7 @@ public class ContactsProvider extends SortableDynamicDataProvider<Contact, Long,
 	private List<Contact> contacts()
 	{
 		List<Contact> contacts = new ArrayList<>(
-			ContactsDatabase.all().stream().filter(filter::matches).toList());
+			ContactsDatabase.current().all().stream().filter(filter::matches).toList());
 		SortParam<String> sort = getSort();
 		if (sort != null)
 		{

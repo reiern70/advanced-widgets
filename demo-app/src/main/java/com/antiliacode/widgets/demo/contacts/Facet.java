@@ -118,7 +118,7 @@ public enum Facet
 	public List<FacetValue> values(ContactFilter filter, Locale locale)
 	{
 		Map<String, Integer> counts = new HashMap<>();
-		for (Contact contact : ContactsDatabase.all())
+		for (Contact contact : ContactsDatabase.current().all())
 		{
 			if (filter.matches(contact, this))
 			{
