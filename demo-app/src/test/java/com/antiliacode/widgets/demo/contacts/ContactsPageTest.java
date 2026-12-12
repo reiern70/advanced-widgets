@@ -17,15 +17,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 import org.apache.wicket.Component;
+import org.apache.wicket.MarkupContainer;
+import org.apache.wicket.ajax.AbstractDefaultAjaxBehavior;
 import org.apache.wicket.ajax.markup.html.AjaxLink;
 import org.apache.wicket.ajax.markup.html.form.AjaxCheckBox;
 import org.apache.wicket.markup.html.form.TextField;
+import org.apache.wicket.util.tester.FormTester;
 import org.apache.wicket.util.tester.WicketTester;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,11 +40,18 @@ import org.junit.jupiter.api.Test;
 import com.antiliacode.widgets.autocomplete.FindAutocomplete;
 import com.antiliacode.widgets.button.AjaxActionButton;
 import com.antiliacode.widgets.demo.WicketApplication;
+import com.antiliacode.widgets.crud.Versioned;
+import com.antiliacode.widgets.dynamicdatatable.BaseDynamicDataTable;
 import com.antiliacode.widgets.dynamicdatatable.JsonBasedDynamicDataTable;
+import com.antiliacode.widgets.modal.Modal;
 import com.antiliacode.widgets.split.SplitPanel;
 
 class ContactsPageTest
 {
+	private static final String FORM = "dialog:overlay:dialog:content:body:form";
+
+	private static final String CONFIRM = "dialog:overlay:dialog:content:body:delete";
+
 	private WicketTester tester;
 
 	private ContactsPage page;
@@ -181,7 +194,7 @@ class ContactsPageTest
 	@Test
 	void writesAContactAsAVCard()
 	{
-		Contact contact = ContactsDatabase.get(1);
+		Contact contact = ContactsDatabase.current().get(1);
 
 		String card = VCard.of(contact);
 
@@ -191,6 +204,157 @@ class ContactsPageTest
 		assertTrue(card.contains("BDAY:" + contact.getBirthDate().toString().replace("-", "")),
 			card);
 		assertTrue(card.endsWith("END:VCARD\r\n"), card);
+	}
+
+	@Test
+	void anAddedContactIsTheSessionsOwnAndCounted()
+	{
+		// the panel adds its button after the page's toolbar actions
+		List<Component> buttons = new ArrayList<>();
+		((MarkupContainer)table.get("topNavigation")).visitChildren(Component.class,
+			(child, visit) -> {
+				if ("button".equals(child.getId()) &&
+					"IconToolbarButton".equals(child.getParent().getClass().getSimpleName()))
+				{
+					buttons.add(child);
+				}
+			});
+		executeAction(BaseDynamicDataTable.TOOLBAR_ACTION + ":" +
+			buttons.get(buttons.size() - 1).getMarkupId(), null);
+		assertTrue(dialog().isOpen());
+		FormTester form = tester.newFormTester(FORM);
+		form.setValue("fields:firstName", "Zelda");
+		form.setValue("fields:lastName", "Zuse");
+		form.setValue("fields:email", "zelda.zuse@example.com");
+		form.setValue("fields:phone", "+49 30 1234");
+		form.setValue("fields:country", "DE");
+		form.setValue("fields:city", "Berlin");
+		form.setValue("fields:birthDate", "1990-05-17");
+		form.setValue("fields:profession", Profession.PILOT.name());
+		tester.executeAjaxEvent(FORM + ":save", "click");
+
+		assertFalse(dialog().isOpen());
+		assertEquals(ContactsDatabase.SIZE + 1, ContactsDatabase.current().size());
+		assertEquals(ContactsDatabase.SIZE + 1, table.getItemCount());
+		tester.assertContains("2,501 of 2,501 contacts");
+		tester.assertContains(Pattern.quote("Saved: Zelda Zuse."));
+		Contact added = ContactsDatabase.current().all().get(ContactsDatabase.SIZE);
+		assertEquals(LocalDate.of(1990, 5, 17), added.getBirthDate());
+		assertEquals(Profession.PILOT, added.getProfession());
+		assertEquals(ContactsDatabase.SIZE, shared().size(), "other sessions do not see it");
+	}
+
+	@Test
+	void anEditedContactIsSavedInTheSessionsCopy()
+	{
+		executeAction("edit", "1");
+		assertTrue(dialog().isOpen());
+		tester.assertComponent(FORM + ":fields", ContactFieldsPanel.class);
+
+		FormTester form = tester.newFormTester(FORM);
+		form.setValue("fields:city", "Gijón");
+		tester.executeAjaxEvent(FORM + ":save", "click");
+
+		assertFalse(dialog().isOpen());
+		assertEquals("Gijón", ContactsDatabase.current().get(1).getCity());
+		assertEquals(1, ContactsDatabase.current().find(1).version());
+		assertFalse("Gijón".equals(shared().get(1).getCity()));
+	}
+
+	@Test
+	void aWrongEmailOrPhoneKeepsTheDialogOpen()
+	{
+		executeAction("edit", "1");
+
+		FormTester form = tester.newFormTester(FORM);
+		form.setValue("fields:email", "nobody");
+		form.setValue("fields:phone", "javascript:alert(1)");
+		tester.executeAjaxEvent(FORM + ":save", "click");
+
+		assertTrue(dialog().isOpen());
+		assertEquals(0, ContactsDatabase.current().find(1).version());
+	}
+
+	@Test
+	void aContactChangedWhileItWasEditedIsNotSaved()
+	{
+		executeAction("edit", "1");
+		ContactsDatabase own = ContactsDatabase.own();
+		Versioned<Contact> read = own.find(1);
+		Contact changed = new Contact(read.record());
+		changed.setCity("Oviedo");
+		assertTrue(own.update(changed, read.version()));
+
+		FormTester form = tester.newFormTester(FORM);
+		form.setValue("fields:city", "Gijón");
+		tester.executeAjaxEvent(FORM + ":save", "click");
+
+		assertTrue(dialog().isOpen());
+		tester.assertContains("Someone changed or deleted this record");
+		assertEquals("Oviedo", own.get(1).getCity());
+	}
+
+	@Test
+	void aDeletedContactLeavesTheTableAndTheCounts()
+	{
+		executeAction("delete", "2");
+		assertTrue(dialog().isOpen());
+		String name = ContactsDatabase.current().get(2).getName();
+		tester.assertContains(Pattern.quote("Delete " + name + "?"));
+
+		tester.clickLink(CONFIRM);
+
+		assertFalse(dialog().isOpen());
+		assertEquals(null, ContactsDatabase.current().get(2));
+		assertEquals(ContactsDatabase.SIZE - 1, table.getItemCount());
+		tester.assertContains("2,499 of 2,499 contacts");
+		assertEquals(ContactsDatabase.SIZE, shared().size());
+	}
+
+	@Test
+	void aContactChangedWhileTheDeleteAskedIsKept()
+	{
+		executeAction("delete", "2");
+		ContactsDatabase own = ContactsDatabase.own();
+		assertTrue(own.update(new Contact(own.get(2)), own.find(2).version()));
+
+		tester.clickLink(CONFIRM);
+
+		assertFalse(dialog().isOpen());
+		assertTrue(own.get(2) != null);
+	}
+
+	@Test
+	void anUnknownOrMalformedIdIsRefused()
+	{
+		executeAction("edit", "999999");
+		assertFalse(dialog().isOpen());
+		tester.assertContains("no longer");
+
+		executeAction("delete", "x1");
+		assertFalse(dialog().isOpen());
+		assertEquals(ContactsDatabase.SIZE, ContactsDatabase.current().size());
+	}
+
+	private Modal dialog()
+	{
+		return (Modal)tester.getComponentFromLastRenderedPage("dialog");
+	}
+
+	private static ContactsDatabase shared()
+	{
+		return ContactsDatabase.shared();
+	}
+
+	private void executeAction(String action, String key)
+	{
+		tester.getRequest().getPostParameters().setParameterValue("action", action);
+		tester.getRequest().getPostParameters().setParameterValue("key", key);
+		tester.executeBehavior(table.getBehaviors(AbstractDefaultAjaxBehavior.class)
+			.stream()
+			.filter(behavior -> behavior.getClass().getSimpleName().equals("ActionBehavior"))
+			.findFirst()
+			.orElseThrow());
 	}
 
 	/**
@@ -222,7 +386,7 @@ class ContactsPageTest
 
 	private static long count(Predicate<Contact> predicate)
 	{
-		return ContactsDatabase.all().stream().filter(predicate).count();
+		return ContactsDatabase.current().all().stream().filter(predicate).count();
 	}
 
 	@SuppressWarnings("unchecked")

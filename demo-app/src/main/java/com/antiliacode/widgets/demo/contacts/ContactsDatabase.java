@@ -16,17 +16,34 @@ package com.antiliacode.widgets.demo.contacts;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 
+import org.apache.wicket.MetaDataKey;
+import org.apache.wicket.Session;
+import org.apache.wicket.util.io.IClusterable;
+import org.apache.wicket.util.lang.Args;
+
+import com.antiliacode.widgets.crud.Versioned;
+import com.antiliacode.widgets.crud.Written;
+
 /**
- * The contacts of the example: {@value #SIZE} people, made up at start, always the same ones.
- * Nobody changes them, so the pages share the list.
+ * The contacts of the example: {@value #SIZE} people, made up at start, always the same ones,
+ * shared by every session until one changes them; then that session works on its own copy, so
+ * what one visitor adds, edits or deletes nobody else sees. Every contact has a version, which
+ * a change must name.
  */
-public final class ContactsDatabase
+public final class ContactsDatabase implements IClusterable
 {
-	/** How many contacts there are. */
+	private static final long serialVersionUID = 1L;
+
+	/** How many contacts a session's copy holds at most. */
+	public static final int MAX_CONTACTS = 3000;
+
 	public static final int SIZE = 2500;
 
 	private static final List<String> FIRST_NAMES = List.of("Alba", "Ana", "Bruno", "Carla",
@@ -66,26 +83,182 @@ public final class ContactsDatabase
 	private static final List<String> DOMAINS = List.of("example.com", "example.org",
 		"example.net");
 
-	private static final List<Contact> CONTACTS = generate();
+	private static final ContactsDatabase SHARED = new ContactsDatabase(generate());
 
-	private ContactsDatabase()
+	private static final MetaDataKey<ContactsDatabase> OWN = new MetaDataKey<>()
 	{
+		private static final long serialVersionUID = 1L;
+	};
+
+	private final Map<Long, Contact> contacts = new LinkedHashMap<>();
+
+	private final Map<Long, Long> versions = new HashMap<>();
+
+	private long lastId;
+
+	private transient List<Contact> all;
+
+	private ContactsDatabase(List<Contact> generated)
+	{
+		generated.forEach(contact -> contacts.put(contact.getId(), contact));
+		lastId = generated.size();
+	}
+
+	private ContactsDatabase(ContactsDatabase original)
+	{
+		synchronized (original)
+		{
+			original.contacts.forEach((id, contact) -> contacts.put(id, new Contact(contact)));
+			versions.putAll(original.versions);
+			lastId = original.lastId;
+		}
 	}
 
 	/**
-	 * @return all contacts, by id; the list cannot be changed
+	 * @return the session's own contacts if it changed some, else the shared ones
 	 */
-	public static List<Contact> all()
+	public static ContactsDatabase current()
 	{
-		return CONTACTS;
+		ContactsDatabase own = Session.exists() ? Session.get().getMetaData(OWN) : null;
+		return own != null ? own : SHARED;
 	}
 
 	/**
-	 * @return the contact with the id, {@code null} if there is none
+	 * @return the contacts of the sessions that changed none
 	 */
-	public static Contact get(long id)
+	static ContactsDatabase shared()
 	{
-		return id >= 1 && id <= CONTACTS.size() ? CONTACTS.get((int)id - 1) : null;
+		return SHARED;
+	}
+
+	/**
+	 * @return the session's own contacts, copied from the shared ones the first time
+	 */
+	public static ContactsDatabase own()
+	{
+		Session session = Session.get();
+		synchronized (session)
+		{
+			ContactsDatabase own = session.getMetaData(OWN);
+			if (own == null)
+			{
+				own = new ContactsDatabase(SHARED);
+				session.bind();
+				session.setMetaData(OWN, own);
+			}
+			return own;
+		}
+	}
+
+	/**
+	 * @return the contacts, in the order they were added; the list does not change
+	 */
+	public synchronized List<Contact> all()
+	{
+		if (all == null)
+		{
+			all = List.copyOf(contacts.values());
+		}
+		return all;
+	}
+
+	/**
+	 * @return how many contacts there are
+	 */
+	public synchronized int size()
+	{
+		return contacts.size();
+	}
+
+	/**
+	 * @param id
+	 *            an id
+	 * @return the contact with the id, or {@code null}
+	 */
+	public synchronized Contact get(long id)
+	{
+		return contacts.get(id);
+	}
+
+	/**
+	 * @param id
+	 *            an id
+	 * @return the contact with the id at its version, or {@code null}
+	 */
+	public synchronized Versioned<Contact> find(long id)
+	{
+		Contact contact = contacts.get(id);
+		return contact == null ? null : new Versioned<>(contact, versions.getOrDefault(id, 0L));
+	}
+
+	/**
+	 * Adds a copy of the contact, with a new id.
+	 *
+	 * @param contact
+	 *            a contact without an id
+	 * @return the new id, or {@code null} when there are {@value #MAX_CONTACTS} contacts already
+	 */
+	public synchronized Long insert(Contact contact)
+	{
+		Args.notNull(contact, "contact");
+		if (contact.getId() != null)
+		{
+			throw new IllegalArgumentException("The contact " + contact.getId() + " is saved");
+		}
+		if (contacts.size() >= MAX_CONTACTS)
+		{
+			return null;
+		}
+		Contact added = new Contact(contact);
+		added.setId(++lastId);
+		contacts.put(added.getId(), added);
+		all = null;
+		return added.getId();
+	}
+
+	/**
+	 * Replaces the contact with a copy of the given one, if it is still at the version.
+	 *
+	 * @param contact
+	 *            a saved contact
+	 * @param version
+	 *            the version that was read
+	 * @return whether it was replaced
+	 */
+	public synchronized boolean update(Contact contact, long version)
+	{
+		Long id = contact.getId();
+		if (id == null || !contacts.containsKey(id) || versions.getOrDefault(id, 0L) != version)
+		{
+			return false;
+		}
+		contacts.put(id, new Contact(contact));
+		versions.put(id, version + 1);
+		all = null;
+		return true;
+	}
+
+	/**
+	 * @param id
+	 *            an id
+	 * @param version
+	 *            the version that was read
+	 * @return whether the contact was deleted, had changed or was gone already
+	 */
+	public synchronized Written delete(long id, long version)
+	{
+		if (!contacts.containsKey(id))
+		{
+			return Written.GONE;
+		}
+		if (versions.getOrDefault(id, 0L) != version)
+		{
+			return Written.CHANGED;
+		}
+		contacts.remove(id);
+		versions.remove(id);
+		all = null;
+		return Written.DONE;
 	}
 
 	private static List<Contact> generate()
@@ -108,8 +281,8 @@ public final class ContactsDatabase
 				DOMAINS.get(random.nextInt(DOMAINS.size()));
 			String phone = String.format(Locale.ROOT, "+%d %03d %04d", 1 + random.nextInt(98),
 				random.nextInt(1000), random.nextInt(10000));
-			contacts.add(new Contact(id, firstName, lastName, email, phone, city, cities.get(0),
-				birthDate, profession));
+			contacts.add(new Contact((long)id, firstName, lastName, email, phone, city,
+				cities.get(0), birthDate, profession));
 		}
 		return List.copyOf(contacts);
 	}
