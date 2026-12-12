@@ -101,6 +101,8 @@ const SKIP_ATTRIBUTE = 'data-resizable-skip';
 export const COLUMN_MIN_WIDTH_ATTRIBUTE = 'data-min-width';
 /** Marks a table whose columns were laid out, which no longer follows the width of its parent. */
 const LAID_OUT_CLASS = 'antilia-resizable-columns-laid-out';
+/** The narrowest the empty last cell of a table as wide as its parent gets, in pixels: 3em. */
+const FILLER_LEAST = 48;
 /** Marks a table wider than its parent, which the page or the parent scrolls sideways. */
 export const RESIZABLE_COLUMNS_WIDER_CLASS = 'antilia-resizable-columns-wider';
 /** Holds, on a table wider than its parent, the width of the parent's content, in pixels. */
@@ -705,12 +707,25 @@ export class ResizableColumns {
 	 */
 	private fixSkippedCols(): void {
 		const cells = this.skippedCells();
+		const filler = this.filling() ? this.allCols().at(-1) : undefined;
 		this.allCols().filter((col) => col.hasAttribute(SKIP_ATTRIBUTE)).forEach((col, i) => {
 			const width = cells[i] ? ResizableColumns.measure(cells[i]) : 0;
-			if (width > 0) {
+			if (col === filler) {
+				col.style.width = '';
+			} else if (width > 0) {
 				col.style.width = width + 'px';
 			}
 		});
+	}
+
+	/**
+	 * @returns whether the table, in 'stretch' mode, stays at least as wide as its parent, its last
+	 *          cell, an empty one carrying data-resizable-skip, taking what the columns leave
+	 */
+	private filling(): boolean {
+		const last = this.headerRowCells().at(-1);
+		return this.mode === 'stretch' && this.adjustToParent && last !== undefined &&
+			last.hasAttribute(SKIP_ATTRIBUTE) && last.childElementCount === 0;
 	}
 
 	/**
@@ -737,7 +752,16 @@ export class ResizableColumns {
 				col.style.width = (width / total * 100) + '%';
 			}
 		});
-		this.table.style.width = fit ? '100%' : (total + skipped + this.overhead()) + 'px';
+		if (fit) {
+			this.table.style.width = '100%';
+		} else if (this.filling()) {
+			// the empty last cell keeps at least its width while the columns make the table wider
+			const others = sum(this.skippedCells().slice(0, -1).map(ResizableColumns.measure));
+			const least = total + others + FILLER_LEAST + this.overhead();
+			this.table.style.width = 'max(100%, ' + least + 'px)';
+		} else {
+			this.table.style.width = (total + skipped + this.overhead()) + 'px';
+		}
 		this.table.classList.add(LAID_OUT_CLASS);
 		this.markWider();
 	}
