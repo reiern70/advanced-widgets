@@ -24,6 +24,8 @@ What 10.11.0-RC16 has, and:
   pointer is in `--antilia-theme-accent-hover`, as a link is, instead of the dark primary color. A
   dialog or a calendar in the layer, and a popover, take `--antilia-theme-primary-text` and
   `--antilia-theme-muted` from their place too.
+- A resizable table as wide as its parent stays so after a column is stretched (#322), its empty
+  last cell taking what the columns leave, at least 48 pixels.
 
 **Upgrading:**
 
