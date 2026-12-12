@@ -409,6 +409,26 @@ describe('ResizableColumns', () => {
 		expect(element.style.width).toBe('442px');
 	});
 
+	it('keeps a table as wide as its parent in stretch mode, its empty last cell taking the rest', () => {
+		const element = table(['', 'A', 'B', ''],
+			['data-resizable-skip', '', '', 'data-resizable-skip']);
+		vi.spyOn(ResizableColumns, 'measure').mockImplementation((cell) =>
+			(cell.hasAttribute('data-resizable-skip') ? 42 : 100));
+		ResizableColumns.attach('t', { mode: 'stretch', adjustToParent: true, widths: [100, 300] });
+
+		const cols = Array.from(element.querySelectorAll('col'));
+		// the empty last cell has no width of its own, the first skipped one its pixels
+		expect(cols.map((col) => col.style.width)).toEqual(['42px', '100px', '300px', '']);
+		// at least as wide as the parent, or as the columns and 48 pixels for the empty cell
+		expect(element.style.width).toBe('max(100%, 490px)');
+
+		// not as wide as its parent, the table takes its columns' width
+		ResizableColumns.attach('t', { mode: 'stretch', widths: [100, 300] });
+		expect(Array.from(element.querySelectorAll('col'), (col) => col.style.width))
+			.toEqual(['42px', '100px', '300px', '42px']);
+		expect(element.style.width).toBe('484px');
+	});
+
 	it('marks a table whose columns were laid out, until it is restored', () => {
 		const element = table(['A', 'B']);
 		ResizableColumns.attach('t', { mode: 'stretch', widths: [100, 300] });
