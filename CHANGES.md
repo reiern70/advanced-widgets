@@ -34,6 +34,8 @@ What 10.11.0-RC16 has, and:
   (#259), which finds a record with its `Versioned` version, saves it (`Saved`) and deletes it
   (`Written`) at the version read, on the JSON or the bean data table; the demo's Address Book uses
   it.
+- `CrudPanel` can only create, in its dialog without its table, for a dialog over another one, and
+  its new record's title is `newTitle()` (#259).
 
 **Upgrading:**
 
