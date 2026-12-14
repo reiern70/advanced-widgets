@@ -393,4 +393,7 @@
 	<entry key="CrudPanel.stale">Quelqu’un a modifié ou supprimé cet enregistrement depuis que vous l’avez ouvert, il n’a donc pas été enregistré. Annulez et rouvrez-le.</entry>
 	<entry key="CrudPanel.changed">Non supprimé&#160;: ${record} a été modifié depuis que vous l’avez ouvert.</entry>
 	<entry key="CrudPanel.gone">L’enregistrement n’est plus dans la liste.</entry>
+	<entry key="antilia.sessionGuard.title">Votre session va bientôt prendre fin</entry>
+	<entry key="antilia.sessionGuard.message">Vous serez déconnecté à la fin du décompte. Gardez votre session pour continuer à travailler.</entry>
+	<entry key="antilia.sessionGuard.keep">Garder ma session</entry>
 </properties>

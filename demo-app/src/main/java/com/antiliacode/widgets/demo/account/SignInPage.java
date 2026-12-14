@@ -32,6 +32,7 @@ import com.antiliacode.widgets.demo.FormErrors;
 import com.antiliacode.widgets.demo.HomePage;
 import com.antiliacode.widgets.demo.stats.VisitorCookie;
 import com.antiliacode.widgets.demo.stats.Visits;
+import com.antiliacode.widgets.session.SessionGuard;
 
 /**
  * Signs the administrator in; the demos need no signing in. Stateless: a visitor who does not sign
@@ -62,6 +63,8 @@ public class SignInPage extends BasePage
 	public SignInPage(PageParameters parameters)
 	{
 		super(parameters);
+		// the sign-in page needs no warning of a session's end
+		SessionGuard.switchOff(this);
 		Model<String> name = Model.of();
 		Model<String> password = Model.of();
 		captcha = new Captcha("captcha");
