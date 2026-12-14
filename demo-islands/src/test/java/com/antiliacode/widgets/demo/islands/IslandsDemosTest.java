@@ -60,7 +60,7 @@ class IslandsDemosTest
 	@Test
 	void followsTheAddressBook()
 	{
-		assertEquals(List.of("contacts", "islands", "jsonTableIsland", "jsonTable"),
+		assertEquals(List.of("contacts", "shop", "islands", "jsonTableIsland"),
 			Demos.all().stream().limit(4).map(Demo::id).toList());
 		assertEquals("examples", Demos.of(JsonTableIslandPage.class).orElseThrow().category());
 	}

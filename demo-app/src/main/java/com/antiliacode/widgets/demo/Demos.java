@@ -46,6 +46,7 @@ import com.antiliacode.widgets.demo.resizable.ResizablePage;
 import com.antiliacode.widgets.demo.resumable.ResumableUploadPage;
 import com.antiliacode.widgets.demo.richtext.RichTextEditorPage;
 import com.antiliacode.widgets.demo.scrollbar.ScrollbarPage;
+import com.antiliacode.widgets.demo.shop.ShopPage;
 import com.antiliacode.widgets.demo.split.SplitPanelPage;
 import com.antiliacode.widgets.demo.tabs.TabbedPanelPage;
 import com.antiliacode.widgets.demo.theme.ThemeEditorPage;
@@ -113,6 +114,7 @@ public final class Demos
 
 	private static final List<Demo> ALL = withModules(List.of(
 		new Demo("contacts", "examples", ContactsPage.class, false),
+		new Demo("shop", "examples", ShopPage.class, false),
 		new Demo("jsonTable", "data", DynamicDataTablePage.class, true),
 		new Demo("beanTable", "data", BeanDynamicDataTablePage.class, false),
 		new Demo("jsonList", "data", JsonListPage.class, true),

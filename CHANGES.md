@@ -15,6 +15,7 @@ compile time. The pages of the demo and its deployment are left out.
 
 What 11.0.0-RC12 has, and:
 
+- `CrudPanel` can only create, in its dialog without its table, for a dialog over another one, and its new record's title is `newTitle()` (#259, reiern70/bails#536).
 - A resizable table as wide as its parent stays so after a column is stretched, its empty last cell taking what the columns leave, at least 48 pixels (#322).
 - `@antilia/rendered`'s dialog draws a cross that is a link, `<a class="modal-dialog-close" href>`, as it draws a button, not underlined (reiern70/bails#327).
 - `@antilia/rendered`'s tabs keep the tab chosen last while its select is on its way, when an answer to a call that went before it draws the tabs again (reiern70/bails#484).

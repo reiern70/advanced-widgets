@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<!--
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<properties>
+	<entry key="title">Shop: generisches CRUD</entry>
+	<entry key="explanation">Die Benutzer, Bestellungen und Produkte eines Shops, jeweils in einem Tab, mit demselben generischen CrudPanel: aufgelistet, durchsucht, angelegt, bearbeitet und gelöscht. Eine neue Bestellung wählt Benutzer und Produkt in Autovervollständigungen, die sie nach Name oder Schlüssel finden; das Plus daneben öffnet über dem Dialog der Bestellung einen Dialog, der einen anlegt, den die Autovervollständigung dann auswählt. Der Dialog eines Produkts hat ein eigenes Plus für sein Lager, so stapeln sich die Dialoge drei tief; jeder schließt allein, zurück zum darunter. Der Shop gehört Ihrer Sitzung.</entry>
+	<entry key="shop">Shop</entry>
+	<entry key="tab.users">Benutzer</entry>
+	<entry key="tab.orders">Bestellungen</entry>
+	<entry key="tab.products">Produkte</entry>
+	<entry key="field.name">Name</entry>
+	<entry key="field.email">E-Mail</entry>
+	<entry key="field.city">Stadt</entry>
+	<entry key="field.price">Preis</entry>
+	<entry key="field.warehouse">Lager</entry>
+	<entry key="field.customer">Benutzer</entry>
+	<entry key="field.product">Produkt</entry>
+	<entry key="field.quantity">Menge</entry>
+	<entry key="new.customer">Neuer Benutzer</entry>
+	<entry key="new.product">Neues Produkt</entry>
+	<entry key="new.warehouse">Neues Lager</entry>
+	<entry key="new.order">Neue Bestellung</entry>
+	<entry key="shopFull">Der Shop hält höchstens ${max} Datensätze einer Art.</entry>
+</properties>

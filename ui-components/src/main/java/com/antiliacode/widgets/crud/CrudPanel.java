@@ -117,6 +117,8 @@ public abstract class CrudPanel<T extends IIdentifiable<K>, K extends Serializab
 
 	private Modal.Size dialogSize;
 
+	private boolean createsOnly;
+
 	private T draft;
 
 	private Long version;
@@ -318,6 +320,35 @@ public abstract class CrudPanel<T extends IIdentifiable<K>, K extends Serializab
 	}
 
 	/**
+	 * Shows the dialog alone, without the table: a panel that creates a record from anywhere on
+	 * the page, over another panel's dialog, when {@link #create(AjaxRequestTarget)} is called.
+	 *
+	 * @param createsOnly
+	 *            whether the panel only creates
+	 * @return {@code this}
+	 */
+	public CrudPanel<T, K> setCreatesOnly(boolean createsOnly)
+	{
+		this.createsOnly = createsOnly;
+		return this;
+	}
+
+	/**
+	 * @return whether the panel shows its dialog alone
+	 */
+	public boolean isCreatesOnly()
+	{
+		return createsOnly;
+	}
+
+	@Override
+	protected void onConfigure()
+	{
+		super.onConfigure();
+		table.setVisible(!createsOnly);
+	}
+
+	/**
 	 * @return the dialog that holds the form and the question before a delete; {@code null} to
 	 *         show them in the table's overlay instead
 	 */
@@ -350,7 +381,15 @@ public abstract class CrudPanel<T extends IIdentifiable<K>, K extends Serializab
 	 */
 	public void create(AjaxRequestTarget target)
 	{
-		open(newRecord(), null, new ResourceModel("CrudPanel.newTitle"), target);
+		open(newRecord(), null, newTitle(), target);
+	}
+
+	/**
+	 * @return the title of the dialog with a new record
+	 */
+	protected IModel<String> newTitle()
+	{
+		return new ResourceModel("CrudPanel.newTitle");
 	}
 
 	/**
@@ -486,7 +525,10 @@ public abstract class CrudPanel<T extends IIdentifiable<K>, K extends Serializab
 		K id = saved instanceof Saved.Inserted<K> inserted ? inserted.id() : record.getId();
 		closeWindow(target);
 		info(text("CrudPanel.saved", name(record, id)));
-		table.refresh(target);
+		if (!createsOnly)
+		{
+			table.refresh(target);
+		}
 		onSaved(id, record, target);
 	}
 
