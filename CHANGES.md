@@ -26,6 +26,10 @@ What 10.11.0-RC16 has, and:
   `--antilia-theme-muted` from their place too.
 - A resizable table as wide as its parent stays so after a column is stretched (#322), its empty
   last cell taking what the columns leave, at least 48 pixels.
+- Notifications are also stacked in the middle of the left and of the right edge of the window
+  (#312): `NotificationPosition.MIDDLE_LEFT` and `MIDDLE_RIGHT`, for `Notifications` and for a
+  `Notification` of its own, `middle-left` and `middle-right` in the core, React and Svelte. The
+  newest is on top there, as at the top.
 
 **Upgrading:**
 

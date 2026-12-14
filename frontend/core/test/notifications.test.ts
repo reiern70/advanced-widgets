@@ -270,16 +270,19 @@ describe('Notifications', () => {
 		expect(shown.closed).toBe(true);
 	});
 
-	it('stacks the newest next to the edge: on top at the top, below at the bottom', () => {
+	it('stacks the newest next to the edge: on top at the top and the middle, below at the bottom', () => {
 		const notifications = new Notifications(host(), { position: 'bottom-left' });
 		notifications.show({ title: 'One' });
 		notifications.show({ title: 'Two' });
 		notifications.show({ title: 'Three', position: 'top-center' });
 		notifications.show({ title: 'Four', position: 'top-center' });
+		notifications.show({ title: 'Five', position: 'middle-right' });
+		notifications.show({ title: 'Six', position: 'middle-right' });
 
 		expect(titles('bottom-left')).toEqual(['One', 'Two']);
 		expect(titles('top-center')).toEqual(['Four', 'Three']);
-		expect(notifications.element.children).toHaveLength(2);
+		expect(titles('middle-right')).toEqual(['Six', 'Five']);
+		expect(notifications.element.children).toHaveLength(3);
 	});
 
 	it('takes the default position for one it does not know', () => {

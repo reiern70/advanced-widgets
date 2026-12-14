@@ -42,6 +42,8 @@
 	<entry key="position.top-left">Arriba a la izquierda</entry>
 	<entry key="position.top-center">Arriba al centro</entry>
 	<entry key="position.top-right">Arriba a la derecha</entry>
+	<entry key="position.middle-left">En medio a la izquierda</entry>
+	<entry key="position.middle-right">En medio a la derecha</entry>
 	<entry key="position.bottom-left">Abajo a la izquierda</entry>
 	<entry key="position.bottom-center">Abajo al centro</entry>
 	<entry key="position.bottom-right">Abajo a la derecha</entry>

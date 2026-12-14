@@ -81,7 +81,7 @@ class NotificationsPageTest
 		form.select("type", 1);
 		form.setValue("title", "Oops");
 		form.setValue("message", "Something broke.");
-		form.select("position", 4);
+		form.select("position", 6);
 		form.select("timeout", 4);
 		form.submit("show");
 		tester.executeAjaxEvent("themed:showForm:show", "click");

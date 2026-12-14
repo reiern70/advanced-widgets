@@ -390,6 +390,8 @@ class NotificationsTest extends WicketTestCase
 	{
 		assertEquals("info", NotificationType.INFO.cssName());
 		assertEquals("bottom-right", NotificationPosition.BOTTOM_RIGHT.cssName());
+		assertEquals("middle-left", NotificationPosition.MIDDLE_LEFT.cssName());
+		assertEquals("middle-right", NotificationPosition.MIDDLE_RIGHT.cssName());
 		assertEquals(NotificationType.INFO, NotificationType.of(new FeedbackMessage(null, "x",
 			FeedbackMessage.DEBUG)));
 		Notification notification = Notification.error("Body").setTitle("Title");
