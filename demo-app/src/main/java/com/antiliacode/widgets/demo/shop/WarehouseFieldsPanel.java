@@ -13,6 +13,8 @@
  */
 package com.antiliacode.widgets.demo.shop;
 
+import java.util.List;
+
 import org.apache.wicket.markup.html.form.TextField;
 import org.apache.wicket.markup.html.panel.Panel;
 import org.apache.wicket.model.IModel;
@@ -20,12 +22,18 @@ import org.apache.wicket.model.PropertyModel;
 import org.apache.wicket.model.ResourceModel;
 import org.apache.wicket.validation.validator.StringValidator;
 
+import com.antiliacode.widgets.dropdown.Dropdown;
+
 /**
- * The fields of a warehouse: name and city.
+ * The fields of a warehouse: name and city, one of {@link #CITIES}.
  */
 public class WarehouseFieldsPanel extends Panel
 {
 	private static final long serialVersionUID = 1L;
+
+	/** The cities a warehouse can be in. */
+	public static final List<String> CITIES = List.of("Boquete", "Chitré", "Colón", "David",
+		"Panamá", "Santiago");
 
 	/**
 	 * @param id
@@ -37,7 +45,8 @@ public class WarehouseFieldsPanel extends Panel
 	{
 		super(id, warehouse);
 		add(text("name"));
-		add(text("city"));
+		add(new Dropdown<>("city", new PropertyModel<>(warehouse, "city"), CITIES)
+			.setRequired(true).setLabel(new ResourceModel("field.city")));
 	}
 
 	private TextField<String> text(String property)

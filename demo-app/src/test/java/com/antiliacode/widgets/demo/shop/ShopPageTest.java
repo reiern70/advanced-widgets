@@ -110,11 +110,12 @@ class ShopPageTest
 		assertTrue(isOpen(orders));
 		FormTester form = form(page.getNewWarehouse());
 		form.setValue("fields:name", "Harbour");
-		form.setValue("fields:city", "Lisbon");
+		form.select("fields:city", WarehouseFieldsPanel.CITIES.indexOf("Colón"));
 		submit(page.getNewWarehouse());
 		assertFalse(isOpen(page.getNewWarehouse()));
 		assertEquals("Harbour", picks(products, "warehouse").getChoice().getModelObject()
 			.getName());
+		assertEquals("Colón", ShopDatabase.get().getWarehouses().all().getLast().getCity());
 		assertNull(picks(orders, "product").getChoice().getModelObject(),
 			"a warehouse is no product");
 	}
