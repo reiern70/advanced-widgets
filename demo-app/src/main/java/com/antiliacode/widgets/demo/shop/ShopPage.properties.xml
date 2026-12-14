@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<!--
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<properties>
+	<entry key="title">Shop: generic CRUD</entry>
+	<entry key="explanation">A shop's users, orders and products, each in a tab, with the same generic CrudPanel: listed, searched, created, edited and deleted. A new order picks its user and its product in auto-completes that find them by name or by key; the plus next to each opens a dialog over the order's that creates one, which the auto-complete then chooses. A product's dialog has a plus of its own for its warehouse, so the dialogs stack three deep; each closes alone, back to the one beneath. The shop is your session's own.</entry>
+	<entry key="shop">Shop</entry>
+	<entry key="tab.users">Users</entry>
+	<entry key="tab.orders">Orders</entry>
+	<entry key="tab.products">Products</entry>
+	<entry key="field.name">Name</entry>
+	<entry key="field.email">E-mail</entry>
+	<entry key="field.city">City</entry>
+	<entry key="field.price">Price</entry>
+	<entry key="field.warehouse">Warehouse</entry>
+	<entry key="field.customer">User</entry>
+	<entry key="field.product">Product</entry>
+	<entry key="field.quantity">Quantity</entry>
+	<entry key="new.customer">New user</entry>
+	<entry key="new.product">New product</entry>
+	<entry key="new.warehouse">New warehouse</entry>
+	<entry key="new.order">New order</entry>
+	<entry key="shopFull">The shop keeps at most ${max} records of a kind.</entry>
+</properties>

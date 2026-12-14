@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<!--
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<properties>
+	<entry key="title">Tienda: CRUD genérico</entry>
+	<entry key="explanation">Los usuarios, pedidos y productos de una tienda, cada uno en una pestaña, con el mismo CrudPanel genérico: listados, buscados, creados, editados y eliminados. Un pedido nuevo elige su usuario y su producto en autocompletados que los encuentran por nombre o por clave; el más junto a cada uno abre sobre el diálogo del pedido un diálogo que lo crea, y el autocompletado lo elige. El diálogo de un producto tiene su propio más para su almacén, así que los diálogos se apilan tres de fondo; cada uno se cierra solo, volviendo al de debajo. La tienda es la de su sesión.</entry>
+	<entry key="shop">Tienda</entry>
+	<entry key="tab.users">Usuarios</entry>
+	<entry key="tab.orders">Pedidos</entry>
+	<entry key="tab.products">Productos</entry>
+	<entry key="field.name">Nombre</entry>
+	<entry key="field.email">Correo electrónico</entry>
+	<entry key="field.city">Ciudad</entry>
+	<entry key="field.price">Precio</entry>
+	<entry key="field.warehouse">Almacén</entry>
+	<entry key="field.customer">Usuario</entry>
+	<entry key="field.product">Producto</entry>
+	<entry key="field.quantity">Cantidad</entry>
+	<entry key="new.customer">Nuevo usuario</entry>
+	<entry key="new.product">Nuevo producto</entry>
+	<entry key="new.warehouse">Nuevo almacén</entry>
+	<entry key="new.order">Nuevo pedido</entry>
+	<entry key="shopFull">La tienda guarda como mucho ${max} registros de cada tipo.</entry>
+</properties>

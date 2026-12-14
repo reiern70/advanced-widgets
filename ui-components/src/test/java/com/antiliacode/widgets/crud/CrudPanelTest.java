@@ -254,6 +254,23 @@ class CrudPanelTest extends WicketTestCase
 	}
 
 	@Test
+	void createsOnlyInItsDialogWithoutItsTable()
+	{
+		page.tags.setCreatesOnly(true);
+		tester.startPage(page);
+		tester.assertInvisible(page.tags.getTable().getPageRelativePath());
+		page.tags.create(tester.getApplication().newAjaxRequestTarget(page));
+		assertTrue(page.tags.getDialog().isOpen());
+		tester.startPage(page);
+		FormTester form = form(page.tags);
+		form.setValue("fields:name", "work");
+		submit(page.tags, form);
+		assertFalse(page.tags.getDialog().isOpen());
+		assertEquals(List.of("home", "work"), TAGS.texts(Tag::getName));
+		tester.assertInvisible(page.tags.getTable().getPageRelativePath());
+	}
+
+	@Test
 	void searchesTheRecords()
 	{
 		Component field = find(page.notes.getTable(), TextField.class, "text");

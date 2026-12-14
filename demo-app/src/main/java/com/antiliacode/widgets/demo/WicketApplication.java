@@ -98,6 +98,7 @@ import com.antiliacode.widgets.demo.tree.TreeOfLifeResource;
 import com.antiliacode.widgets.demo.resumable.DemoResumableUploads;
 import com.antiliacode.widgets.demo.resumable.ReceiptsResource;
 import com.antiliacode.widgets.demo.resumable.ResumableUploadPage;
+import com.antiliacode.widgets.demo.shop.ShopPage;
 import com.antiliacode.widgets.demo.upload.DemoUploadsFileManager;
 import com.antiliacode.widgets.demo.upload.UploadPage;
 import com.antiliacode.widgets.demo.wizard.WizardPage;
@@ -295,6 +296,7 @@ public class WicketApplication extends WebApplication
 		}
 
 		mountPage("address-book", ContactsPage.class);
+		mountPage("shop", ShopPage.class);
 		mountPage("dynamic-data-table", DynamicDataTablePage.class);
 		mountPage("bean-dynamic-data-table", BeanDynamicDataTablePage.class);
 		mountPage("json-infinite-list", JsonListPage.class);
