@@ -393,4 +393,7 @@
 	<entry key="CrudPanel.stale">Someone changed or deleted this record since you opened it, so it was not saved. Cancel, and open it again.</entry>
 	<entry key="CrudPanel.changed">Not deleted: ${record} was changed since you opened it.</entry>
 	<entry key="CrudPanel.gone">The record is no longer in the list.</entry>
+	<entry key="antilia.sessionGuard.title">Your session is about to end</entry>
+	<entry key="antilia.sessionGuard.message">You will be signed out when the time runs out. Keep your session to go on working.</entry>
+	<entry key="antilia.sessionGuard.keep">Keep my session</entry>
 </properties>

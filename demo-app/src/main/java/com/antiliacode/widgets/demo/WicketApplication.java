@@ -40,10 +40,12 @@ import org.apache.wicket.util.string.Strings;
 
 import com.antiliacode.widgets.ckeditor.CKEditorLibrary;
 import com.antiliacode.widgets.richtext.RichTextFiles;
+import com.antiliacode.widgets.session.SessionGuard;
 import com.antiliacode.widgets.demo.account.Accounts;
 import com.antiliacode.widgets.demo.account.CaptchaImage;
 import com.antiliacode.widgets.demo.account.AdminAuthorization;
 import com.antiliacode.widgets.demo.account.SignInAttempts;
+import com.antiliacode.widgets.demo.account.LoggedOutPage;
 import com.antiliacode.widgets.demo.account.SignInPage;
 import com.antiliacode.widgets.demo.account.UploadGate;
 import com.antiliacode.widgets.demo.admin.AdminPage;
@@ -209,6 +211,8 @@ public class WicketApplication extends WebApplication
 		// the demos make a session each, for everybody: only so many, see VisitorSessions
 		getSessionStore().registerBindListener(visitorSessions);
 		getSessionStore().registerUnboundListener(visitorSessions::ended);
+		// every page warns two minutes before its session ends, and goes to the signed-out page once it ended
+		SessionGuard.endingAt(LoggedOutPage.class).install(this);
 		getRequestCycleListeners().add(visitorSessions);
 		mountResource(AliveResource.PATH, AliveResource.REFERENCE);
 		// files only from a session that showed there is a person
@@ -330,6 +334,7 @@ public class WicketApplication extends WebApplication
 		mountPage("modal-dialog", ModalDialogPage.class);
 		mountPage("notifications", NotificationsPage.class);
 		mountPage("sign-in", SignInPage.class);
+		mountPage("logged-out", LoggedOutPage.class);
 		mountPage("admin", AdminPage.class);
 		mountPage("not-found", NotFoundPage.class);
 		// what search engines ask for

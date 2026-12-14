@@ -15,6 +15,7 @@ compile time. The pages of the demo and its deployment are left out.
 
 What 11.0.0-RC12 has, and:
 
+- `SessionGuard`, installed once on the application, pushes the end of a session to its pages, warns before it in a dialog with a count-down that keeps the session, holds it while files go, and sends the browser to the application's page; `SessionGuard.switchOff(page)` (#325, reiern70/bails#793).
 - `CrudPanel` can only create, in its dialog without its table, for a dialog over another one, and its new record's title is `newTitle()` (#259, reiern70/bails#536).
 - A resizable table as wide as its parent stays so after a column is stretched, its empty last cell taking what the columns leave, at least 48 pixels (#322).
 - `@antilia/rendered`'s dialog draws a cross that is a link, `<a class="modal-dialog-close" href>`, as it draws a button, not underlined (reiern70/bails#327).

@@ -393,4 +393,7 @@
 	<entry key="CrudPanel.stale">Jemand hat diesen Datensatz geändert oder gelöscht, seit Sie ihn geöffnet haben, daher wurde er nicht gespeichert. Brechen Sie ab und öffnen Sie ihn erneut.</entry>
 	<entry key="CrudPanel.changed">Nicht gelöscht: ${record} wurde geändert, seit Sie ihn geöffnet haben.</entry>
 	<entry key="CrudPanel.gone">Der Datensatz ist nicht mehr in der Liste.</entry>
+	<entry key="antilia.sessionGuard.title">Ihre Sitzung läuft gleich ab</entry>
+	<entry key="antilia.sessionGuard.message">Sie werden abgemeldet, wenn die Zeit abläuft. Behalten Sie Ihre Sitzung, um weiterzuarbeiten.</entry>
+	<entry key="antilia.sessionGuard.keep">Sitzung behalten</entry>
 </properties>

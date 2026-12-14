@@ -1,0 +1,34 @@
+{
+	"settings": {
+		"url": "/app/antilia/session",
+		"end": "/app/logged-out",
+		"seconds": 300,
+		"warning": {
+			"seconds": 60,
+			"title": "Your session is about to end",
+			"message": "<b>Soon</b>",
+			"keep": "Keep my session"
+		}
+	},
+	"read": {
+		"url": "/app/antilia/session",
+		"end": "/app/logged-out",
+		"seconds": 300,
+		"warning": {
+			"seconds": 60,
+			"title": "Your session is about to end",
+			"message": "<b>Soon</b>",
+			"keep": "Keep my session"
+		}
+	},
+	"refused": [
+		{ "url": "//evil.example/session", "end": "/app/logged-out", "seconds": 300 },
+		{ "url": "/app/antilia/session", "end": "https://evil.example/", "seconds": 300 },
+		{ "url": "/app/antilia/session", "end": "/app/logged-out", "seconds": 0 }
+	],
+	"answers": {
+		"near": { "left": 60 },
+		"kept": { "left": 300 },
+		"ended": { "redirect": "/app/logged-out" }
+	}
+}

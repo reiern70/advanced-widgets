@@ -393,4 +393,7 @@
 	<entry key="CrudPanel.stale">Alguien cambió o borró este registro desde que lo abrió, así que no se guardó. Cancele y ábralo de nuevo.</entry>
 	<entry key="CrudPanel.changed">No borrado: ${record} cambió desde que lo abrió.</entry>
 	<entry key="CrudPanel.gone">El registro ya no está en la lista.</entry>
+	<entry key="antilia.sessionGuard.title">Tu sesión está a punto de terminar</entry>
+	<entry key="antilia.sessionGuard.message">Se cerrará tu sesión cuando acabe el tiempo. Mantén tu sesión para seguir trabajando.</entry>
+	<entry key="antilia.sessionGuard.keep">Mantener mi sesión</entry>
 </properties>

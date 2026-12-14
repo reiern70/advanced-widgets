@@ -30,6 +30,8 @@ export { DEFAULT_STATE_EVENTS, EditorEventHandlers, NO_STATE_EVENTS, sendEditorS
 export type { DelayedEditorEventHandler, EditorEventFunction, EditorEventHandler, EditorEvents,
 	EditorEventSend } from './editor-events.js';
 export { findJsonError } from './json-error.js';
+export { countDown, DIALOG_CLASS, GuardDialog, ownPath, readSettings, SessionGuardWatch } from './session-guard.js';
+export type { GuardSettings, GuardWarning } from './session-guard.js';
 export type { JsonError, JsonProblem } from './json-error.js';
 export { MARKDOWN_PREVIEW_CLASSES, MarkdownPreview, markdownPreview,
 	renderMarkdown } from './markdown-preview.js';

@@ -115,12 +115,13 @@ describe('the build for Bails', () => {
 		}
 	});
 
-	test('carries the client types, and a fixture of each widget with a module and of the rows of a table', () => {
+	test('carries the client types, and a fixture of each widget with a module, of the rows of a table and of the session guard', () => {
 		const fixtures = [...files.keys()].filter((file) => file.startsWith('fixtures/')).sort();
 
 		expect(manifest.fixtures).toEqual(fixtures);
 		expect(fixtures).toEqual(
-			[...WIDGETS.filter(({ script }) => script !== false).map(({ name }) => name), 'data-table-rows']
+			[...WIDGETS.filter(({ script }) => script !== false).map(({ name }) => name), 'data-table-rows',
+				'session-guard']
 				.map((name) => `fixtures/${name}.json`)
 				.sort()
 		);

@@ -83,6 +83,7 @@ const SCRIPTS = [
 	['src/wicket/rich-text-editor.ts', 'com/antiliacode/widgets/richtext/antilia-rich-text-editor.js'],
 	['src/wicket/rich-text-highlight.ts',
 		'com/antiliacode/widgets/richtext/antilia-rich-text-highlight.js'],
+	['src/wicket/session-guard.ts', 'com/antiliacode/widgets/session/antilia-session-guard.js'],
 	['src/wicket/scrollbar.ts', 'com/antiliacode/widgets/scrollbar/antilia-scrollbar.js'],
 	['src/wicket/split-panel.ts', 'com/antiliacode/widgets/split/antilia-split-panel.js'],
 	['src/wicket/tabs.ts', 'com/antiliacode/widgets/tabs/antilia-tabs.js'],
