@@ -43,6 +43,7 @@ import org.apache.wicket.util.tester.TagTester;
 import org.apache.wicket.util.tester.WicketTestCase;
 import org.junit.jupiter.api.Test;
 
+import com.antiliacode.widgets.CallbackUrls;
 import com.antiliacode.widgets.dynamicdatatable.Jackson2JsonSerializer;
 import com.antiliacode.widgets.dynamicdatatable.JsonSerializers;
 import com.github.openjson.JSONArray;
@@ -312,6 +313,17 @@ class AutocompleteTest extends WicketTestCase
 		tester.getRequest().setParameter("action", action);
 		tester.getRequest().setParameter("id", id);
 		tester.executeBehavior(page.single.getBehaviors(AjaxEventBehavior.class).get(0));
+	}
+
+	@Test
+	void itsSuggestionsUrlHasNoRenderCountThatAReloadMakesStale()
+	{
+		TestPage page = new TestPage();
+		tester.startPage(page);
+
+		String suggestions = page.single.getBehaviors(AbstractAjaxBehavior.class).get(0)
+			.getCallbackUrl().toString();
+		assertNull(CallbackUrls.renderCountOf(suggestions), suggestions);
 	}
 
 	@Test

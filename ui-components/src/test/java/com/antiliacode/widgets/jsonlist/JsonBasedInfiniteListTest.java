@@ -38,6 +38,7 @@ import org.apache.wicket.util.tester.WicketTestCase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.antiliacode.widgets.CallbackUrls;
 import com.antiliacode.widgets.dynamicdatatable.BaseDynamicDataTable.BodyHeightUnits;
 import com.antiliacode.widgets.dynamicdatatable.IDynamicDataProvider;
 import com.antiliacode.widgets.dynamicdatatable.JacksonJsonSerializer;
@@ -78,6 +79,13 @@ class JsonBasedInfiniteListTest extends WicketTestCase
 		tester.assertContains(Pattern.quote("\"m\":\"POST\""));
 		tester.assertContains(Pattern.quote("\"end\":\"All ${count} shown\""));
 		tester.assertContainsNot(Pattern.quote("\"height\""));
+	}
+
+	@Test
+	void itsItemsUrlHasNoRenderCountThatAReloadMakesStale()
+	{
+		String items = dataBehavior().getCallbackUrl().toString();
+		assertNull(CallbackUrls.renderCountOf(items), items);
 	}
 
 	@Test

@@ -31,6 +31,7 @@ import org.apache.wicket.util.tester.WicketTestCase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.antiliacode.widgets.CallbackUrls;
 import com.antiliacode.widgets.dynamicdatatable.BaseDynamicDataTable.BodyHeightUnits;
 import com.antiliacode.widgets.jsonlist.IItemAction;
 import com.antiliacode.widgets.table.ResizableColumnsBehavior.Mode;
@@ -84,6 +85,13 @@ class JsonBasedTreeTest extends WicketTestCase
 		tester.assertContains(Pattern.quote("\"expanded\":[\"docs\"]"));
 		tester.assertContains(Pattern.quote("\"selected\":\"readme\""));
 		tester.assertContains(Pattern.quote("\"children\":[{\"key\":\"src\",\"leaf\":false"));
+	}
+
+	@Test
+	void itsNodesUrlHasNoRenderCountThatAReloadMakesStale()
+	{
+		String nodes = dataBehavior().getCallbackUrl().toString();
+		assertNull(CallbackUrls.renderCountOf(nodes), nodes);
 	}
 
 	@Test
