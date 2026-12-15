@@ -49,6 +49,7 @@ import org.apache.wicket.util.tester.WicketTestCase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.antiliacode.widgets.CallbackUrls;
 import com.antiliacode.widgets.progress.ProgressBar;
 import com.github.openjson.JSONObject;
 
@@ -151,6 +152,23 @@ class DynamicDataTableTest extends WicketTestCase
 				"{\"key\":\"2\",\"number\":2,\"selected\":false," +
 				"\"data\":{\"id\":\"2\",\"name\":\"Linus\"}}]," +
 				"\"itemCount\":2,\"currentPage\":0}",
+			tester.getLastResponseAsString());
+	}
+
+	@Test
+	void servesItsRowsToThePageRenderedAgainBeforeTheyArrived()
+	{
+		String rows = dataBehavior().getCallbackUrl().toString();
+		assertNull(CallbackUrls.renderCountOf(rows), rows);
+
+		// a reload renders the same page again, which counts one render more
+		tester.startPage(table.getPage());
+		tester.getRequest().setMethod("GET");
+		tester.executeUrl(rows);
+
+		assertEquals("application/json",
+			tester.getLastResponse().getContentType().split(";")[0]);
+		assertTrue(tester.getLastResponseAsString().startsWith("{\"rows\":[{\"key\":\"1\""),
 			tester.getLastResponseAsString());
 	}
 

@@ -660,6 +660,13 @@ public abstract class AbstractAutocomplete<T, M> extends FormComponent<M>
 	{
 		private static final long serialVersionUID = 1L;
 
+		/** Answers JSON, not the page: no render count in its URL to go stale on a reload. */
+		@Override
+		public boolean rendersPage()
+		{
+			return false;
+		}
+
 		@Override
 		public void onRequest()
 		{
