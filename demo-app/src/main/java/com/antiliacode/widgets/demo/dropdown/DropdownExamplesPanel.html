@@ -27,6 +27,11 @@
 			<h3><wicket:message key="disabledTitle"/></h3>
 			<label class="dropdown-demo__field"><wicket:message key="size"/> <select wicket:id="disabled"></select></label>
 		</section>
+		<section wicket:id="categoryBox">
+			<h3><wicket:message key="createTitle"/></h3>
+			<label class="dropdown-demo__field"><wicket:message key="category"/> <select wicket:id="category"></select></label>
+			<p wicket:id="categoryChosen" class="dropdown-demo__category">[category]</p>
+		</section>
 		<p><button type="submit" class="dropdown-demo__send"><wicket:message key="send"/></button></p>
 	</form>
 	<p wicket:id="choices" class="dropdown-demo__choices">[choices]</p>

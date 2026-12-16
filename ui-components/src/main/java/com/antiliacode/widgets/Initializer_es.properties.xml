@@ -40,6 +40,7 @@
 	<entry key="Dropdown.noMatch">Sin resultados</entry>
 	<entry key="Dropdown.more">+{0} más</entry>
 	<entry key="Dropdown.remove">Quitar {0}</entry>
+	<entry key="Dropdown.create">Crear «{0}»</entry>
 	<entry key="Palette.availableTitle">Disponibles</entry>
 	<entry key="Palette.selectedTitle">Seleccionados</entry>
 	<entry key="Palette.add">Añadir</entry>

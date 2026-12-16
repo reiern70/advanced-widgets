@@ -29,6 +29,11 @@
 	<entry key="nothing">nada</entry>
 	<entry key="choices">Talla {0}, país {1}; conocimientos: {2}; idiomas: {3}.</entry>
 	<entry key="sent">Enviado: {0}</entry>
+	<entry key="createTitle">Crear desde el filtro</entry>
+	<entry key="category">Categoría</entry>
+	<entry key="category.new">+ Nueva categoría…</entry>
+	<entry key="category.create">Crear la categoría «{0}»</entry>
+	<entry key="category.chosen">Categoría: {0} ({1} categorías).</entry>
 	<entry key="skill.java">Java</entry>
 	<entry key="skill.wicket">Apache Wicket</entry>
 	<entry key="skill.javascript">JavaScript</entry>

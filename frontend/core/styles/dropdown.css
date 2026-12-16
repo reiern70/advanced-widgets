@@ -232,6 +232,11 @@
 	font-style: italic;
 }
 
+/* the option that creates what was typed in the filter */
+.antilia-dropdown-option[data-create] {
+	color: var(--antilia-theme-primary-text, var(--antilia-theme-primary, #1d4ed8));
+}
+
 /* the check box of an option of a multiple drop-down */
 .antilia-dropdown-check {
 	flex: none;

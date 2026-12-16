@@ -29,6 +29,12 @@
  * scrolls: in the top layer where the browser has popovers, fixed to the place of the button
  * otherwise. It follows the button as the page scrolls, and opens upwards when there is more room
  * above. The optgroups of the select are drawn as groups, with their label.
+ *
+ * An option of a single select may be its create option, <option data-create="Create &quot;{0}&quot;">:
+ * the filter, which such a drop-down always has, leaves it out. With nothing typed it shows its own
+ * text; with a text typed it offers to create that text, the template with the text for {0}, unless
+ * an option is called so already. Chosen with a text, its value is posted with the text after
+ * CREATE_SEPARATOR, so a form or an Ajax request on the select tells the server what to create.
  */
 
 import { Chips } from './chips.js';
@@ -57,6 +63,15 @@ export interface DropdownOptions {
 }
 
 const WRAPPER_CLASS = 'antilia-dropdown';
+
+/**
+ * What separates the value of the create option from the text typed in the filter, in the value it
+ * is posted with: the unit separator, which no one types.
+ */
+export const CREATE_SEPARATOR = '\u001f';
+
+/** The template of the create option, when its data-create attribute is empty. */
+const CREATE_TEXT = 'Create "{0}"';
 
 /** The chosen options a multiple drop-down shows in its button before it shows '+n'. */
 const MAX_CHIPS = 3;
@@ -131,6 +146,9 @@ export class Dropdown {
 	groups: HTMLLIElement[] = [];
 
 	active: HTMLLIElement | null = null;
+
+	/** The item of the create option, if the select has one. */
+	createItem: HTMLLIElement | null = null;
 
 	/** Whether the wrapper was made by the drop-down, and is taken away again by destroy(). */
 	private ownWrapper = false;
@@ -341,7 +359,10 @@ export class Dropdown {
 				this.toggle.removeAttribute(name);
 			}
 		}
-		const withFilter = this.select.options.length >= this.threshold();
+		const creating = this.multiple ? null : Array.from(this.select.options)
+			.find((option) => option.hasAttribute('data-create')) ?? null;
+		// the filter is where the name of what is created is typed
+		const withFilter = this.select.options.length >= this.threshold() || creating !== null;
 		if (withFilter && !this.filter) {
 			this.filter = create('input', this.look, 'dropdown-filter');
 			this.filter.type = 'search';
@@ -362,6 +383,7 @@ export class Dropdown {
 		this.items = [];
 		this.groups = [];
 		this.active = null;
+		this.createItem = null;
 		let optgroup: HTMLOptGroupElement | null = null;
 		let parent: HTMLElement = this.list;
 		Array.from(this.select.options).forEach((option, index) => {
@@ -384,6 +406,12 @@ export class Dropdown {
 			}
 			if (option.value === '' && !this.multiple) {
 				toggleParts(item, this.look, true, 'dropdown-option-none');
+			}
+			if (option === creating) {
+				// the value it has without a text, kept when a text was posted with it
+				option.dataset.createValue ??= option.value;
+				item.dataset.create = '';
+				this.createItem = item;
 			}
 			parent.appendChild(item);
 			this.items.push(item);
@@ -660,16 +688,41 @@ export class Dropdown {
 		}
 	}
 
+	/**
+	 * @returns the text typed in the filter, without the spaces around it
+	 */
+	typed(): string {
+		return (this.filter?.value ?? '').trim();
+	}
+
 	private applyFilter(): void {
-		const text = (this.filter?.value ?? '').trim().toLowerCase();
+		const typed = this.typed();
+		const text = typed.toLowerCase();
 		let shown = 0;
+		let named = false;
 		this.items.forEach((item) => {
-			const match = !text || (item.textContent ?? '').toLowerCase().includes(text);
+			if (item === this.createItem) {
+				return;
+			}
+			const content = (item.textContent ?? '').toLowerCase();
+			const match = !text || content.includes(text);
+			named ||= Boolean(text) && content.trim() === text;
 			item.hidden = !match;
 			if (match) {
 				shown++;
 			}
 		});
+		if (this.createItem) {
+			// offers to create what was typed, unless an option is called so
+			const option = this.optionOf(this.createItem);
+			const template = option.dataset.create || CREATE_TEXT;
+			this.createItem.lastElementChild!.textContent = text ?
+				template.split('{0}').join(typed) : option.text;
+			this.createItem.hidden = named;
+			if (!named) {
+				shown++;
+			}
+		}
 		this.empty.hidden = shown > 0;
 		// a group none of whose options match is hidden with its label
 		this.groups.forEach((group) => {
@@ -765,7 +818,15 @@ export class Dropdown {
 		}
 		const option = this.optionOf(item);
 		let changed: boolean;
-		if (this.multiple) {
+		if (item === this.createItem) {
+			// the text typed goes with its value, and choosing it again with another is a change
+			const typed = this.typed();
+			const value = option.dataset.createValue ?? option.value;
+			option.value = typed ? value + CREATE_SEPARATOR + typed : value;
+			option.selected = true;
+			changed = true;
+			this.close(true);
+		} else if (this.multiple) {
 			option.selected = !option.selected;
 			changed = true;
 			this.activate(item, false);

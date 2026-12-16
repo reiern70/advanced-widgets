@@ -139,6 +139,28 @@ class DropdownBrowserTest extends JettyTestCase
 
 	@ParameterizedTest
 	@EnumSource(SeleniumBrowser.class)
+	void createsTheCategoryTypedInTheFilter(SeleniumBrowser browser)
+	{
+		open(browser);
+		String name = "categoryBox:category";
+
+		toggle(name).click();
+		WebElement filter = wrapper(name).findElement(By.cssSelector(".antilia-dropdown-filter"));
+		filter.sendKeys("Stationery");
+		assertEquals(List.of("Create the category \"Stationery\""), shown(name));
+		assertFalse(wrapper(name).findElement(By.cssSelector(".antilia-dropdown-empty")).isDisplayed());
+		filter.sendKeys(Keys.ENTER);
+
+		wait.until(d -> category().equals("Category: Stationery (6 categories)."));
+		assertEquals("Stationery", toggle(name).getText());
+
+		toggle(name).click();
+		wrapper(name).findElement(By.cssSelector(".antilia-dropdown-filter")).sendKeys("stationery");
+		assertEquals(List.of("Stationery"), shown(name), "no offer to create what is there");
+	}
+
+	@ParameterizedTest
+	@EnumSource(SeleniumBrowser.class)
 	void doesNotOpenWhenDisabled(SeleniumBrowser browser)
 	{
 		open(browser);
@@ -181,6 +203,19 @@ class DropdownBrowserTest extends JettyTestCase
 		return wrapper(name).findElements(By.cssSelector(".antilia-chip")).stream()
 			.map(WebElement::getText)
 			.toList();
+	}
+
+	private List<String> shown(String name)
+	{
+		return wrapper(name).findElements(By.cssSelector(".antilia-dropdown-option:not([hidden])"))
+			.stream()
+			.map(WebElement::getText)
+			.toList();
+	}
+
+	private String category()
+	{
+		return driver.findElement(By.cssSelector(".dropdown-demo__category")).getText();
 	}
 
 	private String choices()

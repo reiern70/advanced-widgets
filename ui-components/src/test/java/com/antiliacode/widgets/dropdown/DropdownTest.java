@@ -15,6 +15,7 @@ package com.antiliacode.widgets.dropdown;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -29,6 +30,8 @@ import org.apache.wicket.ajax.form.AjaxFormComponentUpdatingBehavior;
 import org.apache.wicket.markup.IMarkupResourceStreamProvider;
 import org.apache.wicket.markup.html.WebPage;
 import org.apache.wicket.markup.html.form.Form;
+import org.apache.wicket.markup.html.form.FormComponent;
+import org.apache.wicket.markup.html.form.validation.AbstractFormValidator;
 import org.apache.wicket.model.Model;
 import org.apache.wicket.util.resource.IResourceStream;
 import org.apache.wicket.util.resource.StringResourceStream;
@@ -149,6 +152,94 @@ class DropdownTest extends WicketTestCase
 
 		assertEquals("Banana", page.single.getModelObject());
 		assertEquals(1, page.changes);
+	}
+
+	@Test
+	void marksTheCreateChoiceWithItsText()
+	{
+		TestPage page = new TestPage();
+		page.single.setChoices(List.of("Apple", "Banana", "+ New fruit"));
+		page.single.setCreateChoice("+ New fruit");
+		tester.startPage(page);
+
+		String body = tester.getLastResponseAsString();
+		assertTrue(body.contains("data-create=\"Create &quot;{0}&quot;\">+ New fruit</option>"), body);
+		assertEquals(1, body.split("data-create", -1).length - 1, body);
+
+		tester.getSession().setLocale(Locale.GERMAN);
+		page.single.setCreateText(null);
+		tester.startPage(page);
+		tester.assertContains("data-create=\"„\\{0\\}“ anlegen\"");
+
+		page.single.setCreateText(Model.of("Add <{0}>"));
+		tester.startPage(page);
+		tester.assertContains("data-create=\"Add &lt;\\{0\\}&gt;\"");
+	}
+
+	@Test
+	void readsTheTextTypedWithTheCreateChoice()
+	{
+		TestPage page = new TestPage();
+		page.single.setChoices(List.of("Apple", "Banana", "+ New fruit"));
+		page.single.setCreateChoice("+ New fruit");
+		List<String> created = new ArrayList<>();
+		page.single.add(new AjaxFormComponentUpdatingBehavior("change")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onUpdate(AjaxRequestTarget target)
+			{
+				created.add(page.single.getModelObject() + ":" + page.single.getCreatedText());
+			}
+		});
+		tester.startPage(page);
+
+		tester.newFormTester("form", false).setValue("single", "2\u001f  Cherry pie ");
+		tester.executeAjaxEvent(page.single, "change");
+		tester.newFormTester("form", false).setValue("single", "2");
+		tester.executeAjaxEvent(page.single, "change");
+		tester.newFormTester("form", false).setValue("single", "2\u001f ");
+		tester.executeAjaxEvent(page.single, "change");
+		tester.newFormTester("form", false).select("single", 1);
+		tester.executeAjaxEvent(page.single, "change");
+
+		assertEquals(List.of("+ New fruit:Cherry pie", "+ New fruit:null", "+ New fruit:null",
+			"Banana:null"), created);
+		assertNull(page.single.getCreatedText(), "forgotten after the request");
+	}
+
+	@Test
+	void readsTheTextTypedWithTheCreateChoiceInAFormPost()
+	{
+		TestPage page = new TestPage();
+		page.single.setChoices(List.of("Apple", "+ New fruit"));
+		page.single.setCreateChoice("+ New fruit");
+		List<String> created = new ArrayList<>();
+		page.form.add(new AbstractFormValidator()
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public FormComponent<?>[] getDependentFormComponents()
+			{
+				return null;
+			}
+
+			@Override
+			public void validate(Form<?> form)
+			{
+				created.add(page.single.getCreatedText());
+			}
+		});
+		tester.startPage(page);
+
+		FormTester form = tester.newFormTester("form");
+		form.setValue("single", "1\u001fDate");
+		form.submit();
+
+		assertEquals("+ New fruit", page.single.getModelObject());
+		assertEquals(List.of("Date"), created);
 	}
 
 	@Test
