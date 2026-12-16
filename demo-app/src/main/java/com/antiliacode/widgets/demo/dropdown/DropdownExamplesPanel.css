@@ -61,6 +61,12 @@
 	background: var(--surface);
 }
 
+/* the category chosen or created from the filter */
+.dropdown-demo__category {
+	margin: 0;
+	font-size: 14px;
+}
+
 /* the unit of measure chosen in a dialog, below the form of the drop-down page */
 .dropdown-demo__dialog {
 	display: flex;

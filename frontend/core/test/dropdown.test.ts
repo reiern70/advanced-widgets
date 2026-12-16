@@ -14,7 +14,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ANTILIA_LOOK, Dropdown, dropdown, Scrollbar, setHost, standaloneHost, type Host } from '../src/index.js';
+import { ANTILIA_LOOK, CREATE_SEPARATOR, Dropdown, dropdown, Scrollbar, setHost, standaloneHost, type Host } from '../src/index.js';
 
 const FRUITS = ['Apple', 'Banana', 'Cherry'];
 
@@ -125,6 +125,80 @@ describe('Dropdown', () => {
 
 	it('has no filter below the threshold', () => {
 		expect(new Dropdown(select()).filter).toBeNull();
+	});
+
+	function creating(): Dropdown {
+		page('<select id="s"><option value="">None</option><option value="a">Apple</option>' +
+			'<option value="b">Banana</option>' +
+			'<option value="new" data-create="Create &quot;{0}&quot;">+ New fruit…</option></select>');
+		return new Dropdown(document.getElementById('s') as HTMLSelectElement, { noMatch: 'Nothing' });
+	}
+
+	function type(instance: Dropdown, text: string): void {
+		instance.filter!.value = text;
+		instance.filter!.dispatchEvent(new Event('input'));
+	}
+
+	it('keeps its create option out of the filter, offering to create what was typed', () => {
+		const instance = creating();
+
+		expect(instance.filter).not.toBeNull();
+		expect(instance.createItem?.hasAttribute('data-create')).toBe(true);
+		instance.open();
+		expect(texts(instance)).toEqual(['None', 'Apple', 'Banana', '+ New fruit…']);
+
+		type(instance, 'an');
+		expect(texts(instance)).toEqual(['Banana', 'Create "an"']);
+		type(instance, ' Cherry $& ');
+		expect(texts(instance)).toEqual(['Create "Cherry $&"']);
+		expect(instance.empty.hidden).toBe(true);
+		type(instance, 'banana');
+		expect(texts(instance)).toEqual(['Banana']);
+		type(instance, '');
+		expect(texts(instance)).toEqual(['None', 'Apple', 'Banana', '+ New fruit…']);
+	});
+
+	it('posts the text typed with the value of its create option, and changes on each', () => {
+		const instance = creating();
+		const element = instance.select;
+		let changes = 0;
+		element.addEventListener('change', () => changes++);
+
+		instance.open();
+		type(instance, 'Cherry');
+		key(instance.filter!, 'Enter');
+		expect(element.value).toBe('new' + CREATE_SEPARATOR + 'Cherry');
+		expect(instance.isOpen()).toBe(false);
+		expect(instance.toggle.textContent).toBe('+ New fruit…');
+
+		instance.open();
+		type(instance, 'Date');
+		key(instance.filter!, 'Enter');
+		expect(element.value).toBe('new' + CREATE_SEPARATOR + 'Date');
+
+		instance.open();
+		instance.choose(instance.createItem!);
+		expect(element.value).toBe('new');
+		expect(changes).toBe(3);
+
+		instance.refresh();
+		instance.open();
+		type(instance, 'Fig');
+		instance.choose(instance.createItem!);
+		expect(element.value).toBe('new' + CREATE_SEPARATOR + 'Fig');
+	});
+
+	it('has the default text of a create option without its own, and none in a multiple select', () => {
+		page('<select id="s"><option>Apple</option><option data-create>New</option></select>');
+		const single = new Dropdown(document.getElementById('s') as HTMLSelectElement);
+		single.open();
+		type(single, 'Kiwi');
+		expect(texts(single)).toEqual(['Create "Kiwi"']);
+
+		page('<select id="m" multiple><option>Apple</option><option data-create>New</option></select>');
+		const multiple = new Dropdown(document.getElementById('m') as HTMLSelectElement);
+		expect(multiple.createItem).toBeNull();
+		expect(multiple.filter).toBeNull();
 	});
 
 	it('toggles options of a multiple select and shows them as chips', () => {

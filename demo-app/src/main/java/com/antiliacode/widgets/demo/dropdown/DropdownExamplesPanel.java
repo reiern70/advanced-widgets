@@ -19,10 +19,12 @@ import java.util.Locale;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.apache.wicket.Component;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.ajax.form.AjaxFormComponentUpdatingBehavior;
 import org.apache.wicket.markup.head.CssHeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
+import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.form.ChoiceRenderer;
 import org.apache.wicket.markup.html.form.Form;
@@ -74,6 +76,18 @@ public class DropdownExamplesPanel extends Panel
 	private List<String> languages = new ArrayList<>();
 
 	private String disabled = "M";
+
+	/** The choice of the categories that creates one, out of the categories. */
+	static final String NEW_CATEGORY = "\u0000new";
+
+	/** The categories, to which the one typed in the filter is added. */
+	private final List<String> categories = new ArrayList<>(List.of("Books", "Garden", "Kitchen",
+		"Music", "Toys"));
+
+	private String category = "Books";
+
+	/** The category chosen before the create choice, kept when nothing was typed. */
+	private String lastCategory = category;
 
 	/**
 	 * @param id
@@ -128,6 +142,61 @@ public class DropdownExamplesPanel extends Panel
 
 		form.add(new Dropdown<>("disabled", new PropertyModel<>(this, "disabled"), SIZES)
 			.setEnabled(false));
+
+		form.add(categoryChoice());
+	}
+
+	/**
+	 * @return the categories, whose last choice creates the category typed in the filter
+	 */
+	private Component categoryChoice()
+	{
+		WebMarkupContainer box = new WebMarkupContainer("categoryBox");
+		box.setOutputMarkupId(true);
+		IModel<List<String>> choices = () -> {
+			List<String> all = new ArrayList<>(categories);
+			all.add(NEW_CATEGORY);
+			return all;
+		};
+		Dropdown<String> choice = new Dropdown<>("category", new PropertyModel<>(this, "category"),
+			choices, new ChoiceRenderer<>()
+			{
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public Object getDisplayValue(String category)
+				{
+					return NEW_CATEGORY.equals(category) ? getString("category.new") : category;
+				}
+			});
+		choice.setCreateChoice(NEW_CATEGORY).setCreateText(new ResourceModel("category.create"));
+		choice.add(new AjaxFormComponentUpdatingBehavior("change")
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void onUpdate(AjaxRequestTarget target)
+			{
+				if (NEW_CATEGORY.equals(category))
+				{
+					// the category typed, or the one already called so; nothing typed, the one before
+					String typed = choice.getCreatedText();
+					category = typed == null ? lastCategory : categories.stream()
+						.filter(typed::equalsIgnoreCase)
+						.findFirst()
+						.orElseGet(() -> {
+							categories.add(typed);
+							return typed;
+						});
+				}
+				lastCategory = category;
+				target.add(box);
+			}
+		});
+		box.add(choice);
+		box.add(new Label("categoryChosen", () -> new StringResourceModel("category.chosen", this)
+			.setParameters(category, categories.size()).getString()));
+		return box;
 	}
 
 	private static <C extends FormComponent<?>> C reportChanges(C choice, Label choices)

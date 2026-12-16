@@ -40,6 +40,7 @@
 	<entry key="Dropdown.noMatch">Keine Treffer</entry>
 	<entry key="Dropdown.more">+{0} weitere</entry>
 	<entry key="Dropdown.remove">{0} entfernen</entry>
+	<entry key="Dropdown.create">„{0}“ anlegen</entry>
 	<entry key="Palette.availableTitle">Verfügbar</entry>
 	<entry key="Palette.selectedTitle">Ausgewählt</entry>
 	<entry key="Palette.add">Hinzufügen</entry>

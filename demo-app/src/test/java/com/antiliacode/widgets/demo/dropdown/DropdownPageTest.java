@@ -33,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.antiliacode.widgets.demo.WicketApplication;
+import com.antiliacode.widgets.dropdown.Dropdown;
 import com.antiliacode.widgets.modal.Modal;
 import com.github.openjson.JSONArray;
 import com.github.openjson.JSONObject;
@@ -213,6 +214,37 @@ class DropdownPageTest
 			}
 		}
 		assertEquals(GROUPS, groups);
+	}
+
+	@Test
+	void createsTheCategoryTypedInTheFilter()
+	{
+		String path = "themed:examples:form:categoryBox:category";
+		String select = select("category");
+		assertTrue(select.contains("data-create=\"Create the category &quot;{0}&quot;\">" +
+			"+ New category…</option>"), select);
+		@SuppressWarnings("unchecked")
+		Dropdown<String> category = (Dropdown<String>)tester.getComponentFromLastRenderedPage(path);
+		choose(category, "5\u001fStationery");
+		tester.assertContains("Category: Stationery \\(6 categories\\)\\.");
+		assertEquals("Stationery", category.getModelObject());
+
+		// the create choice is now the seventh: without a text, the category stays
+		choose(category, "6\u001f");
+		tester.assertContains("Category: Stationery \\(6 categories\\)\\.");
+
+		choose(category, "6\u001fmusic");
+		tester.assertContains("Category: Music \\(6 categories\\)\\.");
+		assertTrue(select("category").contains(">Stationery</option>"));
+	}
+
+	/**
+	 * Sends a value of the category's select as its change does.
+	 */
+	private void choose(Dropdown<?> category, String value)
+	{
+		tester.newFormTester("themed:examples:form", false).setValue("categoryBox:category", value);
+		tester.executeAjaxEvent(category, "change");
 	}
 
 	/**
