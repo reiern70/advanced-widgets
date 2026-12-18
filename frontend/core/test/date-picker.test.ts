@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DateFormat, DatePicker, datePicker, daysInMonth, firstDayOfWeek, formatIso,
 	parseIso } from '../src/index.js';
+import { modifiedFields } from '../src/unsaved.js';
 
 function page(html: string): void {
 	document.body.innerHTML = html;
@@ -53,6 +54,17 @@ beforeEach(() => {
 afterEach(() => {
 	vi.useRealTimers();
 	document.body.innerHTML = '';
+});
+
+describe('changes not saved', () => {
+	it('counts the input, not the fields the picker shows', () => {
+		const element = input('', '2026-10-09T14:30');
+		const picker = new DatePicker(element, { time: true });
+		const form = document.getElementById('f')!;
+		expect(modifiedFields(form)).toBeNull();
+		type(picker, '2026-10-10 10:00');
+		expect(modifiedFields(form)).toEqual([element]);
+	});
 });
 
 describe('ISO text', () => {

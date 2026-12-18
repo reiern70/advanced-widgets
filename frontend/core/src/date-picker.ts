@@ -46,6 +46,7 @@
 import { onRemoving, type Unsubscribe } from './host.js';
 import { Layer, type RaisedElement } from './layer.js';
 import { lookOf, partClasses, toggleParts, type Look, type LookPart } from './look.js';
+import { MODIFIED_ATTRIBUTE } from './unsaved.js';
 
 /**
  * The texts of a date picker, the locale it follows and the dates it takes.
@@ -554,6 +555,8 @@ export class DatePicker {
 		this.field.id = this.id + '-text';
 		this.field.autocomplete = 'off';
 		this.field.spellcheck = false;
+		// the input shows the changes: a tab or a window must not count this field, set by script
+		this.field.setAttribute(MODIFIED_ATTRIBUTE, 'false');
 		box.appendChild(this.field);
 		this.toggle = button(this.css('datepicker-toggle'));
 		this.toggle.setAttribute('aria-haspopup', 'dialog');
@@ -565,6 +568,7 @@ export class DatePicker {
 
 		this.popup = create('div', this.css('datepicker-popup'));
 		this.popup.id = this.id + '-calendar';
+		this.popup.setAttribute(MODIFIED_ATTRIBUTE, 'false');
 		this.popup.setAttribute('role', 'dialog');
 		this.popup.hidden = true;
 		const header = create('div', this.css('datepicker-header'));

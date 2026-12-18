@@ -15,6 +15,8 @@ compile time. The pages of the demo and its deployment are left out.
 
 What 11.0.0-RC11 has, and:
 
+- A date picker in a tab or a window no longer marks it as changed with nothing touched (#336):
+  the text field it shows, and those of its popup, do not count; its input does.
 - The `DataTable` of React and Svelte keeps the rows selected when its columns are chosen or moved
   (#190), as it does while paging; it forgot them, without telling the application.
 - `deselect(keys)` of the `DataTable` of React and Svelte (#191) deselects rows, shown or not, such
