@@ -1523,6 +1523,80 @@ describe('a table of a row template', () => {
 		expect(fetch).not.toHaveBeenCalled();
 	});
 
+	it('keeps the elements of a row of the call, as a row written anew', () => {
+		page(templated('<td class="name"><a data-dt-action="open" data-dt-attr-href="/p/{{id}}"><i data-dt-class="tone"></i>'
+			+ '<b data-dt-field="name"></b> now</a></td>'
+			+ '<td><button type="button" data-dt-action="edit" title="Edit">E</button>'
+			+ '<button type="button" data-dt-action="delete">D</button> '
+			+ '<a data-dt-action="call" data-dt-unavailable="text"><u>Call</u> us</a></td>'
+			+ '<td><input type="text" data-dt-attr-value="{{name}}"><input type="checkbox" data-dt-checked="on">'
+			+ '<textarea></textarea><select><option>a</option><option selected>b</option></select></td>'));
+		const rows = [
+			{ key: '1', number: 1, data: { id: 1, name: 'Ana', tone: 'red', on: true } },
+			{ key: '1', number: 2, data: { id: 2, name: 'Bea', tone: 'blue', on: false }, hiddenActions: ['edit'] },
+			{ key: '1', number: 2, data: { id: 2, name: 'Bea' }, disabledActions: { call: '', delete: 'Locked' } },
+			{ key: '1', number: 1, data: { id: 1, name: 'Ana', tone: 'red', on: true } },
+			{ key: '1', number: 3, data: { id: 3, name: 'Cleo', on: true }, hiddenActions: ['delete', 'open'] }
+		];
+		const written = rows.map((row) => {
+			server.call({ id: 'people', answer: { rows: [row], itemCount: 900, currentPage: 0 } }, ROWS_CALL);
+			return $('tr[data-key]').cloneNode(true);
+		});
+		server.call({ id: 'people', answer: { rows: [rows[0]], itemCount: 900, currentPage: 0 } }, ROWS_CALL);
+		const shown = $('tr[data-key]');
+		const remove = $('[data-dt-action="delete"]');
+		const icon = $('tr[data-key] i');
+
+		rows.slice(0, 4).forEach((row, at) => {
+			$<HTMLInputElement>('td input[type="text"]').value = 'typed';
+			$<HTMLInputElement>('td input[type="checkbox"]').checked = at === 1;
+			$<HTMLTextAreaElement>('td textarea').value = 'typed';
+			$<HTMLSelectElement>('td select').value = 'a';
+			icon.append('added');
+
+			server.call({ id: 'people', row }, ROWS_CALL);
+
+			expect($('tr[data-key]')).toBe(shown);
+			expect(shown.outerHTML).toBe((written[at] as Element).outerHTML);
+			expect($('[data-dt-action="delete"]')).toBe(remove);
+			expect($('tr[data-key] i')).toBe(icon);
+			expect($<HTMLInputElement>('td input[type="text"]').value).toBe(row.data.name);
+			expect($<HTMLInputElement>('td input[type="checkbox"]').checked).toBe(row.data.on === true);
+			expect($<HTMLTextAreaElement>('td textarea').value).toBe('');
+			expect($<HTMLSelectElement>('td select').value).toBe('b');
+		});
+		server.call({ id: 'people', row: rows[4] }, ROWS_CALL);
+		expect($('tr[data-key]')).toBe(shown);
+		expect(shown.outerHTML).toBe((written[4] as Element).outerHTML);
+		expect(remove.isConnected).toBe(false);
+	});
+
+	it('keeps the elements of a row of the server that the call writes alike', () => {
+		page(fixture('json-paged.html'));
+		const row = $('tr[data-key="2"]');
+		const greet = $('tr[data-key="2"] button');
+
+		for (const name of ['Person 2', 'Person 3']) {
+			server.call({ id: 'people', row: { key: '2', data: { name } } }, ROWS_CALL);
+
+			expect($('tr[data-key="2"]')).toBe(row);
+			expect($('tr[data-key="2"] button')).toBe(greet);
+			expect(greet.textContent).toBe(`Greet ${name}`);
+		}
+	});
+
+	it('never makes an element of a row of the call that of another action', () => {
+		page(templated('<td><button data-dt-action="edit">E</button><button data-dt-action="delete">D</button></td>'));
+		server.call({ id: 'people', answer: rowAnswer({}, { hiddenActions: ['delete'] }) }, ROWS_CALL);
+		const edit = $('[data-dt-action="edit"]');
+
+		server.call({ id: 'people', row: { key: '1', data: {}, hiddenActions: ['edit'] } }, ROWS_CALL);
+
+		expect(edit.isConnected).toBe(false);
+		expect(edit.getAttribute('data-dt-action')).toBe('edit');
+		expect($('[data-dt-action="delete"]').textContent).toBe('D');
+	});
+
 	it('shows the error for a row of the call of another shape, and keeps the rows', () => {
 		for (const row of [null, { key: '2' }, { key: '', data: {} }, { key: '2', data: { pad: 'x'.repeat(ANSWER_MOST) } }]) {
 			page(fixture('json-paged.html'));
