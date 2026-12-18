@@ -73,7 +73,7 @@ class DropdownContractTest extends WicketTestCase
 		"several.html", () -> new TestPage("toppings",
 			new MultiDropdown<>("toppings", Model.ofList(new ArrayList<>(List.of("Ham", "Olives",
 				"Pineapple", "Onion", "Chili \"hot\""))), TOPPINGS, Same.TEXT)),
-		"several-disabled-option.html", () -> new TestPage("toppings", someLocked()),
+		"several-disabled-option.html", () -> new TestPage("extras", someLocked()),
 		"disabled.html", () -> new TestPage("locked", locked()));
 
 	@Test
@@ -119,7 +119,7 @@ class DropdownContractTest extends WicketTestCase
 
 	private static MultiDropdown<String> someLocked()
 	{
-		return new MultiDropdown<>("toppings", Model.ofList(new ArrayList<>(List.of("Ham",
+		return new MultiDropdown<>("extras", Model.ofList(new ArrayList<>(List.of("Ham",
 			"Olives", "Pineapple", "Onion", "Chili \"hot\""))), TOPPINGS, Same.TEXT)
 		{
 			private static final long serialVersionUID = 1L;
