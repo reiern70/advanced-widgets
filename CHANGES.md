@@ -37,6 +37,7 @@ What 11.0.0-RC12 has, and:
   pointer is in `--antilia-theme-accent-hover`, as a link is, instead of the dark primary color. A
   dialog or a calendar in the layer, and a popover, take `--antilia-theme-primary-text` and
   `--antilia-theme-muted` from their place too.
+- A multiple drop-down keeps a chosen option that is disabled: its chip has no x, and Backspace leaves out the last one that is not disabled (#335).
 - The widgets for [Bails](https://github.com/reiern70/bails), the Rust web framework, are built
   here (#200, reiern70/bails#119): their glue, which runs the components of `@antilia/core` in a
   Bails page as `src/wicket` does in a Wicket one, has moved from Bails to `frontend/core/src/bails`,

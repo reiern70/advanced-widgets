@@ -163,6 +163,7 @@ describe('the drop-downs, as they start', () => {
 	it('keep each state the server writes', () => {
 		for (const [name, state] of [['closed.html', 'closed'], ['closed-groups.html', 'closed'],
 			['placeholder.html', 'placeholder'], ['placeholder-none-text.html', 'placeholder'], ['several.html', 'several'],
+			['several-disabled-option.html', 'several'],
 			['disabled.html', 'disabled']]) {
 			page(name);
 			expect(check(state), name).toEqual([]);
@@ -654,6 +655,44 @@ describe('a drop-down of several', () => {
 		expect(part('.antilia-dropdown-toggle > .antilia-dropdown-placeholder').textContent).toBe('Choose…');
 		expect(toggle().hasAttribute('title')).toBe(false);
 		expect(key(toggle(), 'Backspace').defaultPrevented).toBe(false);
+	});
+
+	it('keeps a chosen option that is disabled, whose chip has no x', () => {
+		page('several-disabled-option.html');
+		const heard = events();
+		const values = () => Array.from(select().selectedOptions, (each) => each.value);
+		const removable = () => Array.from(document.querySelectorAll('.antilia-dropdown-toggle .antilia-chip-remove'),
+			(x) => x.getAttribute('aria-label'));
+
+		part('.antilia-chip[data-index="0"] .antilia-chip-remove').click();
+		expect(values()).toEqual(['Olives', 'Pineapple', 'Onion', 'Chili "hot"']);
+		expect(removable()).toEqual(['Remove Pineapple', 'Remove Onion']);
+
+		key(toggle(), 'Backspace');
+		expect(values()).toEqual(['Olives', 'Pineapple', 'Chili "hot"']);
+		key(toggle(), 'Delete');
+		expect(values()).toEqual(['Olives', 'Chili "hot"']);
+		expect(removable()).toEqual([]);
+		expect(heard).toHaveLength(6);
+
+		expect(key(toggle(), 'Backspace').defaultPrevented).toBe(false);
+		expect(values()).toEqual(['Olives', 'Chili "hot"']);
+		expect(heard).toHaveLength(6);
+	});
+
+	it('takes the x off the chip of an option disabled since, or by its group, and leaves it in', () => {
+		page('several.html');
+		const heard = events();
+		const x = part('.antilia-chip[data-index="1"] .antilia-chip-remove');
+		option(1).setAttribute('aria-disabled', 'true');
+
+		x.click();
+		expect(select().options[1].selected).toBe(true);
+		expect(heard).toEqual([]);
+
+		part('.antilia-chip[data-index="0"] .antilia-chip-remove').click();
+		expect(document.querySelector('.antilia-chip[data-index="1"]')).not.toBeNull();
+		expect(document.querySelector('.antilia-chip[data-index="1"] .antilia-chip-remove')).toBeNull();
 	});
 
 	it('leaves nothing out of a disabled one, nor a choice not chosen', () => {
