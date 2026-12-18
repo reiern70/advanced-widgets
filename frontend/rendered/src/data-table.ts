@@ -892,6 +892,9 @@ function selectedClasses(table: Element): string[] {
 	return (table.getAttribute(SELECTED_CLASS) ?? 'selected').split(/\s+/).filter(Boolean);
 }
 
+/** The elements of the rows shown, with the one of the row template each is a copy of. */
+const origins = new WeakMap<Element, Element>();
+
 function copyOf(template: HTMLTemplateElement, row: Row & { selected: boolean }, index: number, classes: string[]):
 	Element | null {
 	const source = Array.from(template.content.children).find((each) => each.localName === 'tr');
@@ -899,6 +902,9 @@ function copyOf(template: HTMLTemplateElement, row: Row & { selected: boolean },
 		return null;
 	}
 	const copy = template.ownerDocument.importNode(source, true);
+	const sources = source.querySelectorAll('*');
+	copy.querySelectorAll('*').forEach((each, at) => origins.set(each, sources[at]));
+	origins.set(copy, source);
 	copy.setAttribute('data-key', row.key);
 	if (row.number !== null) {
 		copy.setAttribute('data-number', String(row.number));
@@ -1059,6 +1065,80 @@ function lengthOf(value: unknown): number {
 	}
 }
 
+/** Takes a row the server wrote as a copy of what `copy` is one of, if they are alike: whether it is one. */
+function adopt(shown: Element, copy: Element): boolean {
+	if (origins.has(shown)) {
+		return origins.get(shown) === origins.get(copy);
+	}
+	const ours = [shown, ...shown.querySelectorAll('*')];
+	const theirs = [copy, ...copy.querySelectorAll('*')];
+	if (ours.length !== theirs.length || ours.some((each, at) => each.localName !== theirs[at].localName
+		|| each.childElementCount !== theirs[at].childElementCount
+		|| each.getAttribute(ACTION) !== theirs[at].getAttribute(ACTION))) {
+		return false;
+	}
+	ours.forEach((each, at) => {
+		const origin = origins.get(theirs[at]);
+		if (origin) {
+			origins.set(each, origin);
+		}
+	});
+	return true;
+}
+
+/** Removes the siblings from `from` up to `to`, or to the last. */
+function removeUpTo(from: ChildNode | null, to: ChildNode | null): void {
+	for (let next = from; next && next !== to;) {
+		const gone = next;
+		next = gone.nextSibling;
+		gone.remove();
+	}
+}
+
+/** Writes `copy` into `shown`, both of one element of the row template, keeping the elements that are in both. */
+function rewrite(shown: Element, copy: Element): void {
+	for (const name of shown.getAttributeNames()) {
+		if (!copy.hasAttribute(name)) {
+			shown.removeAttribute(name);
+		}
+	}
+	for (const name of copy.getAttributeNames()) {
+		const value = copy.getAttribute(name)!;
+		// the template's own style is in both, and a policy refuses one set as an attribute
+		if (name !== 'style' && shown.getAttribute(name) !== value) {
+			shown.setAttribute(name, value);
+		}
+	}
+	let next = shown.firstChild;
+	for (const child of Array.from(copy.childNodes)) {
+		const origin = child instanceof Element ? origins.get(child) : undefined;
+		const like = origin && Array.from(shown.children).find((each) => origins.get(each) === origin);
+		if (like) {
+			removeUpTo(next, like);
+			rewrite(like, child as Element);
+			next = like.nextSibling;
+		} else if (child instanceof Text && next instanceof Text) {
+			if (next.data !== child.data) {
+				next.data = child.data;
+			}
+			next = next.nextSibling;
+		} else {
+			shown.insertBefore(child, next);
+		}
+	}
+	removeUpTo(next, null);
+	if (shown instanceof HTMLInputElement && copy instanceof HTMLInputElement) {
+		shown.checked = copy.checked;
+		if (shown.value !== copy.value) {
+			shown.value = copy.value;
+		}
+	} else if (shown instanceof HTMLTextAreaElement && copy instanceof HTMLTextAreaElement) {
+		shown.value = copy.value;
+	} else if (shown instanceof HTMLOptionElement && copy instanceof HTMLOptionElement) {
+		shown.selected = copy.selected;
+	}
+}
+
 function replaceRow(page: Page, table: HTMLElement, template: HTMLTemplateElement, row: Row): void {
 	const rows = rowsOf(table);
 	const shown = rows.find((each) => each.getAttribute('data-key') === row.key);
@@ -1069,7 +1149,11 @@ function replaceRow(page: Page, table: HTMLElement, template: HTMLTemplateElemen
 	const copy = copyOf(template, { ...row, number: row.number ?? (kept >= 1 ? kept : null),
 		selected: row.selected ?? isSelected(shown, selectedClasses(table)) }, rows.indexOf(shown), selectedClasses(table));
 	if (copy) {
-		shown.replaceWith(copy);
+		if (adopt(shown, copy)) {
+			rewrite(shown, copy);
+		} else {
+			shown.replaceWith(copy);
+		}
 		markPageBox(table);
 		updated(page);
 	}
