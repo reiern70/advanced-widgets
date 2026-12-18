@@ -144,6 +144,9 @@ interface Parts {
 	template: HTMLTemplateElement | null;
 }
 
+/** A chosen option the button shows: its index, its text, and whether it is disabled, so its chip has no x. */
+type Label = [index: number, text: string, locked: boolean];
+
 /** What this module keeps of a drop-down. */
 interface Memory extends Changes {
 	/** Whether its list is open. */
@@ -265,17 +268,22 @@ function textOf(item: Element | null): string {
 	return item?.querySelector(`.${TEXT}`)?.textContent ?? '';
 }
 
+/** Whether the option at `index`, shown by `item`, is disabled on its own or by its group: its choice stays as it is. */
+function locked(parts: Parts, index: number, item: Element | null): boolean {
+	return item?.getAttribute('aria-disabled') === 'true' || parts.select.options[index]?.disabled === true;
+}
+
 /** Whether the option can be the active one and chosen: shown by the filter, and not disabled. */
 function usable(parts: Parts, item: HTMLElement): boolean {
-	const option = parts.select.options[indexOf(item)];
-	return !item.hidden && item.getAttribute('aria-disabled') !== 'true' && option !== undefined && !option.disabled;
+	const index = indexOf(item);
+	return !item.hidden && parts.select.options[index] !== undefined && !locked(parts, index, item);
 }
 
 /**
  * Whether what the button shows, `value`, is the choice `labels`: the placeholder for none, the label of one, or the
  * chips of several.
  */
-function shows(host: HTMLElement, value: HTMLElement, labels: [number, string][], multiple: boolean): boolean {
+function shows(host: HTMLElement, value: HTMLElement, labels: Label[], multiple: boolean): boolean {
 	const placeholder = value.classList.contains(PLACEHOLDER);
 	if (labels.length === 0) {
 		return placeholder;
@@ -292,12 +300,13 @@ function shows(host: HTMLElement, value: HTMLElement, labels: [number, string][]
 	if (chips.length !== wanted.length + (more > 0 ? 1 : 0)) {
 		return false;
 	}
-	const same = wanted.every(([index, label], at) => {
+	const same = wanted.every(([index, label, fixed], at) => {
 		const chip = chips[at];
 		return (
 			!chip.classList.contains(CHIP_MORE) &&
 			chip.getAttribute('data-index') === String(index) &&
-			chip.querySelector(`.${CHIP_TEXT}`)?.textContent === label
+			chip.querySelector(`.${CHIP_TEXT}`)?.textContent === label &&
+			!(fixed && chip.querySelector(`.${CHIP_REMOVE}`))
 		);
 	});
 	if (!same || more === 0) {
@@ -311,7 +320,7 @@ function shows(host: HTMLElement, value: HTMLElement, labels: [number, string][]
 }
 
 /** What the button shows of the choice `labels`, copied from the template's parts. */
-function drawn(host: HTMLElement, parts: Parts, labels: [number, string][], multiple: boolean): HTMLElement | null {
+function drawn(host: HTMLElement, parts: Parts, labels: Label[], multiple: boolean): HTMLElement | null {
 	if (labels.length === 0) {
 		return copied(parts.template, PART_PLACEHOLDER);
 	}
@@ -324,13 +333,16 @@ function drawn(host: HTMLElement, parts: Parts, labels: [number, string][], mult
 		return value;
 	}
 	const remove = host.getAttribute(REMOVE) ?? '';
-	for (const [index, label] of labels.slice(0, CHIPS)) {
+	for (const [index, label, fixed] of labels.slice(0, CHIPS)) {
 		const chip = copied(parts.template, PART_CHIP);
 		if (!chip) {
 			return null;
 		}
 		chip.setAttribute('data-index', String(index));
 		chipped(chip, label, remove);
+		if (fixed) {
+			chip.querySelector(`.${CHIP_REMOVE}`)?.remove();
+		}
 		value.append(chip);
 	}
 	if (labels.length > CHIPS) {
@@ -353,12 +365,12 @@ function draw(host: HTMLElement, parts: Parts): void {
 		byIndex.set(indexOf(item), item);
 		set(item, 'aria-selected', indexes.includes(indexOf(item)) ? 'true' : 'false');
 	}
-	const labels: [number, string][] = [];
+	const labels: Label[] = [];
 	for (const index of indexes) {
 		const item = byIndex.get(index) ?? null;
 		const label = textOf(item);
 		if (label !== '' && !item?.classList.contains(NONE)) {
-			labels.push([index, label]);
+			labels.push([index, label, locked(parts, index, item)]);
 		}
 	}
 	set(toggle, 'title', labels.length > 0 ? labels.map(([, label]) => label).join(', ') : null);
@@ -513,10 +525,10 @@ function pick(host: HTMLElement, parts: Parts, index: number): void {
 	}
 }
 
-/** Leaves out the chosen option at `index` of a drop-down of several, as its chip's x. */
+/** Leaves out the chosen option at `index` of a drop-down of several, as its chip's x; not a disabled one. */
 function leaveOut(host: HTMLElement, parts: Parts, index: number): void {
 	const option = parts.select.options[index];
-	if (!option?.selected || parts.toggle.disabled) {
+	if (!option?.selected || parts.toggle.disabled || locked(parts, index, itemAt(parts, index))) {
 		return;
 	}
 	option.selected = false;
@@ -569,7 +581,7 @@ function buttonKey(event: KeyboardEvent, host: HTMLElement, parts: Parts): void 
 			break;
 		case 'Backspace':
 		case 'Delete': {
-			const indexes = chosen(select);
+			const indexes = chosen(select).filter((index) => !locked(parts, index, itemAt(parts, index)));
 			if (!select.multiple || indexes.length === 0) {
 				return;
 			}

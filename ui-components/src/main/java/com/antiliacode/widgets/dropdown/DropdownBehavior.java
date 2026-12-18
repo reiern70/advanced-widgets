@@ -272,7 +272,8 @@ public class DropdownBehavior extends AbstractTransformerBehavior
 				.append("\">");
 			for (Option option : chosen.subList(0, Math.min(MAX_CHIPS, chosen.size())))
 			{
-				writeChip(markup, look, option, select.disabled ? null : texts.remove);
+				writeChip(markup, look, option,
+					select.disabled || option.disabled() ? null : texts.remove);
 			}
 			if (chosen.size() > MAX_CHIPS)
 			{

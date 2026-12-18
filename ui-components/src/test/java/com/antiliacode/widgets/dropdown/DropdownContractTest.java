@@ -73,6 +73,7 @@ class DropdownContractTest extends WicketTestCase
 		"several.html", () -> new TestPage("toppings",
 			new MultiDropdown<>("toppings", Model.ofList(new ArrayList<>(List.of("Ham", "Olives",
 				"Pineapple", "Onion", "Chili \"hot\""))), TOPPINGS, Same.TEXT)),
+		"several-disabled-option.html", () -> new TestPage("toppings", someLocked()),
 		"disabled.html", () -> new TestPage("locked", locked()));
 
 	@Test
@@ -114,6 +115,21 @@ class DropdownContractTest extends WicketTestCase
 		Dropdown<String> locked = new Dropdown<>("locked", Model.of("Pesto"), SAUCES, Same.TEXT);
 		locked.setEnabled(false);
 		return locked;
+	}
+
+	private static MultiDropdown<String> someLocked()
+	{
+		return new MultiDropdown<>("toppings", Model.ofList(new ArrayList<>(List.of("Ham",
+			"Olives", "Pineapple", "Onion", "Chili \"hot\""))), TOPPINGS, Same.TEXT)
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected boolean isDisabled(String topping, int index, String selected)
+			{
+				return "Olives".equals(topping) || "Chili \"hot\"".equals(topping);
+			}
+		};
 	}
 
 	private static <T extends FormComponent<?>> T required(T component)
