@@ -104,6 +104,109 @@ describe('MovableColumns', () => {
 
 		expect(document.querySelectorAll('.antilia-col-mover').length).toBe(1);
 	});
+
+	const MOVABLE = 'data-movable="true"';
+
+	function pointer(target: EventTarget, type: string, x: number, init: PointerEventInit = {}): void {
+		target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x,
+			clientY: 5, buttons: 1, pointerType: 'mouse', ...init }));
+	}
+
+	function sortable(onMove = vi.fn()) {
+		const element = table(['Name', 'City', 'Born'].map((title) =>
+			`<a href="#${title}" id="${title}" onclick="void 0"><span class="title">${title}</span>` +
+			'</a><input name="filter" value="x"><span class="antilia-col-resizer"></span>'),
+			[MOVABLE, MOVABLE, '']);
+		Array.from(element.tHead!.rows[0].cells).forEach((cell, i) =>
+			vi.spyOn(cell, 'getBoundingClientRect').mockReturnValue({ left: 100 * i,
+				right: 100 * (i + 1), top: 0, bottom: 20, width: 100, height: 20 } as DOMRect));
+		MovableColumns.attach(element, { onMove });
+		return { element, onMove, title: element.querySelector('.title')! };
+	}
+
+	const ghost = () => document.querySelector<HTMLElement>('.antilia-col-move-ghost');
+
+	it('moves a column dragged by its title, and does not click the link', () => {
+		const { element, onMove, title } = sortable();
+		const clicked = vi.fn();
+		element.addEventListener('click', clicked);
+
+		pointer(title, 'pointerdown', 10);
+		pointer(document, 'pointermove', 180);
+		expect(ghost()).not.toBeNull();
+		pointer(document, 'pointerup', 180, { buttons: 0 });
+		expect(onMove).toHaveBeenCalledWith(0, 2);
+		expect(ghost()).toBeNull();
+
+		const click = () => new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+		title.dispatchEvent(click());
+		expect(clicked).not.toHaveBeenCalled();
+		title.dispatchEvent(click());
+		expect(clicked).toHaveBeenCalledTimes(1);
+	});
+
+	it('leaves a click on the title, and a press of another use, alone', () => {
+		const { element, title } = sortable();
+		const clicked = vi.fn((event: Event) => event.preventDefault());
+		element.addEventListener('click', clicked);
+		pointer(title, 'pointerdown', 10);
+		pointer(document, 'pointermove', 12);
+		pointer(document, 'pointerup', 12, { buttons: 0 });
+		title.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+		expect(clicked).toHaveBeenCalledTimes(1);
+
+		const fixed = element.tHead!.rows[0].cells[2].querySelector('.title')!;
+		const presses: [Element, PointerEventInit][] = [[title, { pointerType: 'touch' }],
+			[title, { ctrlKey: true }], [title, { button: 2 }], [fixed, {}],
+			[element.querySelector('input')!, {}], [element.querySelector('.antilia-col-resizer')!, {}]];
+		presses.forEach(([target, init]) => {
+			pointer(target, 'pointerdown', 10, init);
+			pointer(document, 'pointermove', 180);
+			expect(ghost()).toBeNull();
+			pointer(document, 'pointerup', 180, { buttons: 0 });
+		});
+	});
+
+	it('ends a drag by the title released outside of the window', () => {
+		const { onMove, title } = sortable();
+		pointer(title, 'pointerdown', 10);
+		pointer(document, 'pointermove', 180);
+		pointer(document, 'pointermove', 180, { buttons: 0 });
+		expect(ghost()).toBeNull();
+		expect(onMove).not.toHaveBeenCalled();
+	});
+
+	it('keeps the browser from dragging the links of the header, not those of the rows', () => {
+		const { element } = sortable();
+		element.tBodies[0].rows[0].cells[0].innerHTML = '<a href="#row">Row</a>';
+		const prevented = (target: Element) => !target.dispatchEvent(
+			new Event('dragstart', { bubbles: true, cancelable: true }));
+
+		element.querySelectorAll('th a').forEach((link) => expect(prevented(link)).toBe(true));
+		expect(prevented(element.querySelector('td a')!)).toBe(false);
+	});
+
+	it('drags a copy of the header cell as it is drawn, that does nothing', () => {
+		const { element, title } = sortable();
+		const cell = element.tHead!.rows[0].cells[0];
+		cell.style.color = 'rgb(1, 2, 3)';
+		element.tHead!.style.backgroundColor = 'rgb(4, 5, 6)';
+		pointer(title, 'pointerdown', 10);
+		pointer(document, 'pointermove', 180);
+
+		const copy = ghost()!.firstElementChild as HTMLElement;
+		expect(copy.tagName).toBe('TH');
+		expect(copy.textContent).toBe('Name');
+		expect(copy.style.color).toBe('rgb(1, 2, 3)');
+		expect(copy.style.width).toBe('100px');
+		expect(copy.classList.contains('antilia-col-moving')).toBe(false);
+		expect(ghost()!.style.backgroundImage).toContain('rgb(4, 5, 6)');
+		expect(ghost()!.inert).toBe(true);
+		expect(ghost()!.getAttribute('aria-hidden')).toBe('true');
+		expect(ghost()!.querySelector('[id], [name], [href], [onclick], .antilia-col-resizer'))
+			.toBeNull();
+		expect(ghost()!.querySelector('input')!.value).toBe('x');
+	});
 });
 
 describe('ResizableColumns', () => {

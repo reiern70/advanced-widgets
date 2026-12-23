@@ -14,13 +14,15 @@
 
 /*
  * Lets the user move the columns of a table whose header cells carry data-movable, by dragging the
- * handle in their header with the mouse, a pen or a finger, or with the arrow keys on that handle.
- * While dragging, a marker shows where the column will land; positions that would move a column
+ * handle in their header with the mouse, a pen or a finger, the header itself with the mouse, or with
+ * the arrow keys on that handle. While dragging, a copy of the header cell follows the pointer and a
+ * marker shows where the column will land; positions that would move a column
  * that is not movable show none. The move itself is left to whoever renders the table: onMove
  * reports it, and the table is rendered again in the new order (by the server in Wicket, by the
  * framework's state in React and Svelte).
  */
 
+import { drawBackdrop, drawnCopy } from './drawn-copy.js';
 import { getHost, type Host, type Unsubscribe } from './host.js';
 import { lookOf, partClasses, type Look } from './look.js';
 
@@ -44,6 +46,8 @@ export interface MovableColumnsOptions {
 interface Move {
 	from: number;
 	header: HTMLTableCellElement;
+	/** Whether the handle was pressed, rather than the header around it. */
+	byHandle: boolean;
 	startX: number;
 	startY: number;
 	started: boolean;
@@ -54,6 +58,7 @@ interface Move {
 	pointerUp(event: PointerEvent): void;
 	cancel(): void;
 	key(event: KeyboardEvent): void;
+	selectStart(event: Event): void;
 }
 
 const HANDLE_CLASS = 'antilia-col-mover';
@@ -61,7 +66,11 @@ const DRAGGING_CLASS = 'antilia-col-dragging';
 const NO_DROP_CLASS = 'antilia-col-no-drop';
 const MOVING_CLASS = 'antilia-col-moving';
 
-/** How far, in pixels, the pointer has to travel on a column's handle before it drags the column. */
+/** What in a header cell the mouse uses for itself, and so does not drag the column by. */
+const PRESSED_ITSELF = 'button, input, select, textarea, label, summary, [contenteditable], ' +
+	'[draggable="true"], .antilia-col-resizer';
+
+/** How far, in pixels, the pointer has to travel on a column's handle or header before it drags the column. */
 const DRAG_THRESHOLD = 4;
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -99,6 +108,27 @@ export function headerCells(table: HTMLTableElement): HTMLTableCellElement[] {
 }
 
 /**
+ * Keeps the click the browser makes of the end of a drag from the page, where it would sort the
+ * table; there is none when the pointer is released elsewhere, so the next press ends the wait.
+ */
+function swallowDragClick(): void {
+	const stop = () => {
+		window.removeEventListener('click', swallow, true);
+		window.removeEventListener('pointerdown', stop, true);
+	};
+	const swallow = (event: MouseEvent) => {
+		// a click of the keyboard or of a script counts none
+		if (event.detail > 0) {
+			stop();
+			event.preventDefault();
+			event.stopImmediatePropagation();
+		}
+	};
+	window.addEventListener('click', swallow, true);
+	window.addEventListener('pointerdown', stop, true);
+}
+
+/**
  * The movable columns of a table.
  */
 export class MovableColumns {
@@ -128,6 +158,8 @@ export class MovableColumns {
 
 	private readonly onPointerDown = (event: PointerEvent) => this.pointerDown(event);
 
+	private readonly onDragStart = (event: DragEvent) => this.dragStart(event);
+
 	private readonly onKeyDown = (event: KeyboardEvent) => this.keyDown(event);
 
 	/**
@@ -147,6 +179,7 @@ export class MovableColumns {
 		this.ensureHandles();
 
 		this.table.addEventListener('pointerdown', this.onPointerDown);
+		this.table.addEventListener('dragstart', this.onDragStart);
 		this.table.addEventListener('keydown', this.onKeyDown);
 
 		const focus = MovableColumns.focusAfterMove;
@@ -255,23 +288,35 @@ export class MovableColumns {
 	}
 
 	private pointerDown(event: PointerEvent): void {
-		const handle = (event.target as Element | null)?.closest?.<HTMLElement>('.' + HANDLE_CLASS);
-		const header = handle?.closest('th') ?? null;
+		const target = event.target as Element | null;
+		const handle = target?.closest?.<HTMLElement>('.' + HANDLE_CLASS);
+		const header = target?.closest?.('th') ?? null;
 		const from = header ? this.headerCells().indexOf(header) : -1;
-		if (!handle || !header || from < 0 || (event.button !== undefined && event.button !== 0)) {
+		if (!header || from < 0 || (event.button !== undefined && event.button !== 0) ||
+			(!handle && !this.isHeaderDrag(event, header))) {
 			return;
 		}
-		event.preventDefault();
-		handle.focus();
+		if (handle) {
+			event.preventDefault();
+			handle.focus();
+		}
 		this.endMove(false);
 		const move: Move = {
 			from,
 			header,
+			byHandle: Boolean(handle),
 			startX: event.clientX,
 			startY: event.clientY,
 			started: false,
 			to: -1,
-			pointerMove: (e) => this.dragMove(e.clientX, e.clientY),
+			pointerMove: (e) => {
+				if (!move.byHandle && e.buttons === 0) {
+					// released outside of the window
+					this.endMove(false);
+					return;
+				}
+				this.dragMove(e.clientX, e.clientY);
+			},
 			pointerUp: (e) => {
 				this.dragMove(e.clientX, e.clientY);
 				this.endMove(true);
@@ -282,14 +327,41 @@ export class MovableColumns {
 					e.preventDefault();
 					this.endMove(false);
 				}
-			}
+			},
+			selectStart: (e) => e.preventDefault()
 		};
 		document.addEventListener('pointermove', move.pointerMove);
 		document.addEventListener('pointerup', move.pointerUp);
 		document.addEventListener('pointercancel', move.cancel);
 		document.addEventListener('keydown', move.key);
+		document.addEventListener('selectstart', move.selectStart);
 		window.addEventListener('blur', move.cancel);
 		this.moving = move;
+	}
+
+	/**
+	 * @returns whether a press on a header cell, not on its handle, may drag its column: one of the
+	 *          mouse alone, a finger scrolling the page there, on nothing with a use for it
+	 */
+	private isHeaderDrag(event: PointerEvent, header: HTMLTableCellElement): boolean {
+		const own = (event.target as Element).closest(PRESSED_ITSELF);
+		return event.pointerType === 'mouse' && !event.ctrlKey && !event.metaKey &&
+			!event.shiftKey && !event.altKey && header.getAttribute('data-movable') === 'true' &&
+			!(own && header.contains(own));
+	}
+
+	/**
+	 * Keeps the browser from dragging the link or the selected text of a header cell, which would
+	 * end the drag of the column.
+	 */
+	private dragStart(event: DragEvent): void {
+		const node = event.target as Node | null;
+		const target = node instanceof Element ? node : node?.parentElement;
+		const header = target?.closest('th');
+		if (target && header && !target.closest('[draggable="true"]') &&
+			this.headerCells().includes(header)) {
+			event.preventDefault();
+		}
 	}
 
 	/**
@@ -306,10 +378,15 @@ export class MovableColumns {
 				Math.abs(clientY - move.startY) < DRAG_THRESHOLD) {
 				return;
 			}
+			if (!move.header.isConnected) {
+				// the table was rendered again since the press
+				this.endMove(false);
+				return;
+			}
 			this.startMove(move);
 		}
-		move.ghost!.style.left = (clientX + window.scrollX + 12) + 'px';
-		move.ghost!.style.top = (clientY + window.scrollY + 12) + 'px';
+		move.ghost!.style.left = (clientX + 12) + 'px';
+		move.ghost!.style.top = (clientY + 12) + 'px';
 		const to = this.dropPosition(move.from, clientX);
 		move.to = to;
 		this.table.classList.toggle(NO_DROP_CLASS, to < 0);
@@ -318,11 +395,11 @@ export class MovableColumns {
 
 	private startMove(move: Move): void {
 		move.started = true;
+		swallowDragClick();
+		// before the cells of the column are faded
+		move.ghost = this.ghostOf(move.header);
 		this.table.classList.add(DRAGGING_CLASS);
 		this.columnCells(move.from).forEach((cell) => cell.classList.add(MOVING_CLASS));
-		move.ghost = document.createElement('div');
-		move.ghost.className = partClasses(this.look, 'column-move-ghost');
-		move.ghost.textContent = (move.header.textContent ?? '').trim();
 		move.marker = document.createElement('div');
 		move.marker.className = partClasses(this.look, 'column-drop-marker');
 		move.marker.style.display = 'none';
@@ -330,6 +407,26 @@ export class MovableColumns {
 		document.body.appendChild(move.marker);
 		this.copyTheme(move.ghost);
 		this.copyTheme(move.marker);
+	}
+
+	/**
+	 * @returns what follows the pointer: a copy of the header cell, of its size and its colors
+	 */
+	private ghostOf(header: HTMLTableCellElement): HTMLDivElement {
+		const ghost = document.createElement('div');
+		ghost.className = partClasses(this.look, 'column-move-ghost');
+		ghost.inert = true;
+		ghost.setAttribute('aria-hidden', 'true');
+		drawBackdrop(ghost, header);
+		const copy = drawnCopy(header, '.antilia-col-resizer');
+		if (copy) {
+			const { width, height } = header.getBoundingClientRect();
+			// a header cell may stick to the top of its table
+			Object.assign(copy.style, { position: 'relative', inset: 'auto', boxSizing: 'border-box',
+				minWidth: '0', maxWidth: 'none', width: width + 'px', height: height + 'px' });
+			ghost.appendChild(copy);
+		}
+		return ghost;
 	}
 
 	/**
@@ -419,6 +516,7 @@ export class MovableColumns {
 		document.removeEventListener('pointerup', move.pointerUp);
 		document.removeEventListener('pointercancel', move.cancel);
 		document.removeEventListener('keydown', move.key);
+		document.removeEventListener('selectstart', move.selectStart);
 		window.removeEventListener('blur', move.cancel);
 		if (!move.started) {
 			return;
@@ -468,6 +566,7 @@ export class MovableColumns {
 	destroy(): void {
 		this.endMove(false);
 		this.table.removeEventListener('pointerdown', this.onPointerDown);
+		this.table.removeEventListener('dragstart', this.onDragStart);
 		this.table.removeEventListener('keydown', this.onKeyDown);
 	}
 }

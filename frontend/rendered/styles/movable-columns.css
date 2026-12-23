@@ -40,13 +40,13 @@
 }
 
 table.antilia-col-dragging,
-table.antilia-col-dragging .antilia-col-mover {
+table.antilia-col-dragging :is(.antilia-col-mover, .ant-data-table-sort[href], .ant-data-table-sort-arrows) {
 	cursor: grabbing;
 	user-select: none;
 }
 
 table.antilia-col-dragging.antilia-col-no-drop,
-table.antilia-col-dragging.antilia-col-no-drop .antilia-col-mover {
+table.antilia-col-dragging.antilia-col-no-drop :is(.antilia-col-mover, .ant-data-table-sort[href], .ant-data-table-sort-arrows) {
 	cursor: no-drop;
 }
 
@@ -54,17 +54,11 @@ table .antilia-col-moving {
 	opacity: 0.4;
 }
 
+/* a copy of the header cell, which brings its own styles */
 .antilia-col-move-ghost {
-	position: absolute;
+	position: fixed;
 	z-index: 1001;
-	padding: 0.3em 0.6em;
-	border-radius: var(--antilia-look-radius-sm, 0.2em);
-	background: var(--antilia-theme-primary, #c2410c);
-	color: var(--antilia-theme-on-primary, #fff);
-	font-weight: 600;
-	white-space: nowrap;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-	opacity: 0.9;
 	pointer-events: none;
 }
 
