@@ -13,9 +13,11 @@
  */
 package com.antiliacode.widgets.demo.datatable;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.stream.Stream;
 
 import com.antiliacode.widgets.demo.JettyTestCase;
@@ -114,6 +116,61 @@ class ColumnDragResizeBrowserTest extends JettyTestCase
 		awaitReady(table, header);
 
 		assertAbout(resized, width(table, header), "the width after a reload");
+	}
+
+	static Stream<Arguments> movablePages()
+	{
+		return Stream.of(SeleniumBrowser.values())
+			.flatMap(browser -> Stream.of(Arguments.of(browser, "dynamic-data-table"),
+				Arguments.of(browser, "bean-dynamic-data-table")));
+	}
+
+	/**
+	 * A column dragged by its title, a link that sorts, moves, followed by a copy of its header cell,
+	 * and the table is not sorted (#348).
+	 */
+	@ParameterizedTest(name = "{0} {1}")
+	@MethodSource("movablePages")
+	void aColumnDraggedByItsTitleMovesAndIsNotSorted(SeleniumBrowser browser, String page)
+	{
+		String table = "table.ant-data-table";
+		driver = browser.newDriver(1400, 1100);
+		wait = new WebDriverWait(driver, Duration.ofSeconds(10), Duration.ofMillis(20));
+		wait.ignoring(StaleElementReferenceException.class);
+		driver.get("http://localhost:" + localPort + "/" + page);
+		awaitReady(table, "First Name");
+		assertEquals(List.of("First Name", "Last Name"), movableTitles().subList(0, 2));
+
+		WebElement header = headerCell(table, "First Name");
+		WebElement next = headerCell(table, "Last Name");
+		String color = header.getCssValue("color");
+		new Actions(driver)
+			.clickAndHold(header.findElement(By.className("ant-data-table-sort-title")))
+			.moveByOffset(20, 0)
+			.moveToElement(next, next.getRect().getWidth() / 4, 0)
+			.perform();
+
+		WebElement copy = driver.findElement(By.cssSelector(".antilia-col-move-ghost > th"));
+		assertEquals("First Name", copy.getText().replaceAll("[▲▼]", "").trim());
+		assertEquals(color, copy.getCssValue("color"));
+		assertAbout(header.getRect().getWidth(), copy.getRect().getWidth(), "the copy's width");
+
+		new Actions(driver).release().perform();
+		// the header cells are gone while the table is rendered again
+		wait.until(d -> movableTitles().contains("First Name") &&
+			movableTitles().indexOf("First Name") > movableTitles().indexOf("Last Name"));
+		awaitNoVeil();
+		assertTrue(driver.findElements(By.className("antilia-col-move-ghost")).isEmpty());
+		assertTrue(driver.findElements(By.cssSelector(
+			"th[aria-sort='ascending'], th[aria-sort='descending']")).isEmpty(),
+			"the table was sorted");
+	}
+
+	private List<String> movableTitles()
+	{
+		return driver.findElements(By.cssSelector("table.ant-data-table th[data-movable]")).stream()
+			.map(cell -> cell.getText().replaceAll("[▲▼]", "").trim())
+			.toList();
 	}
 
 	private void awaitReady(String table, String header)

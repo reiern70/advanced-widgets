@@ -30,6 +30,7 @@ a.ant-data-table-sort[href] {
 	text-decoration: none;
 	cursor: pointer;
 	white-space: nowrap;
+	-webkit-user-drag: none;
 }
 
 .ant-data-table-sort-title {
@@ -48,6 +49,7 @@ a.ant-data-table-sort[href] {
 	color: inherit;
 	text-decoration: none;
 	cursor: pointer;
+	-webkit-user-drag: none;
 }
 
 table.ant-data-table th.ant-data-table-filler,

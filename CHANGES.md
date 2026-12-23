@@ -15,6 +15,7 @@ compile time. The pages of the demo and its deployment are left out.
 
 What 11.0.0-RC12 has, and:
 
+- A column dragged by its header, by the title too, is followed by a copy of the header cell, not by the browser's box of the sort link (#348).
 - `SessionGuard`, installed once on the application, pushes the end of a session to its pages, warns before it in a dialog with a count-down that keeps the session, holds it while files go, and sends the browser to the application's page; `SessionGuard.switchOff(page)` (#325, reiern70/bails#793).
 - `CrudPanel` can only create, in its dialog without its table, for a dialog over another one, and its new record's title is `newTitle()` (#259, reiern70/bails#536).
 - A resizable table as wide as its parent stays so after a column is stretched, its empty last cell taking what the columns leave, at least 48 pixels (#322).
